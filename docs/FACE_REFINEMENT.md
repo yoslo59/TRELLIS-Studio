@@ -24,7 +24,14 @@ To verify the installed files, dependency versions and CUDA availability offline
 
 When Google Drive returns a quota page for `TOPOS-DiT.model.pth`, the updated installer uses Studio's versioned GitHub mirror. **Repair or resume components** can resume an interrupted mirror download. Setup verifies the compressed archive and checks the extracted model against the original SHA-256 before installing it. [Studio model mirror](https://github.com/yoslo59/trellis-studio-models/releases/tag/topos-dit-v1)
 
-For Windows Setup **3.16.0**, download `TOPOS-DiT.model.pth.gz` from the mirror and extract it into `models\topos` inside your Studio installation. The extracted file must be named `TOPOS-DiT.model.pth`. Its size is **2,228,761,001 bytes** and its SHA-256 is `10143fd11c43651ecd3c8109256f47b9703b5eaf9b5ae50ee28545132424730d`. Run **Repair or resume components** to verify it and finish installing TOPOS.
+To repair Windows Setup **3.16.0**, open the `models\topos` folder inside your Studio installation. The two TOPOS checkpoints belong directly in this folder.
+
+| File in `models\topos` | Expected size in bytes | How to restore it |
+| --- | ---: | --- |
+| `TOPOS-DiT.model.pth` | 2,228,761,001 | Extract the single `.pth` file from the [compressed Studio mirror download](https://github.com/yoslo59/trellis-studio-models/releases/download/topos-dit-v1/TOPOS-DiT.model.pth.gz). If your extraction tool creates a subfolder, move the file up into `models\topos`. |
+| `TOPOS-VAE.model.pth` | 40,033,015 | If Setup also reports this file missing or incomplete, save the [official VAE download](https://drive.google.com/file/d/1yEQIHQAXomgNVJ8chkuNc34RgF5rotoJ/view) alongside the DiT file. |
+
+Open **Repair or resume components** from the Windows Start menu. Setup checks each file against its [pinned SHA-256](../installer/install_topos.py) before continuing.
 
 Allow about **4.31 GB** for the compressed archive and extracted checkpoint together, plus space for any existing partial download. The updated installer removes its temporary archive after verifying the model.
 
