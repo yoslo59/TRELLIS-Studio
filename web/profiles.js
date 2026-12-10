@@ -20,13 +20,14 @@ export function defaultCreateProfile(profiles, serverStartup, serverDefault){
 }
 export function syncCreateProfileChoice(choice,profile){
   choice.querySelector('[data-current-settings]')?.remove();
-  if(![...choice.options].some(option=>option.value===profile.id)){
-    const option=new Option('Current profile settings',profile.id);
+  const id=profile?.id??'';
+  if(!profile||![...choice.options].some(option=>option.value===id)){
+    const option=new Option(profile?'Current profile settings':'Choose a profile',id);
     option.disabled=true;
     option.dataset.currentSettings='true';
     choice.append(option);
   }
-  choice.value=profile.id;
+  choice.value=id;
 }
 
 const $=id=>document.getElementById(id);
@@ -510,6 +511,11 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     return ids.find(id=>selectable.some(profile=>
       profile.id===id&&(!profile.workflow||profile.workflow.available===true)));
   };
+  function applyStartupProfile(saved){
+    startupProfile=availableProfile(saved,serverStartup);
+    if(startupProfile)apply(startupProfile);
+    else syncCreateProfileChoice($('profileChoice'),null);
+  }
   function loadCatalogue(data){
     profiles=data.profiles;
     serverStartup=defaultCreateProfile(profiles,data.startup_profile,data.default_profile);
@@ -537,8 +543,8 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     loadCatalogue(await request('/api/profiles'));
     let saved='';
     try{saved=localStorage.getItem(startupKey);}catch{}
-    startupProfile=availableProfile(saved,serverStartup);
-    options();apply(startupProfile);
+    options();
+    applyStartupProfile(saved);
     $('profileChoice').disabled=false;
   }catch(e){$('profileNotice').textContent=e.message+' Restart TRELLIS if needed.';}
   $('profileChoice').onchange=()=>apply($('profileChoice').value);
@@ -552,6 +558,10 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
       // while capabilities are refreshed. Never reapply a recipe here.
       const current=selected,values=workflowFields?.read();
       loadCatalogue(catalogue);options();
+      if(!current){
+        applyStartupProfile(startupProfile);
+        return;
+      }
       const updated=current&&!current.variant&&profiles.find(profile=>profile.id===current.id);
       selected=updated||current;
       if(selected?.variant||!updated){
@@ -622,7 +632,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
       catch{notice='Profile deleted. Reload Studio to refresh the profile list.';}
       startupProfile=availableProfile(startupProfile,serverStartup);
       options();
-      apply(startupProfile);
+      apply(startupProfile||selectableProfiles()[0]?.id);
       deleteDialog.close();
       $('profileChoice').focus();
       $('profileNotice').textContent=notice;

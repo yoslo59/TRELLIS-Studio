@@ -146,15 +146,14 @@ test('derived operations and unsupported workflows are outside generation tracki
   }
 });
 
-test('Create picker hides only the three legacy built-ins, not Hi3D or either Pixal3D profile', () => {
-  const hidden = ['high_detail', 'figure_master', 'game_asset_native'];
-  const visible = ['high_detail_native', 'hi3d_comfy_1024', 'hi3d_comfy_1536',
-    'hi3d_comfy_lowpoly_1024', 'high_detail_pixal3d_multiview', 'game_asset_pixal3d_multiview'];
-  const copy = {id: 'user_game', builtin: false, settings: {preset: 'game_asset_native'}};
-  const catalogue = [...hidden, ...visible].map(id => ({id, builtin: true}));
-  catalogue.push({id: 'game_d', builtin: true, retired: true}, copy);
+test('Create picker shows the current server catalogue and eligible personal copies', () => {
+  const visible = ['high_detail_native', 'hi3d_comfy_1024', 'hi3d_comfy_1536', 'hi3d_comfy_lowpoly_1024',
+    'high_detail_pixal3d_multiview', 'game_asset_pixal3d_multiview', 'high_detail_pixal3d_turnaround',
+    'game_asset_character_part', 'direct3d_max_detail', 'direct3d_multiview', 'direct3d_low_poly', 'direct3d_low_vram'];
+  const copy = {id: custom, builtin: false, settings: {preset: 'direct3d_low_poly'}};
+  const catalogue = visible.map(id => ({id, builtin: true}));
+  catalogue.push(copy, {id: 'game_d', builtin: true, retired: true});
   assert.deepEqual(catalogue.filter(isSelectableCreateProfile).map(({id}) => id), [...visible, copy.id]);
-  assert.ok(hidden.every(id => catalogue.find(profile => profile.id === id)));
 });
 
 test('a guided or restored hidden preset can be displayed but never selected from the menu', () => {
@@ -173,6 +172,10 @@ test('a guided or restored hidden preset can be displayed but never selected fro
     constructor(label, value) { Object.assign(this, {label, value, disabled: false, dataset: {}}); }
   };
   try {
+    syncCreateProfileChoice(choice, null);
+    assert.equal(choice.value, '');
+    assert.equal(options.at(-1).disabled, true);
+    assert.equal(options.at(-1).label, 'Choose a profile');
     syncCreateProfileChoice(choice, {id: 'high_detail'});
     assert.equal(choice.value, 'high_detail');
     assert.equal(options.at(-1).disabled, true);
@@ -197,16 +200,13 @@ test('Create starts on the ready Hi3D 1024 preset, otherwise keeps the server fa
   assert.equal(defaultCreateProfile([native],native.id,'game_d'),native.id);
 });
 
-test('base-only Create keeps just the standard fallback reselectable',()=>{
-  const base={id:'high_detail',builtin:true};
-  const figures={id:'figure_master',builtin:true};
-  const game={id:'game_asset_native',builtin:true};
-  const hi3d={id:'hi3d_comfy_1024',builtin:true,workflow:{available:false}};
-  const current=defaultCreateProfile([base,figures,game,hi3d],base.id,'game_d');
-  assert.equal(current,base.id);
-  assert.equal(isSelectableCreateProfile(base,current),true);
-  assert.equal(isSelectableCreateProfile(figures,current),false);
-  assert.equal(isSelectableCreateProfile(game,current),false);
-  const preferred=defaultCreateProfile([base,{...hi3d,workflow:{available:true}}],base.id,'game_d');
-  assert.equal(isSelectableCreateProfile(base,preferred),false);
+test('a Workshop-only installation starts without a profile until a current workflow is ready', () => {
+  const retired = {id: 'game_d', builtin: true, retired: true};
+  const hi3d = {id: 'hi3d_comfy_1024', builtin: true, workflow: {available: false}};
+  const direct = {id: 'direct3d_max_detail', builtin: true, workflow: {available: false}};
+  assert.equal(defaultCreateProfile([retired, hi3d, direct], null, null), undefined);
+  assert.equal(defaultCreateProfile([retired, hi3d, direct], 'high_detail', 'game_d'), undefined);
+  assert.equal(isSelectableCreateProfile(hi3d), true);
+  const ready = {...direct, workflow: {available: true}};
+  assert.equal(defaultCreateProfile([retired, hi3d, ready], null, null), ready.id);
 });
