@@ -184,6 +184,10 @@ class Direct3DContracts(unittest.TestCase):
         ref = d.refiner(graph)
         sockets = graph[ref]["inputs"]
         mapping = d.visual_nodes(d.MULTIVIEW)["inputs"]
+        crop = d.one(graph, "StudioDirectCropImageAndMask")
+        self.assertEqual(sockets["foreground_mask"], [crop, 1])
+        self.assertEqual(sockets["image"], [crop, 2])
+        self.assertNotIn("foreground_mask", d.recipe(d.MULTIVIEW)["prompt"][ref]["inputs"])
         for view in ("left", "back", "right"):
             self.assertEqual(sockets[view + "_image"], [mapping[view], 0])
             self.assertIn(view + "_mask", sockets)
@@ -196,6 +200,12 @@ class Direct3DContracts(unittest.TestCase):
                 d.settings(d.MULTIVIEW, obj)
         self.assertEqual(d.settings(d.MULTIVIEW)[ref]["resolution"], 1024)
         self.assertEqual(d.recipe(d.MULTIVIEW)["prompt"][ref]["inputs"]["resolution"], 1536)
+        archived = d.recipe(d.MULTIVIEW)["prompt"][ref]["inputs"]["output_prefix"]
+        self.assertEqual(archived, "refined_1536_multiview")
+        restored = d.settings(d.MULTIVIEW, saved={ref: {"output_prefix": archived}})
+        self.assertEqual(restored[ref]["output_prefix"], "refined_multiview")
+        low = d.prompt(d.LOW_POLY)
+        self.assertEqual(low[d.refiner(low)]["inputs"]["output_prefix"], "refined")
         with self.assertRaises(ValueError):
             d.settings(d.MULTIVIEW, {ref: {"resolution": 1536}})
         with self.assertRaises(ValueError):
@@ -218,6 +228,14 @@ class Direct3DContracts(unittest.TestCase):
                         ref = part[d.refiner(graph)]["inputs"]
                         self.assertTrue(ref["offline"])
                         self.assertEqual(ref["model"], str(path / "models/direct3d-v3"))
+                        if profile == d.MULTIVIEW:
+                            crop = part[d.one(part, "StudioDirectCropImageAndMask")]["inputs"]
+                            self.assertEqual((crop["images"], crop["masks"]), (["911", 0], ["911", 1]))
+                            for role in ("back", "left", "right"):
+                                checked = part[ref[role + "_mask"][0]]
+                                source = graph[d.refiner(graph)]["inputs"]
+                                self.assertEqual(checked["inputs"], {"role": role, "image": source[role + "_image"],
+                                                                     "mask": source[role + "_mask"]})
                     if phase == "materials":
                         self.assertNotIn("CLIPLoaderGGUF", [n["class_type"] for n in part.values()])
                     if phase == "uv":

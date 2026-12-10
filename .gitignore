@@ -750,6 +750,7 @@
 !/tests/pixelartistry_profiles.py
 !/tests/pixelartistry_visuals.mjs
 !/tests/direct3d_profiles.py
+!/tests/direct3d_multiview_mask.py
 !/tests/direct3d_preview.py
 !/tests/direct3d_setup.ps1
 !/docs/DIRECT3D_V3.md

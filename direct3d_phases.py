@@ -47,6 +47,9 @@ def build_phase(profile, full, phase, scratch, model_root, files):
         for name in ("geometry", "uv", "reference", "conditioning")
     }
     if phase == "coarse":
+        if profile == "direct3d_multiview":
+            # VecShape consumes only the original RGB crop in this process.
+            graph[one(graph, "StudioDirectCropImageAndMask")]["class_type"] = "ImageCropToMask"
         coarse = one(graph, "VecShapeDecode")
         mask = graph[prep]["inputs"]["mask"]
         graph["910"] = node("StudioHi3DSaveMesh", mesh=[coarse, 0], folder=paths["geometry"])
@@ -70,8 +73,18 @@ def build_phase(profile, full, phase, scratch, model_root, files):
         graph[ref]["inputs"]["coarse_mesh"] = ["910", 0]
         if profile == "direct3d_multiview":
             graph["911"] = node("StudioHi3DLoadReferences", folder=paths["reference"])
-            crop = graph[one(graph, "ImageCropToMask")]["inputs"]
+            crop = graph[one(graph, "StudioDirectCropImageAndMask")]["inputs"]
             crop["images"], crop["masks"] = ["911", 0], ["911", 1]
+            views = graph[ref]["inputs"]
+            for index, role in enumerate(("left", "back", "right"), start=912):
+                key = str(index)
+                graph[key] = node(
+                    "StudioDirectViewMask",
+                    image=views[role + "_image"],
+                    mask=views[role + "_mask"],
+                    role=role,
+                )
+                views[role + "_mask"] = [key, 0]
         outputs = [ref]
     elif phase == "uv":
         graph[load]["inputs"]["file_path"] = str(scratch / "refined.glb")
@@ -130,6 +143,63 @@ def build_phase(profile, full, phase, scratch, model_root, files):
     return upstream(graph, outputs)
 
 
+class ViewMask:
+    RETURN_TYPES = ("MASK",)
+    FUNCTION = "execute"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",), "mask": ("MASK",), "role": ("STRING",)}}
+
+    def execute(self, image, mask, role):
+        import torch
+
+        if mask.shape != image.shape[:3]:
+            raise ValueError(f"{role.capitalize()} foreground mask and image dimensions differ.")
+        dark, light = torch.aminmax(mask)
+        if not (0 <= float(dark) < 0.5 <= float(light) <= 1):
+            raise ValueError(f"The {role} view needs a visible subject and a clear background.")
+        return (mask,)
+
+
+class CropImageAndMask:
+    RETURN_TYPES = ("IMAGE", "MASK", "IMAGE")
+    FUNCTION = "execute"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "images": ("IMAGE",),
+                "masks": ("MASK",),
+                "width": ("INT",),
+                "height": ("INT",),
+                "pad_factor": ("FLOAT",),
+                "grow_mask": ("INT",),
+                "background": ("STRING",),
+            }
+        }
+
+    def execute(self, images, masks, width, height, pad_factor, grow_mask, background):
+        from comfy_extras.nodes_images import ImageCropToMask
+
+        crop = ImageCropToMask.execute
+        args = (masks, width, height, pad_factor, grow_mask)
+        rgb = crop(images, *args, background)[0]
+        # A white source over black reproduces the segmented, padded and resized alpha,
+        # including its soft boundary, with the exact transform used for the RGB pixels.
+        white = images.new_ones((1, 1, 1, 1)).expand(*images.shape[:3], 3)
+        alpha = crop(white, *args, "#000000")[0][..., 0].contiguous()
+        ViewMask().execute(rgb, alpha, "front")
+        # VecShape uses the upstream composited crop. The refiner's RGBA reader
+        # composites straight RGB over gray; remove the crop background exactly once.
+        color = background.lstrip("#")
+        bg = rgb.new_tensor([int(color[i:i + 2], 16) / 255 for i in (0, 2, 4)])
+        opacity = alpha.unsqueeze(-1)
+        straight = ((rgb - bg * (1 - opacity)) / opacity.clamp_min(1 / 255)).clamp(0, 1)
+        return rgb, alpha, straight
+
+
 def register_captures(nodes, job, profile):
     from hi3d_stage_previews import capture_image, capture_mesh
     from direct3d_candidates import preview_slots
@@ -164,4 +234,9 @@ def register_captures(nodes, job, profile):
                 capture_mesh(job, name, mesh, uv=uv)
             return ()
 
-    nodes.NODE_CLASS_MAPPINGS.update(StudioDirectCaptureImage=Image, StudioDirectCaptureMesh=Mesh)
+    nodes.NODE_CLASS_MAPPINGS.update(
+        StudioDirectCaptureImage=Image,
+        StudioDirectCaptureMesh=Mesh,
+        StudioDirectViewMask=ViewMask,
+        StudioDirectCropImageAndMask=CropImageAndMask,
+    )

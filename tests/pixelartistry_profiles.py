@@ -61,6 +61,10 @@ class PixelArtistryAdmission(unittest.TestCase):
                         original = folder / saved['direct3d_inputs'][role]
                         self.assertIn(original, sources)
                         self.assertEqual(original.read_bytes(), uploads[role][1])
+                    # A worker receipt may predate the optional graph descriptor.
+                    write(folder / 'settings.json', {key:value for key, value in saved.items() if key != 'direct3d_nodes'})
+                    self.assertEqual(module.job_record(folder)['settings']['direct3d_nodes'], visual_nodes(profile))
+                    self.assertNotIn('direct3d_nodes', read(folder / 'settings.json'))
                     if profile == LOW_VRAM:
                         self.assertEqual(saved['workflow_options'][geometry]['max_tokens'], 75000)
                         recipe = {'preset': profile, 'workflow_options': {geometry: {'steps': 11}}}

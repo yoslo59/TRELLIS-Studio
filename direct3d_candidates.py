@@ -30,6 +30,7 @@ NODE_NAMES = {
     "LoadBackgroundRemovalModel": "BiRefNet · load segmentation model",
     "RemoveBackground": "BiRefNet · isolate reference",
     "ImageCropToMask": "Crop front reference to subject",
+    "StudioDirectCropImageAndMask": "Crop front reference and foreground mask",
     "MaskPreview": "Foreground mask",
     "VecShapeModelLoader": "VecShape · load INT8 model",
     "VecShapeSampler": "VecShape · sample coarse shape",
@@ -46,6 +47,7 @@ NODE_NAMES = {
     "UTXFastSurfaceTextureBaker": "UltraTex · bake base color atlas",
     "SaveGLB": "Export textured GLB",
 }
+OUTPUT_PREFIXES = {"refined_1536": "refined", "refined_1536_multiview": "refined_multiview"}
 
 
 @lru_cache(maxsize=1)
@@ -69,6 +71,15 @@ def recipe(profile):
     return deepcopy(_data()["profiles"][profile])
 
 
+def studio_graph(profile):
+    graph = recipe(profile)["prompt"]
+    if profile == MULTIVIEW:
+        crop = one(graph, "ImageCropToMask")
+        graph[crop]["class_type"] = "StudioDirectCropImageAndMask"
+        graph[refiner(graph)]["inputs"].update(image=[crop, 2], foreground_mask=[crop, 1])
+    return graph
+
+
 def input_roles(profile):
     if profile not in PROFILES:
         raise ValueError("Unknown Direct3D V3 profile.")
@@ -89,6 +100,8 @@ def refiner(graph):
 
 
 def controls(kind, name, default):
+    if kind.startswith("Direct3DRefine") and name == "output_prefix":
+        default = OUTPUT_PREFIXES.get(default, default)
     label = name.replace("_", " ").replace(".", " · ").capitalize()
     common = dict(name=name, label=label, default=default)
     if kind.startswith("Direct3DRefine"):
@@ -163,6 +176,7 @@ def _section(kind):
         "RemoveBackground",
         "LoadBackgroundRemovalModel",
         "ImageCropToMask",
+        "StudioDirectCropImageAndMask",
         "MaskPreview",
     ):
         return "Reference", "reference"
@@ -180,7 +194,7 @@ def _section(kind):
 
 
 def schema(profile):
-    graph = recipe(profile)["prompt"]
+    graph = studio_graph(profile)
     depth, stages, links = {}, [], []
     for key, node in graph.items():
         kind, inputs = node["class_type"], node["inputs"]
@@ -241,6 +255,9 @@ def settings(profile, overrides=None, *, saved=None):
             if not isinstance(given, dict) or given.keys() - names:
                 raise ValueError("Unknown option in " + stage["title"] + ".")
             values.update(given)
+        prefix = values.get("output_prefix")
+        if isinstance(prefix, str):
+            values["output_prefix"] = OUTPUT_PREFIXES.get(prefix, prefix)
         result[key] = {f["name"]: _value(f, values.get(f["name"], f["default"])) for f in fields}
     if profile == LOW_POLY:
         limits = [
@@ -254,7 +271,7 @@ def settings(profile, overrides=None, *, saved=None):
 
 
 def prompt(profile, values=None):
-    graph = recipe(profile)["prompt"]
+    graph = studio_graph(profile)
     for key, fields in settings(profile, values).items():
         graph[key]["inputs"].update(
             {name: int(value) if name == "seed" else value for name, value in fields.items()}
