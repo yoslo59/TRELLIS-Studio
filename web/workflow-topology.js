@@ -92,9 +92,63 @@ const endpoints = {
   export: {title: 'Model GLB', type: 'output'},
 };
 
+// The retired native recipe is still readable on its saved jobs. Values come from the job.
+const archivedGameStages = {
+  "316": "Geometry engine",
+  "312": "Reference crop",
+  "193": "Background model (geometry)",
+  "15": "Image encoder",
+  "55": "Camera model",
+  "56": "Camera estimation",
+  "242": "Field of view",
+  "3": "Sparse structure sampling",
+  "108": "Structure timestep shift",
+  "125": "Structure guidance rescale",
+  "87": "Initial structure",
+  "119": "Structure decoding",
+  "18": "Shape sampling · first pass",
+  "126": "Shape guidance rescale",
+  "199": "Guidance override · first pass",
+  "23": "Shape sampling · second pass",
+  "94": "Shape upsampling",
+  "279": "Guidance override · second pass",
+  "40": "TRELLIS.2 checkpoint",
+  "319": "Pixal3D checkpoint",
+  "117": "Geometry decoder",
+  "325": "QuadDC reconstruction",
+  "327": "WTiVo surface closure",
+  "328": "Dense donor reduction",
+  "335": "Game mesh reduction",
+  "337": "UV unwrapping",
+  "338": "Smooth normals",
+  "341": "Normal and material bake",
+  "342": "Texture-safe weld",
+  "368": "Background model (texture)",
+  "354": "UltraTex diffusion model",
+  "355": "UltraTex VAE",
+  "356": "UltraTex text encoder",
+  "357": "UltraTex positive prompt",
+  "376": "UltraTex negative prompt",
+  "374": "Texture UVs",
+  "375": "Texture reference alignment",
+  "358": "UltraTex albedo views",
+  "364": "UltraTex metallic and roughness views",
+  "377": "Texture atlas bake",
+  "384": "Material assembly",
+  "387": "Texture memory and tiling",
+};
+function archivedGameWorkflow(settings) {
+  const values = settings.workflow_options || {};
+  const advanced = Object.entries(archivedGameStages).map(([id,title]) => ({
+    id,title,fields:Object.keys(values[id] || {}).map(name=>({name,label:name.replaceAll('_',' ')})),
+  }));
+  return {advanced,topology:game,available:false};
+}
+
 // Saved native jobs predate the separate ComfyUI profile IDs. Their settings
 // and previews still refer to the topology shipped with the native worker.
 export function recordedWorkflow(workflow, settings) {
+  if (!workflow && settings?.workflow_id === 'game_asset_native') workflow = archivedGameWorkflow(settings);
   if (!workflow || settings?.view_mode !== 'multi') return workflow;
   if (settings.workflow_id === 'game_asset_native') {
     const advanced = workflow.advanced.filter(stage => gameMultiNodes.has(stage.id))

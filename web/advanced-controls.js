@@ -1,5 +1,5 @@
-import {createWorkflowGraph, groupWorkflowStages} from './workflow-graph.js?v=workflow-sources-2';
-import {createWorkflowVisuals, referenceVisuals} from './workflow-visuals.js?v=workflow-sources-2';
+import {createWorkflowGraph, groupWorkflowStages} from './workflow-graph.js?v=studio-full-graph-1';
+import {createWorkflowVisuals, referenceVisuals} from './workflow-visuals.js?v=studio-full-graph-1';
 
 const element=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
 const commonHelp={

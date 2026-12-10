@@ -201,7 +201,7 @@ def app_for(data, public_url, setup_token=None, on_setup=None):
                 return JSONResponse({'detail': 'Content-Length is required.'}, status_code=411)
         response = await call_next(request)
         response.headers['X-Content-Type-Options'] = 'nosniff'
-        response.headers['X-Frame-Options'] = 'SAMEORIGIN' if path == '/web/source-workflow.html' else 'DENY'
+        response.headers['X-Frame-Options'] = 'DENY'
         response.headers['Referrer-Policy'] = 'same-origin'
         if path in ('/', '/developers') or path.startswith(('/api/', '/server/')):
             response.headers['Cache-Control'] = 'private, no-store'

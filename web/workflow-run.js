@@ -1,6 +1,6 @@
-import {createWorkflowGraph, groupWorkflowStages} from './workflow-graph.js?v=workflow-sources-2';
-import {standardWorkflowDefinition} from './standard-workflow-graph.js?v=workflow-sources-2';
-import {createWorkflowVisuals, generationVisualStages, generationVisuals} from './workflow-visuals.js?v=workflow-sources-2';
+import {createWorkflowGraph, groupWorkflowStages} from './workflow-graph.js?v=studio-full-graph-1';
+import {standardWorkflowDefinition} from './standard-workflow-graph.js?v=studio-full-graph-1';
+import {createWorkflowVisuals, generationVisualStages, generationVisuals} from './workflow-visuals.js?v=studio-full-graph-1';
 import {timingSnapshot} from './workflow-timings.js';
 import {icon} from './card-menu.js';
 import {generationSupportDownload} from './diagnostics.js?v=hd-generation-support';

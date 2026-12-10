@@ -1,6 +1,6 @@
-import {optionHelp} from './advanced-controls.js?v=workflow-sources-2';
-import {createWorkflowGraph} from './workflow-graph.js?v=workflow-sources-2';
-import {createWorkflowVisuals, referenceVisuals} from './workflow-visuals.js?v=workflow-sources-2';
+import {optionHelp} from './advanced-controls.js?v=studio-full-graph-1';
+import {createWorkflowGraph} from './workflow-graph.js?v=studio-full-graph-1';
+import {createWorkflowVisuals, referenceVisuals} from './workflow-visuals.js?v=studio-full-graph-1';
 
 const byId = id => document.getElementById(id);
 

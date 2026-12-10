@@ -27,8 +27,8 @@ browser session and require the appropriate role. [Server setup](SERVER.md)
 ## Request lifecycle
 
 1. Upload a source with multipart `POST /uploads`, field `file`.
-2. Optionally call `/references/preview`. Submit JSON to `/generations` or
-   `/imports`, using the returned `id` as `upload_id`.
+2. For images, choose an explicit `profile_id` from `/profiles` and submit the uploads to
+   `/generations` or `/generations/multiview`. For an uploaded model, pass the returned ID to `/imports`.
 3. Read `/jobs/{id}` until `state` is `done`, `error` or `cancelled`.
 4. Inspect diagnostics, refinish a saved master, or prepare a linked game, print,
    LOD or rig copy.
@@ -66,15 +66,9 @@ print(session.get(base + "/jobs/" + job).json())
 
 Pass an explicit `profile_id` for every single-image and multiview generation. Read `GET /profiles` for active built-ins and compatible personal recipes. The visual startup preference applies only to Create. Historical jobs retain their settings and outputs.
 
-## Generation methods and master finishing
+## Generation profiles and reference uploads
 
-Read `generation_methods` from `GET /status`. The single-image route
-`POST /generations` accepts `engine: "trellis2"` (the default) and
-`engine: "pixal3d_single"`. Pixal3D Single image estimates the input camera with
-MoGe-2, uses resolution 1024 and supports 1K or 2K atlases. It uses its own sampler
-settings. Read `generation_methods.pixal3d_single` for installation readiness.
-Pixal3D Multi-view uses `POST /generations/multiview` with the front and at least
-one additional image.
+Choose a profile from `GET /profiles` and check its workflow availability and inputs. Send one reference or the Direct3D colour/clay pair to `POST /generations`. Send front, side and back views to `POST /generations/multiview` as required by the selected profile. The profile determines its geometry and material engines.
 
 The following built-in profiles use role-specific uploads. Read `GET /profiles`
 for local availability and editable workflow settings. Each row uses UltraTex.
@@ -93,6 +87,8 @@ Part, omitting `seed` preserves its three authored geometry seeds. An explicit
 global seed applies to all three unless a sampler has its own explicit seed in
 `overrides.workflow_options`.
 
+The Studio graph displays the full workflow in Studio columns, with the original groups, ports and connections. It includes optional source branches. Only fields exposed as editable for the selected profile can be supplied as workflow overrides. The job’s graph shows its running stage and actual previews as they become available.
+
 For a model with a retained finishing source, consult its finishing options and use the refinishing route for supported operations. [Finishing settings](WTIVO.md)
 
 ## Routes
@@ -101,7 +97,7 @@ For a model with a retained finishing source, consult its finishing options and 
 | --- | --- |
 | Studio | `GET /status`, `/profiles`, `/taxonomy`, `/animations`. Desktop also provides `/client-config`. |
 | Sources | `POST /uploads`, `/imports`, `/references/preview`, `/generations` |
-| Pixal3D multi-view | `POST /generations/multiview` with uploaded front and supplemental image IDs |
+| Multiview generation | `POST /generations/multiview` with uploaded front and supplemental image IDs |
 | Library | `GET /models`, `GET /jobs/{id}`, `PATCH /models/{id}/metadata`, `GET /models/{id}/files/{filename}`, `/models/{id}/presentation/{filename}` |
 | Queue | `GET/PATCH /queue`, `PATCH /queue/{id}`, `POST /queue/{id}/retry`, `POST /jobs/{id}/cancel` |
 | Preparation | `GET /models/{id}/diagnostics`, `/models/{id}/diagnostics/report`. `POST /models/{id}/lods`, `/game-copy`, `/print-copy`, `/refinish`. `GET/POST/PATCH /models/{id}/finishing-board`. |
@@ -264,8 +260,7 @@ the record to restorable trash. The explicitly named `/animation-copy` endpoint
 remains available for clients that deliberately request a separate version.
 
 `POST /models/{id}/versions` duplicates imported, rigged and printing models.
-For a generated variant, reuse its source image and stored recipe in `/generations`,
-with `overrides.parent_id` set to the original ID. This schedules a new computation.
+For a new generated variant, choose an active profile and submit its references. Set `overrides.parent_id` on a single-image generation or `parent_id` on a multiview generation to link the new result to its source. A historic job may use a retired recipe.
 
 ## Reusable generated animations
 
@@ -428,13 +423,11 @@ any supplemental views as `left_upload_id`, `back_upload_id` and `right_upload_i
 Each entry in `views` contains the role, source dimensions and three PNG data
 URLs, `original`, `cutout` and `framed`, at up to 240 × 240 pixels each.
 
-Pass the same `reference_edits` to `/generations` or
-`/generations/multiview` to apply the corrections to the job. Edits are keyed
+For a Pixal3D multiview profile, pass the same `reference_edits` to `/generations/multiview` to apply the corrections to the job. Edits are keyed
 by view role, for example `{"front":{"crop":[0.05,0.05,0.95,0.95]}}`. A
 crop is `[left, top, right, bottom]`. Optional `strokes` have a `mode`
 (`keep` or `erase`), a normalized `radius` and a list of normalized `[x, y]`
-points. For single-image generation, use `overrides.remove_bg` to match the
-preview setting. Previewing uses zero generation credits.
+points. For a profile with graph-based background removal, use the reference controls advertised by the selected profile. Previewing uses zero generation credits.
 
 ## Cached finishing and retry
 
@@ -449,10 +442,8 @@ preview setting. Previewing uses zero generation credits.
 - `{"hd_reconstruction":true}` creates a linked HD master from a compatible
   retained cache. It uses a 768 reconstruction grid, band 1, surface projection
   0, small-hole filling and no pre-decimation. The default triangle ceiling is
-  1,200,000. A decoded resolution of at least 768 is required. For a new Dense
-  Master generation, set `overrides.hd_reconstruction` in `/generations`, or
-  `hd_reconstruction` on the top-level `/generations/multiview` recipe. This
-  option and `repair_surface` are mutually exclusive. Reconstruction improves
+  1,200,000. A decoded resolution of at least 768 is required. Choose either this
+  finishing method or `repair_surface` for the variant. Reconstruction improves
   surface continuity on cracked meshes and can soften fine geometry.
 - `{"wtivo_reconstruction":true}` uses the optional [external WTiVo runtime](WTIVO.md)
   to reconstruct a cached 1024-or-higher source. Availability and the reason for
@@ -501,7 +492,7 @@ preview setting. Previewing uses zero generation credits.
 
 The built-in `game_asset_pixal3d_multiview` and `high_detail_pixal3d_multiview` profiles accept two to four matching images. **High Detail · Pixal3D Four-view turnaround** (`high_detail_pixal3d_turnaround`) requires all four cardinal views. These profiles run Pixal3D ComfyUI operators and finish with UltraTex. Use `GET /profiles` for component readiness, the editable graph and the current node IDs. The job records the workflow ID and the selected node settings.
 
-Use `GET /status` to inspect `generation_methods.pixal3d`. Upload the front and complementary images individually with `POST /uploads`, then submit their returned IDs with `POST /generations/multiview`.
+Use `GET /profiles` to inspect the readiness of the selected multiview workflow. Upload the front and complementary images individually with `POST /uploads`, then submit their returned IDs with `POST /generations/multiview`.
 
 - `upload_id` is the front image. Supply at least one of `left_upload_id`, `back_upload_id` and `right_upload_id`.
 - `side_angle` is 40 for three-quarter views or 90 for profiles. Left is positive azimuth, right is negative azimuth and back is 180°. Use the same full-body pose and framing.

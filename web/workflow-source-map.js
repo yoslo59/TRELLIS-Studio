@@ -1,4 +1,4 @@
-// Each tab names a presentation manifest under web/direct3d-source/.
+// Each source names a workflow manifest under web/direct3d-source/.
 const workflowSources = {
   "direct3d_low_poly": [
     {
@@ -70,6 +70,10 @@ const workflowSources = {
     {
       "id": "high_detail_native_gguf",
       "label": "High Quality GGUF"
+    },
+    {
+      "id": "high_detail_native_character05",
+      "label": "05 · UltraTex finish"
     }
   ],
   "high_detail_pixal3d_multiview": [

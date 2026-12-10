@@ -97,11 +97,12 @@
 
       <section id="graph" aria-labelledby="graph-title">
         <h2 id="graph-title">Read the workflow graph</h2>
-        <p><strong>Open workflow graph</strong> opens the complete original canvas. Profiles that combine multiple workflows have a tab for each source. Choose a group to frame it, select a node to inspect its ports and saved values, or download the author’s file with <strong>Original JSON</strong>. Pixal3D also has nested workflows under <strong>Canvas</strong>.</p><p>Choose <strong>Studio recipe</strong> to see the operations Studio runs and edit the settings shared with the form. For example, the Direct3D canvas includes both coarse geometry branches. Studio selects VecShape and refines at 1024. Drag the background to pan, scroll to zoom and press <kbd>Escape</kbd> to return to the viewer.</p>
+        <p><strong>Open workflow graph</strong> shows the complete workflow as Studio node cards. The cards follow the source column order and retain their groups and ports. Follow a wire to see which output supplies the next operation. Optional branches are visible too. For example, the Direct3D graph contains both coarse geometry branches, and its Studio profile uses VecShape.</p>
+        <p>Expand a card with editable settings to change the same values shown in the form. <strong>Save a copy</strong> keeps those values as a personal profile. Drag the background to pan, scroll to zoom and press <kbd>Escape</kbd> to return to the viewer.</p>
         <figure>
           <img src="guide-media/studio-workflow.jpg" width="1520" height="852" loading="lazy"
-               alt="A High Detail workflow graph with connected reference, geometry, mesh finishing and texturing nodes. Several parameter panels are expanded in the Studio recipe tab.">
-          <figcaption>An example of the graph editor. A different profile has different nodes and connections.</figcaption>
+               alt="A High Detail workflow graph with connected reference, geometry, mesh finishing and texturing nodes. Several node cards show editable settings.">
+          <figcaption>Detail of the High Detail controls. The complete graph also shows the surrounding nodes and connections.</figcaption>
         </figure>
         <p>During a run choose <strong>View generation graph</strong>. Use <strong>Follow stage</strong> to keep the active operator in view. On a completed model, open <strong>Generation graph</strong> below the viewer to inspect its saved settings and previews. Select a thumbnail to enlarge it. Preview nodes fill in as their operators produce results.</p>
         <dl>

@@ -78,8 +78,8 @@ $taskRequired+=@('multiview_texture_runtime.py','multiview_texture_views.py','mu
     'installer/install_multiview_texture.py','installer/multiview-texture-manifest.json',
     'installer/requirements-multiview-texture.txt','licenses/Stable-Diffusion-2.1-OpenRAIL++-M.txt')
 $taskRequired+=@('web/material-preview.js','web/profile-history.js','web/face-lineage.js','web/workflow-timings.js','generation_timings.py')
-$taskRequired+=@('web/create-guide.js','web/source-workflow.html','web/source-workflow.js','web/source-workflow.css',
-    'web/workflow-source-map.js','web/workflow-source-view.js','installer/workflow_source_gguf.py','comfy_workflows/high-detail-gguf.json')
+$taskRequired+=@('web/create-guide.js','web/workflow-source-data.js','web/workflow-source-cards.js','web/workflow-source-layout.js',
+    'web/workflow-source-map.js','installer/workflow_source_gguf.py','comfy_workflows/high-detail-gguf.json')
 $taskRequired+=@(Get-ChildItem (Join-Path $taskRoot 'web/direct3d-source') -Filter '*.json' -File | ForEach-Object {
     'web/direct3d-source/' + $_.Name
     $source=Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json

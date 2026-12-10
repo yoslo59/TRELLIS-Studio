@@ -157,8 +157,6 @@ export function generationVisuals(job) {
 
 export function createWorkflowVisuals(stageIds, {openModel} = {}) {
   const supported = new Set(stageIds);
-  let current = {};
-  const subscribers = new Set();
   const slots = new Map();
   const dialog = element('dialog', 'workflow-preview-dialog');
   dialog.setAttribute('aria-label', 'Workflow image preview');
@@ -313,13 +311,8 @@ export function createWorkflowVisuals(stageIds, {openModel} = {}) {
   return {
     dialog,
     mount,
-    openModel,
-    get current() { return current; },
-    subscribe(update) { subscribers.add(update); return () => subscribers.delete(update); },
     close() { if (dialog.open) dialog.close(); },
     update(visuals) {
-      current = visuals;
-      for (const update of subscribers) update();
       for (const [id, slot] of slots) {
         const value = visuals[id] ?? null;
         const signature = JSON.stringify(value);

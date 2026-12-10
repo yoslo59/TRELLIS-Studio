@@ -1,8 +1,8 @@
 import {button, dialog, el, field, input, select, action} from './workbench-ui.js?v=3.4.0';
 import {faceSource, refinedFaceLabel} from './face-lineage.js';
-import {createWorkflowFields, optionHelp} from './advanced-controls.js?v=workflow-sources-2';
+import {createWorkflowFields, optionHelp} from './advanced-controls.js?v=studio-full-graph-1';
 import {savedPixalMultiview, requiresMultiview} from './multiview-inputs.js?v=comfy-asset-profiles';
-import {recordedWorkflow} from './workflow-topology.js?v=comfy-asset-profiles';
+import {recordedWorkflow} from './workflow-topology.js?v=studio-full-graph-1';
 import {textureMethodAvailability,textureMethodChoices,textureMethodHelp,textureMethodOf,textureMethodRestriction} from './texture-methods.js?v=figure-master-ultratex';
 
 const PRIORITIES = [['2', 'Highest'], ['1', 'High'], ['0', 'Normal'], ['-1', 'Low'], ['-2', 'Lowest']];
