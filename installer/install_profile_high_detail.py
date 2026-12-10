@@ -101,9 +101,11 @@ def verify_mask(root, spec):
         verify_asset(safe_path(paths['birefnet'], entry['filename']), entry)
     weight = next(entry for entry in spec['weights'] if entry['path'] == BIREFNET)
     verify_asset(safe_path(paths['weights'], BIREFNET), weight)
-    command = ('import sys; sys.path[:0] = sys.argv[1:]; import timm, safetensors.torch; '
-               'from torchvision.ops import deform_conv2d; from transformers import PretrainedConfig')
-    subprocess.run([paths['python'], '-I', '-B', '-c', command, *reversed(paths['dependencies'])],
+    command = ('import sys; sys.path[:0] = [*sys.argv[3:], sys.argv[1]]; '
+               'from native_game_asset import _namespace_module; '
+               'from safetensors.torch import load_file; '
+               'assert _namespace_module("studio_birefnet_probe", sys.argv[2], "birefnet").BiRefNet')
+    subprocess.run([paths['python'], '-I', '-B', '-c', command, root, paths['birefnet'], *reversed(paths['dependencies'])],
                    cwd=root, check=True, timeout=120)
 
 

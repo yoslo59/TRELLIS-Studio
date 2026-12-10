@@ -15,6 +15,11 @@ from native_ultratex.dependencies import EXTRA, LEGACY, LOCK, dependency_paths, 
 
 RUNTIME = Path('runtime/native-game-texture')
 MANIFEST = Path(__file__).with_name('native-ultratex-manifest.json')
+LEGACY_WITNESS_FILES = frozenset({
+    'dependencies.json', 'model-manifest.json', 'native_ultratex_models.py',
+    'native_ultratex_recipe.py', 'prepare_character05.py', 'run_character05_texture.py',
+    'tokenizer/NOTICE.txt',
+})
 
 TOKENIZER_NOTICE = (
     'Qwen2.5-VL-7B-Instruct tokenizer vocabulary and BPE merges, Apache-2.0.\n'
@@ -52,6 +57,34 @@ def _source_receipt(data):
 
 def _model_receipt(data):
     return [{key: entry[key] for key in ('path', 'bytes', 'sha256')} for entry in data['models']]
+
+
+def _read_receipt(root, name):
+    path = safe_path(root, RUNTIME / name)
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except (FileNotFoundError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+
+
+def _matches_source_receipt(root, installed, expected):
+    if installed == expected:
+        return True
+    # Early native installations recorded the CUDA witness and seven extra files.
+    if not isinstance(installed, dict) or installed.keys() != expected.keys() | {'gpu_witness'}:
+        return False
+    if any(installed[key] != expected[key] for key in ('schema', 'workflow', 'sources')):
+        return False
+    files = installed['files']
+    if not isinstance(files, dict) or files.keys() != expected['files'].keys() | LEGACY_WITNESS_FILES:
+        return False
+    if any(files[name] != expected_hash for name, expected_hash in expected['files'].items()):
+        return False
+    for name in LEGACY_WITNESS_FILES:
+        path = safe_path(root, RUNTIME / name)
+        if not path.is_file() or digest(path) != files[name]:
+            return False
+    return True
 
 
 def _install_dependencies(root):
@@ -109,11 +142,11 @@ def verify(root):
     for entry in data['models']:
         verify_asset(safe_path(root, model_asset_path(root, 'native-ultratex', entry['path'])), entry)
     dependency_paths(root)
-    models = json.loads(safe_path(root, RUNTIME / 'model-manifest.json').read_text(encoding='utf-8'))
+    models = _read_receipt(root, 'model-manifest.json')
     if models != _model_receipt(data):
         raise ValueError('The installed UltraTex checkpoint manifest does not match the Setup version.')
-    sources = json.loads(safe_path(root, RUNTIME / 'source-manifest.json').read_text(encoding='utf-8'))
-    if sources != _source_receipt(data):
+    sources = _read_receipt(root, 'source-manifest.json')
+    if not _matches_source_receipt(root, sources, _source_receipt(data)):
         raise ValueError('The installed UltraTex source manifest does not match the Setup version.')
     _probe(root, sources)
 
@@ -127,5 +160,8 @@ def install(root):
     _probe(root, receipt)
     for entry in data['models']:
         fetch_asset(root, entry, model_asset_path(root, 'native-ultratex', entry['path']))
-    write_json(root, RUNTIME / 'model-manifest.json', _model_receipt(data))
-    write_json(root, RUNTIME / 'source-manifest.json', receipt)
+    models = _model_receipt(data)
+    if _read_receipt(root, 'model-manifest.json') != models:
+        write_json(root, RUNTIME / 'model-manifest.json', models)
+    if not _matches_source_receipt(root, _read_receipt(root, 'source-manifest.json'), receipt):
+        write_json(root, RUNTIME / 'source-manifest.json', receipt)

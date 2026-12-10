@@ -80,6 +80,35 @@ class HighDetailSetup(unittest.TestCase):
             native.assert_called_once_with(self.root, verify_only=True)
             self.assertEqual(pixal.call_count, 1)
 
+    def test_ultratex_upgrade_preserves_verified_witness_and_rejects_modified_sources(self):
+        texture = profile.texture
+        data = {'models': [], 'source_revisions': {'upstream': 'revision'},
+                'source_files': [{'path': 'sources/flux2.py', 'sha256': 'pinned'}]}
+        expected = texture._source_receipt(data)
+        installed = dict(expected, files=expected['files'].copy(), gpu_witness={'verified': True})
+        directory = self.root / texture.RUNTIME
+        for name in texture.LEGACY_WITNESS_FILES:
+            path = directory / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'[]' if name == 'model-manifest.json' else name.encode())
+            installed['files'][name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        receipt = directory / 'source-manifest.json'
+        original = json.dumps(installed).encode()
+        receipt.write_bytes(original)
+        self.assertTrue(texture._matches_source_receipt(self.root, installed, expected))
+        with patch.object(texture, 'manifest', return_value=data), patch.object(texture, '_verify_license'), \
+                patch.object(texture, '_install_dependencies'), patch.object(texture, 'install_sources'), \
+                patch.object(texture, '_probe'), patch.object(texture, 'fetch_asset') as download:
+            texture.install(self.root)
+        download.assert_not_called()
+        self.assertEqual(receipt.read_bytes(), original)
+        self.assertEqual((directory / 'model-manifest.json').read_bytes(), b'[]')
+        files = installed['files']
+        for changes in ({'sources/flux2.py': 'changed'}, {'unknown.py': 'extra'}):
+            self.assertFalse(texture._matches_source_receipt(self.root, dict(installed, files=files | changes), expected))
+        (directory / 'native_ultratex_models.py').write_bytes(b'changed')
+        self.assertFalse(texture._matches_source_receipt(self.root, installed, expected))
+
 
 if __name__ == '__main__':
     unittest.main()

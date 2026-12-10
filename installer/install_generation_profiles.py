@@ -46,6 +46,7 @@ def ensure(root, profiles, *, accepted=False, verify_only=False, gpu_uuid='', bl
         raise ValueError('Accept the selected model agreements before installing generation profiles.')
     if sys.platform != 'win32' or root != ROOT:
         raise ValueError('Run the installed copy of this command on Windows.')
+    os.environ['UV_LINK_MODE'] = 'copy'
     if gpu_uuid:
         # Use the same UUID validation as the embedded Python runtime.
         install_comfy_hi3d.env_for_gpu(gpu_uuid)
