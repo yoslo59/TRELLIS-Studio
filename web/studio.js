@@ -29,6 +29,7 @@ import {createCardMenu,updateCardStatus,icon} from './card-menu.js?v=texture-var
 import {createCardTurntables} from './card-turntable.js?v=figure-master-ultratex';
 import {createCollectionPreviews} from './collection-previews.js?v=collection-preview-recovery';
 const $=id=>document.getElementById(id);
+if (/^fr\b/i.test(navigator.language)) $('openStudioGuide').href = '/web/studio-guide.fr.html';
 const cardTurntables=createCardTurntables($('libraryGrid'));
 const collectionPreviews=createCollectionPreviews();
 let cardTurntablesAvailable=false;

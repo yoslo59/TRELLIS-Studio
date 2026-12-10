@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guide d’utilisation · TRELLIS Studio</title>
+  <link rel="icon" href="trellis-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="studio-guide.css">
+  <link rel="alternate" hreflang="en" href="studio-guide.html">
+</head>
+<body class="guide-page">
+  <a class="skip-link" href="#contenu">Aller au guide</a>
+  <header class="guide-header">
+    <a class="brand" href="/"><img src="trellis-mark.svg" width="32" height="32" alt="">TRELLIS Studio</a>
+    <nav aria-label="Navigation du guide"><a href="studio-guide.html" lang="en" hreflang="en">English</a><a href="/">Ouvrir Studio</a></nav>
+  </header>
+  <div class="guide-layout">
+    <nav class="guide-toc" aria-label="Sommaire">
+      <h2>Dans ce guide</h2>
+      <ul>
+        <li><a href="#premier-modele">Créer son premier modèle</a></li>
+        <li><a href="#profils">Choisir un profil</a></li>
+        <li><a href="#references">Préparer les références</a></li>
+        <li><a href="#graphe">Suivre le graphe et les aperçus</a></li>
+        <li><a href="#file">Reprendre un travail dans la file</a></li>
+        <li><a href="#collection">Inspecter et organiser</a></li>
+        <li><a href="#atelier">Importer et retoucher</a></li>
+        <li><a href="#animation">Animer un personnage</a></li>
+        <li><a href="#terrain">Créer un terrain</a></li>
+        <li><a href="#export">Exporter</a></li>
+        <li><a href="#questions">Questions fréquentes</a></li>
+      </ul>
+    </nav>
+    <main id="contenu" class="guide-content">
+      <header>
+        <h1>Guide d’utilisation de Studio</h1>
+        <p>Partez d’images ou d’un fichier 3D, examinez le maillage et ses textures, puis préparez une version pour Blender, un moteur de jeu ou l’impression. Les noms de commandes en gras correspondent à l’interface de Studio.</p>
+      </header>
+      <section id="premier-modele">
+        <h2>Créer son premier modèle</h2>
+        <ol>
+          <li>Dans <strong>Create</strong>, ouvrez <strong>Start with a goal</strong>. Choisissez par exemple <strong>Game asset</strong> pour un objet destiné à une scène temps réel. Sélectionnez un profil et cliquez sur <strong>Use profile</strong>. Vous pouvez également choisir directement dans <strong>Generation profile</strong>.</li>
+          <li>Déposez votre référence de face dans <strong>Source Image</strong>. Renseignez les emplacements supplémentaires demandés par le profil. Ouvrez <strong>Preview</strong> pour vérifier le cadrage et la silhouette.</li>
+          <li>Donnez un nom au modèle et indiquez sa hauteur réelle en mètres. Pour un premier essai, gardez les réglages du profil. Cliquez sur <strong>Add to Queue</strong>.</li>
+          <li>Ouvrez <strong>Queue</strong> pour suivre le travail. Quand le modèle est prêt, sélectionnez-le dans <strong>Collection</strong>. Faites-le pivoter dans <strong>3D preview</strong> et examinez aussi le dos et le dessous.</li>
+        </ol>
+        <figure><a href="guide-media/studio-3d.jpg"><img src="guide-media/studio-3d.jpg" width="1640" height="1108" loading="lazy" alt="Un poste radio est sélectionné. Les réglages de génération sont à gauche du modèle 3D."></a><figcaption>L’aperçu 3D donne accès aux textures, aux outils de préparation et à l’export du modèle sélectionné.</figcaption></figure>
+      </section>
+      <section id="profils">
+        <h2>Choisir un profil</h2>
+        <p>Le choix dépend des images dont vous disposez et de la destination du maillage. Dans Studio, le sélecteur indique les profils que les composants installés permettent d’utiliser. Les valeurs ci-dessous sont les réglages de départ.</p>
+        <div class="table-wrap" role="region" aria-label="Comparaison des profils" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Profil</th><th scope="col">Images à fournir</th><th scope="col">Usage et sortie</th></tr></thead>
+            <tbody>
+              <tr><td>High Detail · Hi3D 1024 / 1536</td><td>Une face couleur.</td><td>Surface dense pour les gros plans. La variante 1536 ajoute un étage de raffinement et demande davantage de mémoire. UltraTex 2K par défaut.</td></tr>
+              <tr><td>Low Poly · Hi3D</td><td>Une face couleur.</td><td>Variante Hi3D avec réduction et transfert des détails sur une carte de normales.</td></tr>
+              <tr><td>Direct3D V3 · Max Detail</td><td>Une face couleur et un rendu d’argile aligné.</td><td>Raffinement en 1024 et cible de 500 000 triangles pour le maillage à texturer.</td></tr>
+              <tr><td>Direct3D V3 · Multiview</td><td>Face, gauche, dos, droite, espacés de 90°.</td><td>Les quatre vues guident le raffinement du volume en 512 puis 1024.</td></tr>
+              <tr><td>Direct3D V3 · Low Poly</td><td>Face couleur et argile alignée.</td><td>Objet de jeu visant 20 000 triangles. La réduction intervient avant les UV et la texture.</td></tr>
+              <tr><td>Direct3D V3 · Low VRAM</td><td>Face couleur et argile alignée.</td><td>Le raffineur travaille avec moins de mémoire. UltraTex a son propre besoin en mémoire. La chaîne complète sur une carte physique de 8 Go reste à qualifier.</td></tr>
+              <tr><td>High Detail · Pixal3D Multi-view</td><td>Deux à quatre vues, dont la face. Côtés à 40° ou 90°.</td><td>Reconstruction en 1024, raffinement High Detail et cible de deux millions de triangles. Atlas UltraTex 2K.</td></tr>
+              <tr><td>Game Asset · Pixal3D Multi-view</td><td>Les mêmes deux à quatre vues.</td><td>Maillage de jeu visant 12 000 triangles, détails transférés depuis un maillage dense, normales et UltraTex 2K.</td></tr>
+              <tr><td>Pixal3D · Four-view turnaround</td><td>Les quatre vues à 90°, en images séparées ou sur une planche horizontale.</td><td>Cascade 512–1536, reconstruction de surface à 768, cible de 700 000 triangles, normales, occlusion ambiante et atlas UltraTex 4K.</td></tr>
+              <tr><td>Game Asset · Character Part</td><td>Une pièce isolée, par exemple la tête ou une veste.</td><td>Un GLB par pièce, avec une cible de 4 500 triangles, une carte de normales et UltraTex 2K. Assemblez les pièces avant de poser le squelette.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Les profils historiques <strong>High Detail</strong> et <strong>Game Asset</strong> restent des choix possibles pour une image, selon l’installation. Dans les profils PixelArtistry présentés ici, Studio exécute les branches de reconstruction dans le moteur ComfyUI intégré et utilise UltraTex pour la finition. Les variantes multivues historiques conservent leurs réglages propres de raffinement ou de réduction.</p>
+      </section>
+      <section id="references">
+        <h2>Préparer les références</h2>
+        <p>Gardez le sujet entier dans le cadre. Pour plusieurs images, conservez la pose, l’échelle et la hauteur de caméra. Affectez <strong>Left</strong> et <strong>Right</strong> selon les côtés du sujet. Si le profil propose un angle, choisissez 40° pour une vue de trois quarts ou 90° pour un vrai profil. La face couleur sert également de référence à UltraTex.</p>
+        <p>Pour les variantes Direct3D à deux entrées, le rendu d’argile montre le volume sans les couleurs du matériau. Sa silhouette, sa pose et son cadrage doivent correspondre à la face couleur. Pour <strong>Four-view turnaround</strong>, utilisez <strong>Import four-view sheet</strong>, examinez les quatre découpes et corrigez l’ordre des côtés au besoin.</p>
+        <p>Pour <strong>Character Part</strong>, préparez une image par pièce et laissez suffisamment de matière à la jonction d’un col ou d’une manche. Studio accepte les images que vous avez préparées. Les workflows Qwen de création et de découpage des références peuvent être effectués en amont.</p>
+      </section>
+      <section id="graphe">
+        <h2>Suivre le graphe et ses aperçus</h2>
+        <p>Ouvrez <strong>Open workflow graph</strong> depuis la création. Suivez les connexions depuis les références jusqu’à l’export. Dépliez un nœud pour voir ses paramètres, faites glisser le fond pour vous déplacer et utilisez la molette pour zoomer. Les champs modifiables du graphe et du formulaire agissent sur la même recette. <strong>Save a copy</strong> enregistre vos réglages sous un nouveau nom. <strong>Use at startup</strong> en fait le choix initial de ce navigateur.</p>
+        <p>Le graphe d’une génération montre les sorties à mesure que le calcul les produit. Comparez d’abord la référence recadrée et la géométrie décodée, puis la surface affinée ou réduite. Inspectez ensuite le damier UV, les vues de matière et l’atlas final lorsqu’ils sont proposés. Une silhouette déjà déformée dans la géométrie décodée se corrige en priorité dans les références ou la reconstruction.</p>
+        <figure><a href="guide-media/studio-workflow.jpg"><img src="guide-media/studio-workflow.jpg" width="1520" height="852" loading="lazy" alt="Graphe High Detail. Des nœuds de préparation, de géométrie et de simplification sont reliés au nœud de texture."></a><figcaption>Exemple du graphe High Detail. Chaque profil affiche ses propres nœuds et ses réglages.</figcaption></figure>
+      </section>
+      <section id="file">
+        <h2>Reprendre un travail dans la file</h2>
+        <p>Dans <strong>Queue</strong>, repérez le travail en cours et ceux qui attendent. Pour plusieurs objets indépendants, préparez un lot et attribuez ses réglages à chaque objet. Pour un seul objet multivue, réunissez toutes ses images dans une seule génération.</p>
+        <p>En cas d’échec, ouvrez le <strong>Generation log</strong> à la dernière étape signalée. <strong>Edit and retry</strong> repart des références et des réglages enregistrés. Pour comparer une seule modification, gardez les mêmes vues et la même graine. Sur Server, les droits, les crédits et le quota de stockage de votre compte s’appliquent à l’envoi.</p>
+      </section>
+      <section id="collection">
+        <h2>Inspecter et organiser la collection</h2>
+        <p>Dans <strong>Collection</strong>, sélectionnez un modèle pour ouvrir sa fiche. Utilisez les vues <strong>Front</strong>, <strong>Back</strong> et <strong>Top</strong> pour retrouver un angle précis. Le mode filaire révèle la densité du maillage. <strong>Textures &amp; UV</strong> présente les images intégrées et les coordonnées de dépliage. <strong>Diagnostics</strong> aide à repérer des problèmes de topologie ou de matériaux.</p>
+        <p>Pour comparer deux recettes, conservez le même sujet et la même hauteur, donnez un nom explicite à chaque version, puis ouvrez <strong>Compare</strong>. <strong>History</strong> permet de retrouver la filiation d’un modèle. Le menu de sa carte propose notamment dossiers, favoris et corbeille selon l’action choisie.</p>
+      </section>
+      <section id="atelier">
+        <h2>Importer et retoucher un modèle</h2>
+        <p>Pour travailler à partir d’un GLB existant, choisissez <strong>Improve an existing model</strong> dans le guide de création ou ouvrez <strong>Import model</strong> depuis la collection. Sélectionnez ensuite le modèle dans l’aperçu.</p>
+        <ul>
+          <li><strong>Prepare → Orientation &amp; ground</strong> aide à remettre un objet statique droit, à choisir son pivot et à poser sa base sur le sol.</li>
+          <li><strong>Reduce Mesh</strong> crée une version allégée. Examinez la silhouette, les arêtes fines et les ouvertures après réduction. Pour plusieurs budgets de distance, utilisez <strong>Automatic LODs</strong>.</li>
+          <li><strong>Retexture from image</strong> applique une nouvelle référence à la géométrie existante. Inspectez en particulier le dos, les coutures UV et les zones masquées sur la photo.</li>
+          <li><strong>Sculpt Workshop</strong> permet des retouches locales sur les maillages compatibles. Commencez avec une petite intensité et contrôlez les zones voisines avant d’enregistrer.</li>
+        </ul>
+      </section>
+      <section id="animation">
+        <h2>Animer un personnage</h2>
+        <ol>
+          <li>Sélectionnez le personnage dans la collection et ouvrez <strong>Animate</strong>. Choisissez <strong>Humanoids</strong> ou <strong>Creatures</strong> selon le squelette.</li>
+          <li>Un modèle déjà riggé peut accéder aux mouvements compatibles. Pour un humanoïde sans squelette, lancez le rigging si son composant est disponible. Une pose en A ou en T avec les membres nettement séparés facilite le placement des articulations.</li>
+          <li>Prévisualisez le mouvement. Vérifiez les épaules, les coudes, les genoux et les contacts au sol. Retenez les clips utiles dans <strong>Added</strong> avant l’export animé.</li>
+        </ol>
+        <figure><a href="guide-media/studio-animation.jpg"><img src="guide-media/studio-animation.jpg" width="1022" height="976" loading="lazy" alt="Dans Animate, les préréglages de marche et de trot accompagnent l’aperçu d’un renard à quatre pattes."></a><figcaption>Dans l’onglet Creatures, prévisualisez un mouvement sur le squelette sélectionné.</figcaption></figure>
+      </section>
+      <section id="terrain">
+        <h2>Créer un terrain</h2>
+        <p>Ouvrez <strong>Terrain</strong> et choisissez un relief procédural, par exemple des collines, un bassin ou des plateaux. Réglez la longueur du côté, l’altitude maximale et la palette. La graine permet de retrouver une variante. Cliquez sur <strong>Create terrain</strong>, puis examinez la pente et l’échelle dans l’aperçu.</p>
+      </section>
+      <section id="export">
+        <h2>Exporter le bon modèle</h2>
+        <p>Sélectionnez la version voulue, vérifiez sa hauteur, son pivot et ses matériaux, puis ouvrez <strong>Export</strong>. Choisissez le GLB pour échanger un modèle texturé, ou le paquet Blender, Unity ou Unreal pour le logiciel de destination. Les options suivent le contenu du modèle et les composants installés.</p>
+        <p>Pour un objet de jeu, examinez les normales sous une lumière rasante et la silhouette à la distance prévue en jeu. Pour l’impression, ouvrez <strong>3D print copy</strong> afin de préparer une copie puis contrôlez les parois, les ouvertures et les dimensions dans votre trancheur.</p>
+      </section>
+      <section id="questions">
+        <h2>Questions fréquentes</h2>
+        <details><summary>Pourquoi un profil est-il indisponible ?</summary><p>Lisez l’indication sous le sélecteur et ouvrez <strong>Components</strong>. Sur le poste qui exécute Studio, ajoutez ou réparez le composant indiqué. En édition Server, cette opération revient à l’administrateur du serveur.</p></details>
+        <details><summary>Pourquoi les aperçus du graphe apparaissent-ils progressivement ?</summary><p>Un aperçu correspond à la sortie d’une étape précise. La géométrie devient visible avant le dépliage UV et la cuisson UltraTex. Ouvrez <strong>Queue</strong> ou le <strong>Generation log</strong> du modèle pour retrouver l’étape en cours.</p></details>
+        <details><summary>Comment comparer fidèlement deux profils ?</summary><p>Réutilisez les mêmes images, angles et dimensions. Notez le profil, les modifications du graphe et la graine lorsque le profil l’expose. Comparez successivement le maillage en argile, le filaire et la version texturée.</p></details>
+        <details><summary>Comment automatiser une génération ?</summary><p>La documentation développeur de votre Studio décrit l’API REST et le MCP. Consultez le catalogue des profils, téléversez vos références selon leur rôle, soumettez la génération et suivez son identifiant dans la file. <a href="/developers">Ouvrir la documentation API et MCP</a></p></details>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

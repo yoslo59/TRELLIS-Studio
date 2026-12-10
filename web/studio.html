@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="/web/rig-refinement.css?v=3">
 <link rel="stylesheet" href="/web/animation-studio.css?v=creature-fish-insect"><link rel="stylesheet" href="/web/details.css?v=studio-visual-refresh"><link rel="stylesheet" href="/web/studio-tools.css?v=hd-character-inputs-1"><link rel="stylesheet" href="/web/lighting.css?v=studio-timing"><link rel="stylesheet" href="/web/workbench.css?v=board-retexture"><link rel="stylesheet" href="/web/face-refine.css?v=face-refine"><link rel="stylesheet" href="/web/personal-animation.css?v=creature-presets"><link rel="stylesheet" href="/web/texture-projection.css?v=3.9.0">
 <link rel="stylesheet" href="/web/studio-panels.css?v=hd-character-inputs-1">
-<link rel="stylesheet" href="/web/studio-shell.css?v=goal-profiles-1">
+<link rel="stylesheet" href="/web/studio-shell.css?v=studio-guide-1">
 <link rel="stylesheet" href="/web/reference-retexture.css?v=local-retexture-polish">
 <link rel="stylesheet" href="/web/sculpt-workshop.css?v=sculpt-selective-1">
 <link rel="stylesheet" href="/web/components.css?v=1">
@@ -47,6 +47,7 @@
   <button id="openLibrary" aria-pressed="false" class="rail-button"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#grid"/></svg><span class="nav-text">Collection</span><b id="count">0</b></button>
   <button id="terrainTab" aria-pressed="false" class="rail-button"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#terrain"/></svg><span class="nav-text">Terrain</span></button>
   <button id="rigTab" aria-pressed="false" class="rail-button"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#motion"/></svg><span class="nav-text">Animate</span></button>
+  <a id="openStudioGuide" class="rail-button studio-guide-link" href="/web/studio-guide.html" target="_blank" rel="noopener" title="Open the Studio user guide in a new tab"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#bookmark"/></svg><span class="nav-text">User guide</span></a>
   <div class="rail-bottom"><span class="local-badge">● 100 % local</span><small>Your images and models<br>stay on this computer.</small><span id="hardware">Local compute</span></div>
 </nav>
 <aside class="creation" id="creationPanel">
@@ -439,7 +440,7 @@
 </dialog>
 <dialog id="imageDialog"><button class="dialog-close" id="closeImage">Close ×</button><img id="largeImage" alt="Full-size texture or UV layout"></dialog>
 <footer><span>TRELLIS STUDIO</span><span>Reference → generation → review → Blender</span><span>UV & PBR · local compute</span></footer>
-<script type="module" src="/web/studio.js?v=comfy-asset-profiles"></script><script type="module" src="/web/validation-en.js?v=3.4.0"></script>
+<script type="module" src="/web/studio.js?v=studio-guide-1"></script><script type="module" src="/web/validation-en.js?v=3.4.0"></script>
 <div id="refinishDialog" class="refinish-popover" popover="auto" role="dialog" aria-labelledby="refinishTitle">
 <form id="refinishForm">
   <header class="refinish-head">

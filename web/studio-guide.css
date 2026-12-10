@@ -1,0 +1,77 @@
+:root {
+  color-scheme: dark;
+  font: 16px/1.6 "Segoe UI", system-ui, sans-serif;
+  --page: #101716;
+  --panel: #18221e;
+  --line: #36453c;
+  --ink: #edf3ee;
+  --muted: #b6c4bb;
+  --link: #c4ef99;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); }
+a { color: var(--link); text-underline-offset: .2em; }
+a:hover { color: #e2ffc5; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; }
+.guide-header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.5rem;
+  border-bottom: 1px solid var(--line); padding: 1rem max(1.25rem, calc((100% - 78rem) / 2));
+  background: #111a17;
+}
+.guide-header a { display: inline-flex; align-items: center; gap: .65rem; }
+.guide-header img { width: 2rem; height: 2rem; }
+.guide-header > :first-child { margin-inline-end: auto; }
+.guide-header .brand { color: var(--ink); text-decoration: none; font-weight: 650; }
+.guide-header nav { display: flex; flex-wrap: wrap; gap: 1.4rem; }
+.guide-layout {
+  max-width: 81rem; margin: auto; padding: 2.8rem 1.5rem 5rem;
+  display: grid; grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 5rem); align-items: start;
+}
+.guide-toc { position: sticky; top: 1.5rem; border-inline-start: 2px solid var(--line); padding-inline-start: 1rem; }
+.guide-toc :is(h2, summary) { font-size: 1rem; font-weight: 650; margin: 0 0 .7rem; }
+.guide-toc :is(ul,ol) { margin: 0; padding: 0; list-style: none; }
+.guide-toc a { display: block; color: var(--muted); text-decoration: none; line-height: 1.4; padding: .35rem 0; }
+.guide-toc a:hover { color: var(--link); text-decoration: underline; }
+.guide-content { min-width: 0; }
+.guide-content > :first-child, .guide-content > section:first-child > :first-child { margin-top: 0; }
+h1, h2, h3 { line-height: 1.18; text-wrap: balance; }
+h1 { margin: 0 0 .65rem; font-size: clamp(2rem, 4vw, 3.2rem); letter-spacing: -.045em; }
+h2 { font-size: clamp(1.4rem, 2.6vw, 1.9rem); margin: 0 0 1rem; }
+h3 { font-size: 1.13rem; margin: 1.55rem 0 .5rem; }
+p, li, dd { color: var(--muted); }
+p { max-width: 74ch; margin: .55rem 0 1rem; }
+strong, dt, summary { color: var(--ink); }
+li + li { margin-top: .35rem; }
+ul, ol { padding-inline-start: 1.5rem; }
+.guide-content > section + section, .guide-content > header + section {
+  margin-top: 2.6rem; padding-top: 2.25rem; border-top: 1px solid var(--line);
+}
+[id] { scroll-margin-block-start: 1.2rem; }
+figure { margin: 1.4rem 0; }
+figure img { width: 100%; max-width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: .55rem; }
+figcaption { margin-top: .5rem; color: var(--muted); font-size: .88rem; }
+.table-wrap, .guide-table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .94rem; line-height: 1.45; }
+th, td { padding: .7rem .75rem; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+th { color: var(--ink); background: var(--panel); }
+td { color: var(--muted); }
+td:first-child { color: var(--ink); }
+code, kbd { font-size: .9em; color: var(--ink); overflow-wrap: anywhere; }
+details { border-bottom: 1px solid var(--line); padding: .6rem 0; }
+summary { cursor: pointer; font-weight: 600; }
+.skip-link:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.skip-link:focus { display: block; padding: .6rem 1rem; }
+@media (max-width: 52rem) {
+  .guide-layout { grid-template-columns: minmax(0, 1fr); gap: 1.8rem; padding: 1.5rem 1.1rem 3rem; }
+  .guide-toc { position: static; }
+  .guide-toc :is(ul,ol) { columns: 2 10rem; column-gap: 1.25rem; }
+  .guide-toc li { break-inside: avoid; margin: 0; }
+  th, td { padding: .5rem .35rem; overflow-wrap: anywhere; }
+}
+@media print {
+  :root { color-scheme: light; --page: white; --ink: black; --muted: #333; --line: #aaa; --link: #18371a; --panel: #eee; }
+  .guide-header, .guide-toc, .skip-link { display: none; }
+  .guide-layout { display: block; margin: 0; padding: 0; }
+  figure, tr, h2, h3 { break-inside: avoid; }
+}

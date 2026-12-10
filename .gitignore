@@ -255,6 +255,14 @@
 !/web/studio-workbench.js
 !/web/studio.css
 !/web/studio-shell.css
+!/web/studio-guide.css
+!/web/studio-guide.html
+!/web/studio-guide.fr.html
+!/web/guide-media/
+/web/guide-media/*
+!/web/guide-media/studio-workflow.jpg
+!/web/guide-media/studio-3d.jpg
+!/web/guide-media/studio-animation.jpg
 !/web/studio.html
 !/web/studio.js
 !/web/server.html

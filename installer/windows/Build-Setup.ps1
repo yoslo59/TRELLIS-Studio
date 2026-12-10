@@ -45,6 +45,8 @@ $taskFiles=@($taskFiles | Sort-Object -Unique | Where-Object {
 $taskRequired=@('app.py','package.json','installer/setup.py','installer/windows/check-idle.ps1','installer/windows/Launch.cmd','installer/windows/Launch-Installed.ps1','installer/windows/Manage-Shortcuts.ps1','installer/windows/trellis-studio.ico','Start-Studio.ps1','web/studio.html','animations/library.json','unity/TrellisPackageImporter.cs')
 $taskRequired+=@('server_app.py','server_runtime.py','server_store.py','server_setup.py','Start-Server.ps1','Stop-Server.ps1','Open TRELLIS Server.cmd',
     'installer/windows/Configure-Server.ps1','web/server.html','web/server.css','web/server.js','web/server-shell.js','docs/SERVER.md')
+$taskRequired+=@('web/studio-guide.html','web/studio-guide.fr.html','web/studio-guide.css','web/guide-media/studio-workflow.jpg',
+    'web/guide-media/studio-3d.jpg','web/guide-media/studio-animation.jpg')
 $taskRequired+=@('installer/windows/StudioTray.cs','installer/windows/Build-Tray.ps1','installer/windows/Server-Control.ps1',
     'installer/windows/Tray-Control.ps1','installer/windows/Configure-Firewall.ps1','installer/install_caddy.py','installer/caddy-manifest.json','installer/audit_public.py')
 $taskRequired+=@('generated_animations.py','generated_creature_motion.py','generated_bound_preview.py','generated_animation_api.py','generated_animation_runtime.py',
