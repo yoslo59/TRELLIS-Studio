@@ -16,7 +16,7 @@ from generation_options import (DENSE_MASTER, DENSE_MASTER_TRIANGLES, GENERATION
                                 hi3d_refinement_options, options_for_job, validate_hd_reconstruction,
                                 validate_hi3d_overrides, validate_post_refinement_texturing,
                                 resolve_texture_method, validate_texture_method)
-from generation_profiles import (STANDALONE_PROFILES, COMFY_INPUT_FILES, HI3D_COMFY_PROFILES,
+from generation_profiles import (generation_retry_issue, STANDALONE_PROFILES, COMFY_INPUT_FILES, HI3D_COMFY_PROFILES,
                                  hi3d_workflow_settings, hi3d_workflow_summary)
 from native_workflow_options import settings as workflow_settings, summary as workflow_summary
 from pixal3d_runtime import validate_views
@@ -530,6 +530,8 @@ class StudioServices:
         return identifiers
 
     def retry_recipe(self, folder, saved, priority, changes):
+        if reason := generation_retry_issue(saved):
+            raise HTTPException(409, reason)
         if isinstance(changes, dict) and 'resume_from_checkpoint' in changes:
             resume = changes['resume_from_checkpoint']
             if type(resume) is not bool:
@@ -910,6 +912,8 @@ class StudioServices:
                     items.append({**entry,'name':record['metadata'].get('display_name',record['settings']['name']),
                                   'state':record['state'],'stage':record['stage'],'progress':record.get('progress',0),
                                   'settings':record['settings'],'error':record.get('error'),
+                                  **({'generation_retry_unavailable': record['generation_retry_unavailable']}
+                                     if record.get('generation_retry_unavailable') else {}),
                                   'retry_finishing': {key: record['generation_options'][key] for key in RETRY_FINISHING_FIELDS}
                                   if record.get('generation_options') else {}})
             return dict(paused=self.workspace.queue['paused'],items=items)
@@ -926,6 +930,9 @@ class StudioServices:
                 data=await request.json()
                 if data.get('retry') and self.g.get('WORKSPACE_CONFIG'):
                     raise HTTPException(400, 'Use Retry with corrections to create a new queue item.')
+                if data.get('retry'):
+                    if reason := generation_retry_issue(read(self.g['job_path'](identifier) / 'settings.json', {})):
+                        raise HTTPException(409, reason)
                 if 'priority' in data:
                     if type(data['priority']) is not int or not -2<=data['priority']<=2:raise HTTPException(400,'Invalid priority.')
                     entry['priority']=data['priority']
@@ -946,6 +953,8 @@ class StudioServices:
                 raise HTTPException(404, 'Queue entry not found.')
             if record['state'] not in RETRY_STATES:
                 return dict(available=False, reason='Only failed or cancelled jobs can resume from a checkpoint.')
+            if reason := generation_retry_issue(record['settings']):
+                return dict(available=False, reason=reason)
             from native_recovery import availability
             return await asyncio.to_thread(availability, folder, record['settings'])
 
@@ -1009,22 +1018,17 @@ class StudioServices:
             created=[]
             try:
                 profiles={p['id']:p for p in self.g['PROFILES'].list()}
-                if any(spec.get('profile_id','game_d') not in profiles for spec in specs):raise HTTPException(400,'Profile not found.')
+                if any(spec.get('profile_id') not in profiles for spec in specs):raise HTTPException(400,'Choose an explicit current generation profile.')
                 for file,spec in zip(images,specs):
-                    profile=profiles.get(spec.get('profile_id','game_d'))
-                    if not profile:raise HTTPException(400,'Profile not found.')
+                    profile=profiles.get(spec.get('profile_id'))
+                    if not profile:raise HTTPException(400,'Choose an explicit current generation profile.')
                     s = profile['settings']
                     if s['preset'] in direct3d.PROFILES:
                         raise HTTPException(400, 'Supply all Direct3D references through the generation endpoint for this profile.')
                     if s['preset'] in pixel_comfy.MULTIVIEW:
                         raise HTTPException(400, 'Supply the Pixal3D reference images through the multiview generation endpoint.')
-                    standalone = (s['preset'] in STANDALONE_PROFILES or s['preset'] in HI3D_COMFY_PROFILES
-                                  or s['preset'] == pixel_comfy.PART)
-                    base = (dict(seed=None, remove_bg=True, triangles=0, texture_size=0,
-                                 resolution=None, advanced_settings={}, texture_method=None) if standalone else
-                            dict(seed=42, remove_bg=s['remove_bg'], triangles=s['triangles'],
-                                 texture_size=s['texture_size'], resolution=s['resolution'],
-                                 advanced_settings=s['advanced'], texture_method=s.get('texture_method')))
+                    base = dict(seed=None, remove_bg=True, triangles=0, texture_size=0,
+                                resolution=None, advanced_settings={}, texture_method=None)
                     params = dict(name=spec.get('name', Path(file.filename or 'Model').stem), preset=s['preset'],
                                   height_m=spec.get('height_m', 1), asset_type=spec.get('asset_type', 'object'),
                                   reference_prompt=spec.get('reference_prompt', ''), profile_id=profile['id'],
@@ -1458,14 +1462,14 @@ class StudioServices:
                     for f in old_folders:folders[f['id']]=uuid.uuid4().hex
                     for f in old_folders:self.workspace.data['folders'].append(dict(id=folders[f['id']],name=name(f['name']),parent_id=folders.get(f.get('parent_id'),root['id']),created=time.time()))
                     for view in manifest.get('workspace',{}).get('views',[]):self.workspace.save_view(dict(name=view['name'],query=view['query'],filter=view['filter'],folder_id=folders.get(view['folder_id'],root['id'])))
-                    profile_ids={};existing=self.g['PROFILES'].list()
+                    profile_ids={};existing=self.g['PROFILES'].archive_profiles()
                     for p in manifest.get('profiles',[]):
                         same=next((v for v in existing if v['settings']==p['settings'] and v['name']==p['name']),None)
                         if same:profile_ids[p['id']]=same['id'];continue
                         if p.get('builtin'):continue
                         title=p['name'][:46];suffix=1;candidate=title
                         while any(v['name'].casefold()==candidate.casefold() for v in existing):suffix+=1;candidate=title+' (import '+str(suffix)+')'
-                        saved=self.g['PROFILES'].save(dict(name=candidate,settings=p['settings']));existing.append(saved);profile_ids[p['id']]=saved['id']
+                        saved=self.g['PROFILES'].save(dict(name=candidate,settings=p['settings']), historical=True);existing.append(saved);profile_ids[p['id']]=saved['id']
                     mapping={m['id']:uuid.uuid4().hex for m in manifest['models']}
                     for item in manifest['models']:
                         source=target/'verified'/'models'/item['id'];destination=self.output/mapping[item['id']]

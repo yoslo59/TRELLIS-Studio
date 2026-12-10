@@ -1,22 +1,17 @@
 // Recipes are persisted by the local server, independently from object history.
 import {detailRefinements} from './hd-master-finishing.js?v=detail-refinement-native';
 import {createProfileHistory} from './profile-history.js';
-import {createWorkflowFields, optionHelp} from './advanced-controls.js?v=hi3d-atlas-sync-1';
-import {createStandardWorkflowGraph} from './standard-workflow-graph.js?v=hi3d-atlas-sync-1';
+import {createWorkflowFields, optionHelp} from './advanced-controls.js?v=workflow-sources-2';
+import {createStandardWorkflowGraph} from './standard-workflow-graph.js?v=workflow-sources-2';
 import {highDetailMultiviewProfile, gameAssetMultiviewProfile, turnaroundProfile, characterPartProfile,
   nativeMultiviewProfile, savedPixalMultiview, isComfyAssetWorkflow, requiresMultiview} from './multiview-inputs.js?v=comfy-asset-profiles';
 import {recordedWorkflow} from './workflow-topology.js?v=comfy-asset-profiles';
 import {textureMethodChoices,textureMethodHelp,textureMethodOf,textureMethodRestriction} from './texture-methods.js?v=figure-master-ultratex';
 import {isHi3dWorkflow, hi3dBudget, applyHi3dProfileMessages} from './hi3d-workflow.js?v=hi3d-previews-1';
 
-// Only hide these built-ins from the Create picker. Stored jobs, API recipes
-// and guided entry points still resolve their original profile IDs.
-const hiddenCreateProfileIds=new Set(['high_detail','figure_master','game_asset_native']);
-export function isSelectableCreateProfile(profile,defaultId){
-  // When neither Hi3D nor native High Detail is available, the server's standard
-  // fallback must remain reselectable. The other retired picker entries stay hidden.
-  const standardFallback=defaultId==='high_detail'&&profile.id===defaultId;
-  return !profile.retired&&!(profile.builtin&&hiddenCreateProfileIds.has(profile.id)&&!standardFallback);
+// The server catalogue contains the recipes eligible for new generations.
+export function isSelectableCreateProfile(profile){
+  return !profile.retired;
 }
 export function defaultCreateProfile(profiles, serverStartup, serverDefault){
   const active=profiles.filter(profile=>!profile.retired);
@@ -99,7 +94,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     removeStandardGraph();
     workflowFields?.closeGraph();
     workflowFields=createWorkflowFields(workflowBox,profile.workflow.advanced,values,
-      {workspace:$('workspace'),profileName:profile.name,topology:profile.workflow.topology,
+      {workspace:$('workspace'),profileName:profile.name,topology:profile.workflow.topology,sourceProfile:profile.settings.preset,
         inputNodes:(profile.workflow.visual_nodes || profile.workflow.direct3d_nodes)?.inputs});
   }
   const retexture=$('retextureAfterRefinement');
@@ -520,7 +515,6 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     serverStartup=defaultCreateProfile(profiles,data.startup_profile,data.default_profile);
   }
   function displayName(profile){
-    if(profile.builtin && profile.id==='high_detail' && serverStartup===profile.id) return 'TRELLIS.2 Standard';
     return (profile.builtin && profileNames[profile.id]) || profile.name;
   }
   function options(){
@@ -665,7 +659,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
   };
   return {sync,selectProfile:apply,updateHistory:history.update,reset:()=>apply(selected?.id||startupProfile),
     get guideProfiles(){
-      return selectableProfiles().filter(p=>p.builtin && (p.id==='game_asset_native' || isSelectableCreateProfile(p,serverStartup)))
+      return selectableProfiles().filter(p=>p.builtin && isSelectableCreateProfile(p))
         .map(p=>({...p,name:displayName(p)}));
     },
     setFinishingCapabilities(available, hdAvailable, methods, texturing, textureMethods){
@@ -753,6 +747,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
       }
       return true;
     },
+    canReuse(settings){return profiles.some(profile=>profile.builtin&&profile.id===(settings.workflow_id||settings.preset));},
     get finishingReady(){
       if(usePixal()&&$('preset').value==='figure_master')return false;
       const value=readFinishing();
@@ -773,5 +768,5 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
       const option=document.createElement('option');option.value='';option.textContent='This model’s settings';option.disabled=true;option.dataset.variant='true';$('profileChoice').append(option);$('profileChoice').value='';
       sync();$('profileNotice').textContent='Model settings restored. Save a copy to create a profile.';
     },
-    get ready(){return profiles.length>0;}};
+    get ready(){return Boolean(selected && !selected.retired);}};
 }

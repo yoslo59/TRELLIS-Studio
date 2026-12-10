@@ -8,7 +8,7 @@ LEGACY_PRESETS = {DETAIL: 'high_detail_native', TURNAROUND: 'high_detail_native'
                   GAME: 'game_asset_native', PART: 'game_asset_native'}
 NAMES = {
     DETAIL: 'High Detail · Pixal3D Multi-view',
-    TURNAROUND: 'Pixal3D · Four-view turnaround',
+    TURNAROUND: 'High Detail · Pixal3D Four-view turnaround',
     PART: 'Game Asset · Character Part',
     GAME: 'Game Asset · Pixal3D Multi-view',
 }
@@ -78,7 +78,7 @@ def migrate_copy(profile):
     try:
         options = adapter(key).migrate_options(key, saved.get('workflow_options', {}))
     except ValueError:
-        # A personal recipe can use legacy-only ranges. Keep it usable on its original engine.
+        # Preserve incompatible original data for historical reads and collection transfers.
         return profile
     return {**profile, 'settings': profile_settings(key, options)}
 

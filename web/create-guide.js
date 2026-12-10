@@ -4,15 +4,15 @@ import {requiresMultiview, highDetailMultiviewProfile, gameAssetMultiviewProfile
 
 export const createGoals = Object.freeze([
   {id: 'game', label: 'Game asset', icon: 'gamepad', caption: 'Real-time and low-poly models',
-    profiles: ['game_asset_native', 'hi3d_comfy_lowpoly_1024', 'direct3d_low_poly', gameAssetMultiviewProfile, 'game_asset_character_part'],
+    profiles: ['hi3d_comfy_lowpoly_1024', 'direct3d_low_poly', gameAssetMultiviewProfile, 'game_asset_character_part'],
     help: 'Create a lightweight model for a real-time scene. Review its mesh and materials before export.'},
   {id: 'detail', label: 'Detailed model', icon: 'wire', caption: 'High-detail geometry and textures',
-    profiles: ['high_detail_native', 'hi3d_comfy_1024', 'hi3d_comfy_1536', 'direct3d_max_detail', 'direct3d_low_vram', 'high_detail'],
+    profiles: ['high_detail_native', 'hi3d_comfy_1024', 'hi3d_comfy_1536', 'direct3d_max_detail', 'direct3d_low_vram'],
     help: 'Create a dense master for close-up inspection. Prepare a lighter game copy later if needed.'},
   {id: 'multiview', label: 'Model from multiple views', icon: 'camera', caption: 'Side views or a turnaround sheet',
     help: 'Use matching views of the same subject.'},
   {id: 'character', label: 'Character to animate', icon: 'skeleton', caption: 'Whole characters or separate parts',
-    profiles: ['game_asset_native', gameAssetMultiviewProfile, 'hi3d_comfy_lowpoly_1024', 'game_asset_character_part'],
+    profiles: [gameAssetMultiviewProfile, 'hi3d_comfy_lowpoly_1024', 'game_asset_character_part'],
     help: 'For humanoids, use a front T-pose or A-pose with separated limbs. Review the mesh, then rig it in Animate. Rigging and animation are separate steps.'},
   {id: 'improve', label: 'Improve an existing model', icon: 'model-edit', caption: 'Start from a 3D file',
     help: 'Import a 3D file, then use Prepare or Texture Projection on the completed model. You can also open a model already in your collection.'},

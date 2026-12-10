@@ -4,7 +4,7 @@ import math
 TRIANGLE_MIN = 1_000
 TRIANGLE_MAX = 8_000_000
 
-DEFAULT_PROFILE = 'game_d'
+DEFAULT_PROFILE = None
 HUMANOID_EXPERIMENTAL = 'humanoid_experimental'
 DENSE_MASTER = 'dense_master'
 FIGURE_MASTER = 'figure_master'
@@ -92,7 +92,7 @@ GENERATION_PRESETS = {
     'fast': (8, 25000, 1024), 'balanced': (12, 50000, 2048), 'detail': (20, 100000, 2048),
     FIGURE_MASTER: (30, 800000, 2048),
 }
-DEFAULT_GENERATION = dict(preset=DEFAULT_PROFILE, resolution=1024, triangles=28000, texture_size=2048)
+DEFAULT_GENERATION = dict(preset=None, resolution=1024)
 
 GROUPS = [
     dict(id='geometry',title='3D construction',hint='Zero steps uses the profile. Guidance strengthens the reference; excessive values can cause artifacts.'),

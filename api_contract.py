@@ -3,9 +3,9 @@ from typing import Literal,Annotated
 from pydantic import BaseModel,ConfigDict,Field,field_validator,model_validator
 
 from studio_version import VERSION
-from generation_options import (GENERATION_PRESETS, HI3D_FINISHING_METHODS, TRIANGLE_MIN, TRIANGLE_MAX,
+from generation_options import (HI3D_FINISHING_METHODS, TRIANGLE_MIN, TRIANGLE_MAX,
                                 validate_hi3d_overrides)
-from generation_profiles import PIXAL_MULTIVIEW_PROFILE, NATIVE_MULTIVIEW_PROFILES
+from generation_profiles import ACTIVE_WORKFLOW_IDS, MULTIVIEW_WORKFLOW_IDS
 from retarget_catalogue import ANIMATIONS
 Identifier=Annotated[str,Field(pattern=r'^[a-f0-9]{32}$')]
 
@@ -79,25 +79,32 @@ class Generation(Contract):
     upload_id:Identifier
     clay_upload_id:Identifier | None = Field(default=None, description='Aligned clay reference for Direct3D Max Detail, Low Poly or Low VRAM.')
     name:str=Field(default='New model',min_length=1,max_length=80)
-    profile_id:str=Field(default='game_d',max_length=80,description='Built-in or custom profile ID from GET /profiles.')
+    profile_id: str = Field(min_length=1, max_length=80, description='Choose a single-image profile ID from GET /profiles.')
     height_m:float=Field(default=1,ge=.01,le=100)
     seed:int=Field(default=42,ge=0,le=2147483647)
     priority:int=Field(default=0,ge=-2,le=2)
-    engine: SingleImageEngine = 'trellis2'
+    engine: Literal['trellis2'] = 'trellis2'
     master_finishing: CreateMasterFinishing | None = None
     reproject_face: bool = False
     retexture_after_refinement: bool | None = None
     texture_method: TextureMethod | None = None
     multiview_texture_refinement: bool | None = Field(default=None, strict=True,
                                                       description='Apply palette and multiview refinement to the baked texture.')
-    overrides:dict=Field(default_factory=dict,examples=[{}],description='Standalone profiles accept workflow_options keyed by stage ID. Standard profiles accept triangles, texture_size, resolution, remove_bg, advanced_settings, asset_type, reference_prompt, parent_id, keep_finishing_source, repair_surface or hd_reconstruction (Dense Master only).')
+    overrides:dict=Field(default_factory=dict,examples=[{}],description='Use workflow_options keyed by graph node ID, plus optional asset_type, reference_prompt or parent_id.')
     reference_edits: dict[Literal['front'], ReferenceEdit] | None = None
 
+    @field_validator('profile_id')
+    @classmethod
+    def validate_profile_id(cls, value):
+        if value not in ACTIVE_WORKFLOW_IDS - MULTIVIEW_WORKFLOW_IDS and not value.startswith('user_'):
+            raise ValueError('Choose a current single-image profile ID from GET /profiles.')
+        return value
+
+
 class MultiViewGeneration(ReferenceUploads):
-    profile_id: str = Field(default='character_pixal', max_length=80,
-                            description='Built-in or custom profile ID. character_pixal is supported for existing callers.')
+    profile_id: str = Field(min_length=1, max_length=80, description='Choose a multiview profile ID from GET /profiles.')
     side_angle: Literal[40, 90] | None = Field(default=None,
-        description='Defaults to 90° for Turnaround and 40° for other multi-view profiles.')
+        description='Uses 90° for Turnaround and Direct3D Multiview. Other Pixal3D multiview profiles default to 40°.')
     name: str = Field(default='Character', min_length=1, max_length=80)
     height_m: float = Field(default=1.7, ge=.01, le=100)
     seed: int = Field(default=42, ge=0, le=2147483647)
@@ -110,7 +117,7 @@ class MultiViewGeneration(ReferenceUploads):
     reference_prompt: str = Field(default='', max_length=6000)
     keep_finishing_source: bool | None = None
     repair_surface: bool = False
-    hd_reconstruction: bool = Field(default=False, strict=True, description='Reconstruct the Dense Master at grid 768. Mutually exclusive with repair_surface.')
+    hd_reconstruction: Literal[False] = False
     reproject_face: bool = False
     priority: int = Field(default=0, ge=-2, le=2)
     workflow_options: dict | None = Field(default=None, description='Overrides for editable nodes in the selected multiview profile graph.')
@@ -118,7 +125,7 @@ class MultiViewGeneration(ReferenceUploads):
     @field_validator('profile_id')
     @classmethod
     def validate_profile_id(cls, value):
-        if value not in ('character_pixal', 'direct3d_multiview') and value not in NATIVE_MULTIVIEW_PROFILES and value not in GENERATION_PRESETS and not value.startswith('user_'):
+        if value not in MULTIVIEW_WORKFLOW_IDS and not value.startswith('user_'):
             raise ValueError('Choose a built-in or custom generation profile ID.')
         return value
 

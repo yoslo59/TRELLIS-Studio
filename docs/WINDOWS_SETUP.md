@@ -222,7 +222,7 @@ The PixelArtistry profiles use the managed ComfyUI installation shared with
 Hi3D. For the two **Pixal3D Multi-view** profiles, install Pixal3D, Hi3D and
 **High Detail and Game Asset**. The High Detail variant uses the original
 GGUF refinement nodes. The Game Asset variant and **Character Part** use
-WTiVo and Blender for mesh finishing. The four-view **Pixal3D turnaround**
+WTiVo and Blender for mesh finishing. **High Detail · Pixal3D Four-view turnaround**
 uses Pixal3D and Hi3D's UltraTex components. Studio lists the installed
 profiles and reports any missing components in the profile selector.
 

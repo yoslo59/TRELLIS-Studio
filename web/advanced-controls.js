@@ -1,5 +1,5 @@
-import {createWorkflowGraph, groupWorkflowStages} from './workflow-graph.js?v=hi3d-editable-1';
-import {createWorkflowVisuals, referenceVisuals} from './workflow-visuals.js?v=hi3d-previews-1';
+import {createWorkflowGraph, groupWorkflowStages} from './workflow-graph.js?v=workflow-sources-2';
+import {createWorkflowVisuals, referenceVisuals} from './workflow-visuals.js?v=workflow-sources-2';
 
 const element=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
 const commonHelp={
@@ -169,7 +169,7 @@ function mirrorWorkflowField(control, peer) {
   }
 }
 
-export function createWorkflowFields(container, stages, values = {}, {workspace, profileName, topology, inputNodes} = {}) {
+export function createWorkflowFields(container, stages, values = {}, {workspace, profileName, topology, inputNodes, sourceProfile} = {}) {
   const id = ++workflowEditorId;
   const controls = new Map();
   const sections = new Map();
@@ -254,7 +254,7 @@ export function createWorkflowFields(container, stages, values = {}, {workspace,
       entry.peer = peer;
     }
     return grid;
-  }, topology, {media});
+  }, topology, {media, sourceProfile});
   if (graph) container.prepend(graph.opener);
   // Some stages expose the same physical setting through different controls.
   // Mirror the typed value, rather than a select's option index, in both views.

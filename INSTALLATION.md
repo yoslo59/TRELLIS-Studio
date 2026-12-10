@@ -255,7 +255,7 @@ Re-running the optional installer verifies existing downloads and repairs the se
 
 This section covers a source installation on **Ubuntu 24.04 x86_64** with an NVIDIA GPU, without WSL. UniRig rigging runs natively on Linux.
 
-**Profile compatibility:** [Game Asset · Pixal3D Multi-view · 12K tris](docs/NATIVE_PROFILES.md#game-asset-multi-view-qualification) is currently unsupported on Linux, including WSL. Its mesh finishing requires the Windows-only WTiVo build used by Studio. The Windows profile is unchanged.
+**Pixal3D and Character Part.** Add `--with-pixal-comfy` for **High Detail · Pixal3D Four-view turnaround**. Use `--with-pixal-comfy-hd` to also install **High Detail · Pixal3D Multi-view**. Both use the private Hi3D ComfyUI engine and UltraTex. Game Asset · Pixal3D Multi-view and Game Asset · Character Part require a WTiVo binary currently available for Windows. [Linux requirements and GPU coverage](docs/NATIVE_PROFILES.md#linux-pixal3d-and-character-part)
 
 ### Prerequisites
 
@@ -283,6 +283,16 @@ The installer downloads a checksum-verified uv and a private Python 3.11, instal
 On Windows, the GPU chosen in Setup (or a `CUDA_VISIBLE_DEVICES=GPU-...` pin) is also used for `nvidia-smi`, and Studio passes it to UniRig in WSL through `WSLENV`, so rigging stays on the same card. This covers UniRig only: the optional UniMate animation install still requires exactly one NVIDIA GPU visible to Windows and WSL2.
 
 **Newer PyTorch (experimental, Linux):** set `TRELLIS_TORCH_PLAN=torch213-cu130-linux` before installing to use PyTorch 2.13 with CUDA 13.0 (with xformers 0.0.35 and triton 3.7.1). It needs NVIDIA driver 580 or newer (CUDA 13.1 and later toolkits need a newer driver; see NVIDIA's release notes), the CUDA 13 toolkit (`CUDA_HOME=/usr/local/cuda-13.x`), and a GPU with CUDA capability 7.5, 8.6, 8.9 or 12.0. On Ubuntu 26.04 the default plan cannot be built: its gcc 15 is newer than CUDA 12.8 supports, and with gcc 13 the CUDA 12.8 headers conflict with glibc 2.43's math headers. Use this plan there. The choice is saved in `config/runtime.json`. To go back, run the installer again with `TRELLIS_TORCH_PLAN=default` (and a CUDA 12.8 toolkit). This plan builds its patched copies of CuMesh, FlexGEMM and O-Voxel under `.build/torch213-cu130-linux/`, so the engine source and the default plan's build cache are not modified.
+
+### Direct3D V3 on Linux
+
+The optional Max Detail, Multiview, Low Poly and Low VRAM profiles use Studio’s managed Hi3D engine and UltraTex. On Linux x86_64 they require an NVIDIA GPU supported by that engine, a CUDA 13-compatible driver, **CUDA Toolkit 13.0** with `nvcc`, and a compatible C++ compiler. The base Studio default build uses CUDA 12.8. Both toolkits can coexist. Set `TRELLIS_DIRECT3D_CUDA_HOME` to select the 13.0 toolkit specifically for Direct3D.
+
+```bash
+TRELLIS_DIRECT3D_CUDA_HOME=/usr/local/cuda-13.0 ./install-studio.sh --with-direct3d --no-launch
+```
+
+The option includes Hi3D, asks for the model agreements, and uses the existing Studio `models/` directory. On an existing installation, `.venv/bin/python -I -B installer/install_direct3d.py --root . --verify-only` checks this component offline. Studio exposes the four profiles once the managed engine, compiled node packages and model files are present. Linux generation and texture quality still await hardware qualification. [Direct3D recipes, storage and model terms](docs/DIRECT3D_V3.md)
 
 ### Starting and stopping
 

@@ -18,7 +18,7 @@ if __name__ == "__main__":
 
 from direct3d_candidates import PHASES, PHASE_TITLES, PROFILES, input_roles, prompt, recipe, refiner
 from direct3d_phases import build_phase
-from direct3d_setup import SOURCE, check, model_paths
+from direct3d_setup import SOURCE, check, engine_paths, model_paths
 
 
 def runtime_status(profile_id, *, root=None):
@@ -74,10 +74,14 @@ def _launch(task, work, runtime, job, cancelled, progress):
     from native_process import owned_process
 
     phase = task["phase"]
+    root = Path(task["root"])
+    engine = engine_paths(root)
+    python, host, _, _ = engine
+    (work / "paths.yaml").write_text(json.dumps(model_paths(root, engine=engine)), encoding="utf-8")
     task_file = work / "task.json"
     task_file.write_text(json.dumps(task), encoding="utf-8")
     args = [
-        str(runtime / "venv/Scripts/python.exe"),
+        str(python),
         "-I",
         "-B",
         "-u",
@@ -93,6 +97,8 @@ def _launch(task, work, runtime, job, cancelled, progress):
         TRANSFORMERS_OFFLINE="1",
         NUMBA_CACHE_DIR=str(work / "scratch/numba"),
     )
+    if os.name != "nt":
+        env["TMPDIR"] = str(work / "scratch")
     floor = 2 * 1024**3
     log_path = job / ("direct3d-" + phase + ".log")
     ref = refiner(task["prompt"]) if phase == "refine" else None
@@ -102,9 +108,9 @@ def _launch(task, work, runtime, job, cancelled, progress):
             memory_limit_bytes=min(24 * 1024**3, int(psutil.virtual_memory().total * 0.75)),
             cores=4,
             below_normal=True,
-        )
+        ) if os.name == "nt" else {}
         with owned_process(
-            args, cwd=runtime / "ComfyUI", env=env, stdout=log, stderr=subprocess.STDOUT, **limits
+            args, cwd=host, env=env, stdout=log, stderr=subprocess.STDOUT, **limits
         ) as owned:
             proc = owned.process
             started = monotonic()
@@ -257,7 +263,7 @@ def run_profile(
     stage_starts = (4, 27, 60, 70, 78)
     with TemporaryDirectory(prefix="d3-", dir=job, ignore_cleanup_errors=True) as scratch:
         scratch = Path(scratch)
-        for directory in ("input", "output", "temp", "scratch", "user", "custom_nodes"):
+        for directory in ("input", "output", "temp", "scratch", "user", "custom_nodes", "headless-web"):
             (scratch / directory).mkdir()
         from hi3d_comfy import _preflight_cache
 
@@ -267,7 +273,6 @@ def run_profile(
             name = role + src.suffix.lower()
             shutil.copyfile(src, scratch / "input" / name)
             files[role] = name
-        (scratch / "paths.yaml").write_text(json.dumps(model_paths(root)), encoding="utf-8")
         for index, (phase, title) in enumerate(zip(PHASES, PHASE_TITLES)):
             if cancelled():
                 raise InterruptedError("Direct3D generation cancelled.")
@@ -363,7 +368,13 @@ def child(task_file):
     task = json.loads(task_file.read_text(encoding="utf-8"))
     work = task_file.parent
     root = Path(task["root"])
-    host = root / "runtime/direct3d-v3/ComfyUI"
+    _, host, _, deps = engine_paths(root)
+    if deps is not None:
+        sys.path.insert(0, str(deps))
+        # The fork launches a second interpreter for the refiner. Scope its
+        # transformer/meshing overlay to this job and its subprocesses.
+        os.environ["PYTHONPATH"] = str(deps)
+    (work / "headless-web").mkdir(exist_ok=True)
     sys.path.insert(0, str(host))
     sys.argv = [
         str(host / "main.py"),
@@ -382,6 +393,8 @@ def child(task_file):
         "--extra-model-paths-config",
         str(work / "paths.yaml"),
         "--disable-auto-launch",
+        "--front-end-root",
+        str(work / "headless-web"),
         "--offline",
         "--reserve-vram",
         "2.0",
@@ -419,6 +432,11 @@ def child(task_file):
         metrics = {}
         if task["phase"] == "refine" and not task["validate_only"]:
             import torch
+
+            if deps is not None:
+                from installer.direct3d_linux import require_architecture
+
+                require_architecture(root, "%d.%d" % torch.cuda.get_device_capability())
 
             policy = refiner_memory_policy(graph, torch.cuda.get_device_properties(0).total_memory)
             metrics["refiner_memory_policy"] = policy

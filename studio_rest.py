@@ -179,14 +179,14 @@ def install(app,g):
                 **reference_files(data, stack), engine=data.engine, remove_bg=data.remove_bg,
                 reference_edits=json.dumps(recipe.get('reference_edits', {})), preview_size=240)
 
-    @router.post('/generations',tags=['Generation'],status_code=202,response_model=JobAccepted,summary='Queue a generation from an uploaded image')
+    @router.post('/generations',tags=['Generation'],status_code=202,response_model=JobAccepted,summary='Queue an uploaded image with the selected single-image profile')
     async def generate(data:Generation):
         if data.clay_upload_id:
             import direct3d_candidates as direct3d
             profile = next((p for p in g['PROFILES'].list() if p['id'] == data.profile_id), None)
             workflow = profile['settings']['preset'] if profile else None
             if workflow not in direct3d.PROFILES or workflow == direct3d.MULTIVIEW:
-                raise HTTPException(400, 'A clay reference requires Direct3D Max Detail or Low Poly.')
+                raise HTTPException(400, 'A clay reference requires Direct3D Max Detail, Low Poly or Low VRAM.')
             if data.model_fields_set - {'upload_id', 'clay_upload_id', 'profile_id', 'name', 'height_m', 'priority', 'overrides'} or set(data.overrides) - {'workflow_options', 'asset_type', 'reference_prompt', 'parent_id'}:
                 raise HTTPException(400, 'Use the Direct3D graph to set generation parameters.')
             try:
@@ -237,7 +237,7 @@ def install(app,g):
         return accepted(dict(id=result['ids'][0]))
 
     @router.post('/generations/multiview', tags=['Generation'], status_code=202,
-                 response_model=JobAccepted, summary='Queue a multi-view Pixal3D or Direct3D generation')
+                 response_model=JobAccepted, summary='Queue reference views with the selected Pixal3D or Direct3D profile')
     async def generate_multiview(data: MultiViewGeneration):
         recipe = data.model_dump(exclude={'upload_id', 'left_upload_id', 'back_upload_id',
                                           'right_upload_id', 'priority'}, exclude_none=True, exclude_unset=True)

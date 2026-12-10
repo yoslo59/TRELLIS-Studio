@@ -22,7 +22,7 @@ from generation_options import (normalize_options, options_for_job, schema as ge
                                 validate_create_master_finishing, resolve_texture_method, validate_texture_method,
                                 validate_post_refinement_texturing)
 from asset_taxonomy import ASSET_TYPES, SYSTEM_TYPES, schema as taxonomy_schema
-from generation_profiles import (COMFY_INPUT_FILES, COMFY_PROFILES, HI3D_COMFY_PROFILES, STANDALONE_PROFILES, WORKFLOW_PROFILES,
+from generation_profiles import (ACTIVE_WORKFLOW_IDS, generation_retry_issue, COMFY_INPUT_FILES, COMFY_PROFILES, HI3D_COMFY_PROFILES, STANDALONE_PROFILES, WORKFLOW_PROFILES,
                                  DETAIL_STUDY, DENSE_MASTER_DESCRIPTION, PROPS_PROFILE, STARTUP_PROFILE, PIXAL_MULTIVIEW_PROFILE,
                                  CHARACTERS_PROFILE, NATIVE_MULTIVIEW_PROFILES, ProfileStore,
                                  builtin_profiles, workflow_descriptor, hi3d_workflow_settings,
@@ -48,20 +48,7 @@ import pixelartistry_comfy as pixel_comfy
 from direct3d_inputs import REFERENCE_FILES as DIRECT3D_FILES
 
 ROOT = Path(__file__).resolve().parent
-PIXAL_CHARACTER_PROFILE = dict(id='character_pixal', name='Character · Pixal3D',
-                               resolution=1024, triangles=10600, texture_size=2048)
 PIXAL_TEXTURE_SIZES = (1024, 2048)
-PIXAL_CHARACTER_OPTIONS = dict(GAME_D_ADVANCED, structure_steps=12, shape_steps=20,
-                               texture_steps=12, texture_guidance=1.0)
-PIXAL_SINGLE_OPTIONS = dict(PIXAL_CHARACTER_OPTIONS, shape_steps=12)
-PIXAL_HUMANOID_PROFILE = dict(id=HUMANOID_EXPERIMENTAL, name='Humanoid · Experimental',
-                              resolution=1024, triangles=250000, texture_size=2048,
-                              experimental=True, asset_type='humanoid', keep_finishing_source=True,
-                              description='Dense comparison master. Keeps the finishing source; review anatomy before reducing. No automatic local reconstruction or rig.')
-PIXAL_DENSE_MASTER_PROFILE = dict(id=DENSE_MASTER, name=DENSE_MASTER_NAME, resolution=1024,
-                                  triangles=DENSE_MASTER_TRIANGLES, texture_size=2048,
-                                  keep_finishing_source=True, description=DENSE_MASTER_DESCRIPTION)
-PIXAL_PROFILES = (PIXAL_CHARACTER_PROFILE, PIXAL_HUMANOID_PROFILE, PIXAL_DENSE_MASTER_PROFILE)
 REFERENCE_FILES = tuple(VIEW_FILES.values())
 # Studio 3.1 adds typed agent access and a self-hosted developer reference.
 _bundle = ROOT/'bundled-web.json'
@@ -218,6 +205,9 @@ def job_record(folder):
             # Server publication follows worker exit and quota reconciliation.
             data.update(state='running', stage='Finalizing model', progress=99)
         data.update(id=folder.name, settings=settings)
+        if data.get('state') in ('error', 'cancelled'):
+            if reason := generation_retry_issue(settings):
+                data['generation_retry_unavailable'] = reason
         from generation_geometry import read_stages
         from generation_support import support_available
         data['geometry_stages'] = read_stages(folder)
@@ -318,10 +308,9 @@ def pixal3d_capabilities():
     runtime = pixal3d_runtime_status(ROOT)
     if message := guided_install_failure('pixal3d', runtime_ready=runtime['ready'], runtime_reason=runtime['message']):
         runtime.update(ready=False, message=message, single_image=dict(ready=False, message=message))
-    return {**runtime, 'profile': PIXAL_CHARACTER_PROFILE,
-            'default_profile': PIXAL_CHARACTER_PROFILE['id'],
-            'profiles': [profile for profile in PIXAL_PROFILES if profile['id'] != HUMANOID_EXPERIMENTAL],
-            'texture_sizes': PIXAL_TEXTURE_SIZES}
+    return {**runtime, 'profile': None, 'default_profile': None,
+            'profiles': [dict(id=key, name=name) for key, name in pixel_comfy.NAMES.items()
+                         if key in pixel_comfy.MULTIVIEW], 'texture_sizes': PIXAL_TEXTURE_SIZES}
 
 
 def create_master_finishing_capabilities():
@@ -1055,10 +1044,10 @@ def profiles_list():
         descriptions = {}
         availability = {}
         available = [profile_response(profile, descriptions, availability)
-                     for profile in PROFILES.list() if profile['id'] != HUMANOID_EXPERIMENTAL
-                     and (profile['settings']['preset'] != 'hi3d_comfy_lowpoly_1024' or low_poly_allowed())]
+                     for profile in PROFILES.list()
+                     if profile['settings']['preset'] != 'hi3d_comfy_lowpoly_1024' or low_poly_allowed()]
         startup = next(profile for profile in available if profile['id'] == STARTUP_PROFILE)
-        startup_id = STARTUP_PROFILE if startup['workflow']['available'] else PROPS_PROFILE
+        startup_id = STARTUP_PROFILE if startup['workflow']['available'] else None
         return {'default_profile': DEFAULT_PROFILE, 'startup_profile': startup_id, 'profiles': available}
     except ValueError as error: raise HTTPException(422, str(error))
 
@@ -1627,7 +1616,7 @@ async def create_export(request: Request):
                     if (folder/child).is_dir():shutil.copytree(folder/child,snapshot/child)
                 for filename in ('lod-manifest.json','physics.json','motion-report.json'):
                     if (folder/filename).is_file():shutil.copy2(folder/filename,snapshot/filename)
-        write_json(task/'request.json',dict(ids=ids,target=target,created=time.time(),include_revisions=bool(data.get('include_revisions')),workspace=STUDIO.workspace.data,profiles=PROFILES.list(),preflight=preflight,material_adjustments=material_adjustments))
+        write_json(task/'request.json',dict(ids=ids,target=target,created=time.time(),include_revisions=bool(data.get('include_revisions')),workspace=STUDIO.workspace.data,profiles=PROFILES.archive_profiles(),preflight=preflight,material_adjustments=material_adjustments))
         write_json(task/'status.json',dict(state='queued',progress=0,stage='Preparing export',target=target,count=len(ids)))
         if EXPORT_LOG:EXPORT_LOG.close()
         EXPORT_LOG=(task/'export.log').open('w',encoding='utf-8');env=os.environ.copy();env['PYTHONUTF8']='1'
@@ -1802,11 +1791,11 @@ async def reference_preview(
 @app.post('/api/generate-multiview', status_code=202)
 async def generate_multiview(
     image: Annotated[UploadFile, File()],
+    profile_id: Annotated[str, Form()],
     left_image: Annotated[UploadFile | None, File()] = None,
     back_image: Annotated[UploadFile | None, File()] = None,
     right_image: Annotated[UploadFile | None, File()] = None,
     side_angle: Annotated[int | None, Form()] = None,
-    profile_id: Annotated[str, Form()] = 'character_pixal',
     name: Annotated[str, Form()] = 'Character',
     height_m: Annotated[float, Form()] = 1.7,
     seed: Annotated[int, Form()] = 42,
@@ -1826,178 +1815,63 @@ async def generate_multiview(
     texture_method: Annotated[str | None, Form()] = None,
     workflow_options: Annotated[str, Form()] = '',
 ):
-    profile = next((p for p in PIXAL_PROFILES if p['id'] == profile_id), None)
-    if profile is None:
-        try:
-            saved_profile = next((item for item in PROFILES.list() if item['id'] == profile_id), None)
-        except ValueError as error:
-            raise HTTPException(422, str(error)) from error
-        if saved_profile is None:
-            raise HTTPException(400, 'Unknown generation profile. Choose a profile advertised by Studio.')
-        saved_recipe = saved_profile['settings']
-        if saved_recipe['preset'] in direct3d.PROFILES:
-            workflow_id = saved_recipe['preset']
-            if workflow_id != direct3d.MULTIVIEW or side_angle not in (None, 90) or preset not in ('', workflow_id):
-                raise HTTPException(400, 'Direct3D Multiview needs four orthogonal references.')
-            if (triangles or texture_size or texture_method is not None or keep_finishing_source is not None or
-                    any((repair_surface, hd_reconstruction, reproject_face, master_finishing, reference_edits))):
-                raise HTTPException(400, 'Use the Direct3D graph to set generation parameters.')
-            try:
-                if len(workflow_options) > 24000:
-                    raise ValueError('Workflow settings are too large.')
-                options = direct3d.settings(workflow_id, json.loads(workflow_options or '{}'), saved=saved_recipe['workflow_options'])
-            except (TypeError, ValueError, OverflowError) as error:
-                raise HTTPException(400, str(error)) from error
-            return await generate_workflow(image, workflow_id, options=options, name=name, height_m=height_m,
-                asset_type=asset_type, reference_prompt=reference_prompt, parent_id=parent_id, queue_only=True,
-                queue_priority=queue_priority, queue_hold=False, profile=saved_profile,
-                direct_uploads=dict(left=left_image, back=back_image, right=right_image))
-        if saved_recipe['preset'] in WORKFLOW_PROFILES:
-            workflow_id = saved_recipe['preset']
-            if (workflow_id not in STANDALONE_PROFILES and workflow_id not in pixel_comfy.MULTIVIEW
-                    or (saved_profile['builtin'] and saved_profile['id'] not in NATIVE_MULTIVIEW_PROFILES)):
-                raise HTTPException(400, 'Choose a Pixal3D multiview profile or a saved multiview copy.')
-            if (preset not in ('', workflow_id, NATIVE_MULTIVIEW_PROFILES.get(workflow_id)) or triangles or texture_size or texture_method is not None
-                    or keep_finishing_source is not None or any((repair_surface, hd_reconstruction, reproject_face,
-                                                                master_finishing))):
-                raise HTTPException(400, 'Use the workflow graph to set the parameters for this profile.')
-            if side_angle is None:
-                side_angle = 90 if saved_recipe.get('pixal3d_recipe') else 40
-            if side_angle not in (40, 90) or not 0 <= seed <= 2147483647:
-                raise HTTPException(400, 'Invalid Pixal3D Multi-view settings.')
-            if not any((left_image, back_image, right_image)):
-                raise HTTPException(400, 'Add at least one side or back image to the front view.')
-            try:
-                if len(workflow_options) > 26000:
-                    raise ValueError('Workflow settings are too large.')
-                overrides = json.loads(workflow_options) if workflow_options else {}
-                options = new_workflow_options(workflow_id, overrides, saved=saved_recipe['workflow_options'], view_mode='multi')
-            except (ValueError, TypeError, OverflowError) as error:
-                raise HTTPException(400, str(error)) from error
-            return await generate_workflow(
-                image, workflow_id, options=options, name=name, height_m=height_m, asset_type=asset_type,
-                reference_prompt=reference_prompt, parent_id=parent_id, queue_only=True, queue_priority=queue_priority,
-                queue_hold=False, profile=saved_profile, extra_views=(left_image, back_image, right_image),
-                side_angle=side_angle, seed=seed, reference_edits=reference_edits,
-            )
-        profile = dict(saved_profile['settings'], id=saved_profile['id'], name=saved_profile['name'],
-                       keep_finishing_source=saved_profile.get('keep_finishing_source', False))
-        profile.pop('master_finishing', None)
-        profile.pop('retexture_after_refinement', None)
-    if workflow_options:
-        raise HTTPException(400, 'Choose a native multi-view profile for workflow settings.')
-    if side_angle is None:
-        side_angle = 40
-    preset = preset or profile.get('preset', profile['id'])
-    if preset == FIGURE_MASTER:
-        raise HTTPException(400, 'Figure Master uses TRELLIS.2 Single image. Choose another profile for Pixal3D.')
-    if preset != 'character_pixal' and preset not in GENERATION_PRESETS:
-        raise HTTPException(400, 'Unknown generation preset.')
-    if repair_surface and preset != DENSE_MASTER:
-        raise HTTPException(400, 'Choose HD Master to repair the surface during generation.')
-    if preset == HUMANOID_EXPERIMENTAL:
-        asset_type = 'humanoid'
-    triangles = triangles or profile['triangles']
-    texture_size = texture_size or profile['texture_size']
     try:
-        texture_method = resolve_texture_method(texture_method)
-        validate_texture_method(texture_method, engine='pixal3d', view_mode='multi', texture_size=texture_size)
-        validate_hd_reconstruction(hd_reconstruction, preset=preset, resolution=1024,
-                                   repair_surface=repair_surface)
-        validate_create_master_finishing(master_finishing, preset=preset, resolution=1024,
-                                         triangles=triangles, repair_surface=repair_surface,
-                                         hd_reconstruction=hd_reconstruction, engine='pixal3d')
+        saved_profile = next((item for item in PROFILES.list() if item['id'] == profile_id), None)
     except ValueError as error:
-        raise HTTPException(400, str(error)) from error
-    if keep_finishing_source is None:
-        keep_finishing_source = profile.get('keep_finishing_source', False)
-    keep_finishing_source = keep_finishing_source or preset in (DENSE_MASTER, HUMANOID_EXPERIMENTAL)
-    if (side_angle not in (40, 90) or not 0.01 <= height_m <= 100
-        or not 0 <= seed <= 2147483647 or not -2 <= queue_priority <= 2
-        or not TRIANGLE_MIN <= triangles <= TRIANGLE_MAX
-        or texture_size not in PIXAL_TEXTURE_SIZES or asset_type not in ASSET_TYPES
-        or len(name) > 80 or len(reference_prompt) > 6000):
-        raise HTTPException(400, 'Invalid Pixal3D Multi-view settings.')
-    if not any((left_image, back_image, right_image)):
-        raise HTTPException(400, 'Add at least one side or back image to the front view.')
-    runtime = pixal3d_capabilities()
-    if not runtime['ready']:
-        raise HTTPException(503, runtime['message'])
-    if reproject_face and not runtime['face_projection']['ready']:
-        raise HTTPException(503, runtime['face_projection']['message'])
-    require_create_master_finishing(master_finishing)
-    sources = await reference_sources((image, left_image, back_image, right_image), 'pixal3d')
-    views = multiview_cameras(sources, side_angle)
-    if reference_edits:
-        edits, _, frames = await prepare_reference_uploads(sources, reference_edits, 'pixal3d', True)
-    else:
-        frames = {}
-    generation_options = dict(PIXAL_CHARACTER_OPTIONS)
-    if preset == HUMANOID_EXPERIMENTAL:
-        generation_options['mesh_mode'] = 'direct'
-    elif preset == DENSE_MASTER:
-        generation_options.update(DENSE_MASTER_FINISHING)
-    elif preset == PROPS_PROFILE:
-        generation_options.update(profile.get('pixal3d_multiview_sampling', {}))
-    safe_name = re.sub(r'[^A-Za-z0-9_-]+', '-', name.strip()).strip('-')[:50] or 'Character'
-    settings = dict(name=safe_name, engine='pixal3d', preset=preset, view_mode='multi',
-                    texture_method=texture_method,
-                    profile=dict(id=profile['id'], name=profile['name']),
-                    asset_type=asset_type, height_m=height_m, seed=seed,
-                    triangles=triangles, texture_size=texture_size,
-                    resolution=1024, pipeline_type='pixal3d_1024_multiview',
-                    generation_options=generation_options, settings_version=3, created=time.time(),
-                    views=views, side_angle=side_angle, keep_finishing_source=keep_finishing_source)
-    settings['profile_snapshot'] = dict(profile, engine='pixal3d', preset=preset, resolution=1024, triangles=settings['triangles'],
-        texture_size=settings['texture_size'], generation_options=generation_options,
-        keep_finishing_source=keep_finishing_source)
-    if preset == DENSE_MASTER and not (hd_reconstruction or master_finishing):
-        settings['adaptive_finishing'] = True
-        settings['profile_snapshot']['adaptive_finishing'] = True
-    if repair_surface:
-        settings['repair_surface'] = True
-        settings['profile_snapshot']['repair_surface'] = True
-    if hd_reconstruction:
-        settings['hd_reconstruction'] = True
-        settings['profile_snapshot']['hd_reconstruction'] = True
-    assign_create_master_finishing(settings, master_finishing)
-    if reference_edits:
-        settings['reference_edits'] = edits
-    if reproject_face:
-        settings['reproject_face'] = True
-    if parent_id:
-        settings['parent_id'] = parent_id
-    identifier = uuid.uuid4().hex
-    folder = OUTPUT / identifier
-    async with LOCK:
-        if parent_id:
-            job_path(parent_id)
-        with TemporaryDirectory(prefix='.pixal3d-', dir=OUTPUT) as staging:
-            staged = Path(staging)
-            for role, source in sources.items():
-                source.save(staged / VIEW_FILES[role])
-            for role, frame in frames.items():
-                frame.save(staged / PREPARED_VIEWS[role])
-            write_json(staged / 'settings.json', settings)
-            metadata = dict(display_name=name.strip() or safe_name, reference_prompt=reference_prompt.strip(),
-                            review_state='review', favorite=False, tags=[])
-            if asset_type == 'humanoid':
-                metadata['category'] = 'Characters'
-            write_json(staged / 'metadata.json', metadata)
-            write_json(staged / 'status.json', dict(state='queued', stage='Waiting in queue', progress=0))
-            staged.rename(folder)
+        raise HTTPException(422, str(error)) from error
+    if saved_profile is None:
+        raise HTTPException(400, 'Unknown generation profile. Choose a profile advertised by Studio.')
+    saved_recipe = saved_profile['settings']
+    if saved_recipe['preset'] in direct3d.PROFILES:
+        workflow_id = saved_recipe['preset']
+        if workflow_id != direct3d.MULTIVIEW or side_angle not in (None, 90) or preset not in ('', workflow_id):
+            raise HTTPException(400, 'Direct3D Multiview needs four orthogonal references.')
+        if (triangles or texture_size or texture_method is not None or keep_finishing_source is not None or
+                any((repair_surface, hd_reconstruction, reproject_face, master_finishing, reference_edits))):
+            raise HTTPException(400, 'Use the Direct3D graph to set generation parameters.')
         try:
-            STUDIO.workspace.enqueue(identifier, queue_priority)
-        except OSError as error:
-            write_json(folder / 'status.json', dict(state='error', stage='Unable to save queue',
-                                                    progress=0, error=str(error)))
-            raise HTTPException(503, 'Unable to save the generation queue.') from error
-    return {'id': identifier, 'queued': True}
+            if len(workflow_options) > 24000:
+                raise ValueError('Workflow settings are too large.')
+            options = direct3d.settings(workflow_id, json.loads(workflow_options or '{}'), saved=saved_recipe['workflow_options'])
+        except (TypeError, ValueError, OverflowError) as error:
+            raise HTTPException(400, str(error)) from error
+        return await generate_workflow(image, workflow_id, options=options, name=name, height_m=height_m,
+            asset_type=asset_type, reference_prompt=reference_prompt, parent_id=parent_id, queue_only=True,
+            queue_priority=queue_priority, queue_hold=False, profile=saved_profile,
+            direct_uploads=dict(left=left_image, back=back_image, right=right_image))
+    if saved_recipe['preset'] in pixel_comfy.MULTIVIEW:
+        workflow_id = saved_recipe['preset']
+        if (preset not in ('', workflow_id) or triangles or texture_size or texture_method is not None
+                or keep_finishing_source is not None or any((repair_surface, hd_reconstruction, reproject_face,
+                                                            master_finishing))):
+            raise HTTPException(400, 'Use the workflow graph to set the parameters for this profile.')
+        if side_angle is None:
+            side_angle = 90 if saved_recipe.get('pixal3d_recipe') else 40
+        if side_angle not in (40, 90) or not 0 <= seed <= 2147483647:
+            raise HTTPException(400, 'Invalid Pixal3D Multi-view settings.')
+        if not any((left_image, back_image, right_image)):
+            raise HTTPException(400, 'Add at least one side or back image to the front view.')
+        try:
+            if len(workflow_options) > 26000:
+                raise ValueError('Workflow settings are too large.')
+            overrides = json.loads(workflow_options) if workflow_options else {}
+            options = new_workflow_options(workflow_id, overrides, saved=saved_recipe['workflow_options'], view_mode='multi')
+        except (ValueError, TypeError, OverflowError) as error:
+            raise HTTPException(400, str(error)) from error
+        return await generate_workflow(
+            image, workflow_id, options=options, name=name, height_m=height_m, asset_type=asset_type,
+            reference_prompt=reference_prompt, parent_id=parent_id, queue_only=True, queue_priority=queue_priority,
+            queue_hold=False, profile=saved_profile, extra_views=(left_image, back_image, right_image),
+            side_angle=side_angle, seed=seed, reference_edits=reference_edits,
+        )
+    raise HTTPException(400, 'Choose a current multiview profile or a saved multiview copy.')
 
 
 async def generate_workflow(image, workflow_id, *, options, name, height_m, asset_type, reference_prompt,
                             parent_id, queue_only, queue_priority, queue_hold, profile=None, extra_views=(),
                             side_angle=40, seed=42, reference_edits='', direct_uploads=None):
+    if workflow_id not in ACTIVE_WORKFLOW_IDS:
+        raise HTTPException(400, 'Choose a current generation profile.')
     direct = workflow_id in direct3d.PROFILES
     if direct:
         expected = set(direct3d.input_roles(workflow_id)) - {'front'}
@@ -2009,10 +1883,10 @@ async def generate_workflow(image, workflow_id, *, options, name, height_m, asse
             or len(reference_prompt) > 6000 or not -2 <= queue_priority <= 2):
         raise HTTPException(400, 'Invalid generation settings.')
     if extra_views:
+        if workflow_id not in pixel_comfy.MULTIVIEW:
+            raise HTTPException(400, 'Choose a current Pixal3D multiview profile.')
         variant = profile['settings'].get('pixal3d_recipe') if profile else None
         try:
-            if workflow_id not in pixel_comfy.MULTIVIEW:
-                validate_turnaround_profile(variant, workflow_id, options, True)
             if variant:
                 roles = ['front'] + [role for role, upload in zip(('left', 'back', 'right'), extra_views) if upload]
                 validate_turnaround_views(multiview_cameras(roles, side_angle))
@@ -2053,14 +1927,12 @@ async def generate_workflow(image, workflow_id, *, options, name, height_m, asse
     frames = {}
     if extra_views:
         sources.update(await reference_sources((None, *extra_views), 'pixal3d'))
-        resolution = settings['resolution'] if workflow_id in pixel_comfy.MULTIVIEW else turnaround_resolution(variant)
+        resolution = settings['resolution']
         settings.update(view_mode='multi', views=multiview_cameras(sources, side_angle), side_angle=side_angle,
                         seed=seed, resolution=resolution, geometry_resolution=resolution)
-        if workflow_id not in pixel_comfy.MULTIVIEW:
-            settings['generation_options'] = dict(PIXAL_CHARACTER_OPTIONS)
         if variant:
             settings.update(pixal3d_recipe=variant, experimental=True)
-        if workflow_id in ('game_asset_native', pixel_comfy.GAME):
+        if workflow_id == pixel_comfy.GAME:
             settings['experimental'] = True
         if reference_edits:
             edits, _, frames = await prepare_reference_uploads(sources, reference_edits, 'pixal3d', True)
@@ -2101,7 +1973,7 @@ async def generate_workflow(image, workflow_id, *, options, name, height_m, asse
 
 
 @app.post('/api/generate')
-async def generate(image: UploadFile = File(...), name: str = Form('Object'), preset: str = Form(DEFAULT_PROFILE),
+async def generate(image: UploadFile = File(...), name: str = Form('Object'), preset: str = Form(''),
                    height_m: float = Form(1), seed: int | None = Form(None), remove_bg: bool = Form(True),
                    triangles: int = Form(0), asset_type: str = Form('object'), texture_size: int = Form(0),
                    reference_prompt: str = Form(''), resolution: int | None = Form(None), advanced_settings: str = Form(''),
@@ -2120,15 +1992,21 @@ async def generate(image: UploadFile = File(...), name: str = Form('Object'), pr
                    clay_image: Annotated[UploadFile | None, File()] = None):
     if WORKSPACE_CONFIG:
         queue_only = True
+    selected = profile_id or preset
+    if not selected:
+        raise HTTPException(422, 'Choose an explicit generation profile.')
     profile = None
-    if profile_id.startswith('user_') or profile_id in NATIVE_MULTIVIEW_PROFILES or profile_id in (CHARACTERS_PROFILE, CHARACTER_PART_PROFILE):
-        try: profile = next((p for p in PROFILES.list() if p['id'] == profile_id), None)
-        except ValueError as error: raise HTTPException(422, str(error)) from error
-        if profile is None: raise HTTPException(400, 'Profile not found; reload profiles.')
-    workflow_id = profile_id if profile_id in WORKFLOW_PROFILES else preset if preset in WORKFLOW_PROFILES else None
-    custom_workflow = profile is not None and profile['settings']['preset'] in WORKFLOW_PROFILES
-    if custom_workflow:
-        workflow_id = profile['settings']['preset']
+    if selected.startswith('user_') or selected in pixel_comfy.NAMES:
+        try:
+            profile = next((item for item in PROFILES.list() if item['id'] == selected), None)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        if profile is None:
+            raise HTTPException(400, 'Choose a current generation profile.')
+    workflow_id = profile['settings']['preset'] if profile else selected
+    if workflow_id not in ACTIVE_WORKFLOW_IDS or (preset and preset != workflow_id):
+        raise HTTPException(400, 'Choose a current generation profile and its matching preset.')
+    custom_workflow = profile is not None
     if clay_image is not None and workflow_id not in direct3d.PROFILES:
         raise HTTPException(400, 'A clay reference requires a Direct3D profile.')
     if workflow_id in direct3d.PROFILES:
@@ -2136,7 +2014,7 @@ async def generate(image: UploadFile = File(...), name: str = Form('Object'), pr
                 or seed is not None or triangles or texture_size or resolution is not None or texture_method is not None
                 or not remove_bg or engine != 'trellis2' or master_finishing or keep_finishing_source
                 or any((repair_surface, hd_reconstruction, reproject_face, retexture_after_refinement, multiview_texture_refinement))
-                or preset not in (DEFAULT_PROFILE, workflow_id) or (profile_id and not custom_workflow and profile_id != workflow_id)):
+                or (profile_id and not custom_workflow and profile_id != workflow_id)):
             raise HTTPException(400, 'Choose the Direct3D input mode and use its graph settings.')
         try:
             if len(workflow_options) > 24000:
@@ -2151,7 +2029,7 @@ async def generate(image: UploadFile = File(...), name: str = Form('Object'), pr
     if workflow_id in pixel_comfy.NAMES:
         if workflow_id in pixel_comfy.MULTIVIEW:
             raise HTTPException(400, 'Supply matching references through the multiview generation endpoint.')
-        if (preset not in (DEFAULT_PROFILE, workflow_id, 'game_asset_native') or engine != 'trellis2'
+        if (engine != 'trellis2'
                 or seed is not None or triangles or texture_size or resolution is not None or texture_method is not None
                 or reference_edits or advanced_settings not in ('', '{}') or not remove_bg or master_finishing
                 or any((reproject_face, retexture_after_refinement, multiview_texture_refinement, keep_finishing_source,
@@ -2167,194 +2045,35 @@ async def generate(image: UploadFile = File(...), name: str = Form('Object'), pr
         return await generate_workflow(image, workflow_id, options=options, name=name, height_m=height_m,
             asset_type=asset_type, reference_prompt=reference_prompt, parent_id=parent_id, queue_only=queue_only,
             queue_priority=queue_priority, queue_hold=queue_hold, profile=profile)
-    if workflow_id:
-        if workflow_id in COMFY_PROFILES and workflow_id not in HI3D_COMFY_PROFILES:
-            raise HTTPException(409, 'Choose a current generation profile in Studio.')
-        recipe = WORKFLOW_PROFILES[workflow_id]
-        selected_id = profile_id if custom_workflow else workflow_id
-        if workflow_id in HI3D_COMFY_PROFILES and (
-                seed is not None or triangles != 0 or texture_size != 0 or resolution is not None
-                or texture_method is not None):
-            raise HTTPException(400, 'Use the Hi3D graph controls for seeds, resolution and materials; omit global overrides.')
-        if (preset not in (DEFAULT_PROFILE, workflow_id) or profile_id not in ('', selected_id)
-                or engine != 'trellis2' or seed not in (None, recipe['seed']) or not remove_bg
-                or triangles not in (0, recipe['target_faces']) or texture_size not in (0, recipe['texture_size'])
-                or resolution not in (None, recipe['resolution']) or texture_method not in (None, recipe['texture_method'])
-                or advanced_settings not in ('', '{}') or reference_edits not in ('', '{}') or master_finishing
-                or any((reproject_face, retexture_after_refinement, multiview_texture_refinement,
-                        keep_finishing_source, repair_surface, hd_reconstruction))):
-            raise HTTPException(400, 'Use the Hi3D graph controls for seeds and sampling; omit global overrides.'
-                                if workflow_id in HI3D_COMFY_PROFILES else
-                                'Use the advanced settings for the selected generation profile.')
-        try:
-            if len(workflow_options) > 24000:
-                raise ValueError('Workflow settings are too large.')
-            saved = profile['settings']['workflow_options'] if custom_workflow else None
-            mode = 'multi' if custom_workflow and profile['settings'].get('multiview_only') else 'single'
-            options = new_workflow_options(workflow_id, json.loads(workflow_options) if workflow_options else {},
-                                           saved=saved, view_mode=mode)
-        except (TypeError, ValueError, OverflowError) as error:
-            raise HTTPException(400, str(error)) from error
-        return await generate_workflow(image, workflow_id, options=options, name=name, height_m=height_m, asset_type=asset_type,
-                                       reference_prompt=reference_prompt, parent_id=parent_id, queue_only=queue_only,
-                                       queue_priority=queue_priority, queue_hold=queue_hold, profile=profile)
-    if workflow_options:
-        raise HTTPException(400, 'Choose a profile that uses workflow settings.')
-    seed = 42 if seed is None else seed
-    resolution = DEFAULT_GENERATION['resolution'] if resolution is None else resolution
-    if engine not in ('trellis2', 'pixal3d_single'):
-        raise HTTPException(400, 'Choose a supported single-image method.')
-    pixal = engine == 'pixal3d_single'
-    if pixal and preset == FIGURE_MASTER:
-        raise HTTPException(400, 'Figure Master uses TRELLIS.2 Single image. Choose another profile for Pixal3D.')
-    if pixal:
-        if resolution != 1024 or (texture_size and texture_size not in PIXAL_TEXTURE_SIZES):
-            raise HTTPException(400, 'Pixal3D Single image uses resolution 1024 and a 1K or 2K atlas.')
-        remove_bg = True
-    if reproject_face and not pixal:
-        raise HTTPException(400, 'Face reprojection requires Pixal3D.')
-    # Legacy multipart profile_id is provenance; an edited base preset wins.
-    experimental = preset == HUMANOID_EXPERIMENTAL
-    cache_required = preset in (HUMANOID_EXPERIMENTAL, DENSE_MASTER, FIGURE_MASTER)
-    if repair_surface and preset != DENSE_MASTER:
-        raise HTTPException(400, 'Choose Dense Master to repair the surface during generation.')
-    if cache_required:
-        keep_finishing_source = True
-    if experimental:
-        asset_type = 'humanoid'
-    if (preset not in GENERATION_PRESETS or not 0.01 <= height_m <= 100 or not 0 <= seed <= 2147483647
-        or (triangles!=0 and not TRIANGLE_MIN<=triangles<=TRIANGLE_MAX) or asset_type not in ASSET_TYPES
-        or texture_size not in (0,1024,2048,4096) or resolution not in (512,1024,1536) or len(reference_prompt)>6000 or len(name)>80):
-        raise HTTPException(400, 'Invalid settings.')
-    steps, default_triangles, default_texture = GENERATION_PRESETS[preset]
-    triangles = triangles or default_triangles
-    texture = texture_size or default_texture
+    recipe = WORKFLOW_PROFILES[workflow_id]
+    selected_id = profile_id if custom_workflow else workflow_id
+    if workflow_id in HI3D_COMFY_PROFILES and (
+            seed is not None or triangles != 0 or texture_size != 0 or resolution is not None
+            or texture_method is not None):
+        raise HTTPException(400, 'Use the Hi3D graph controls for seeds, resolution and materials; omit global overrides.')
+    if (profile_id not in ('', selected_id)
+            or engine != 'trellis2' or seed not in (None, recipe['seed']) or not remove_bg
+            or triangles not in (0, recipe['target_faces']) or texture_size not in (0, recipe['texture_size'])
+            or resolution not in (None, recipe['resolution']) or texture_method not in (None, recipe['texture_method'])
+            or advanced_settings not in ('', '{}') or reference_edits not in ('', '{}') or master_finishing
+            or any((reproject_face, retexture_after_refinement, multiview_texture_refinement,
+                    keep_finishing_source, repair_surface, hd_reconstruction))):
+        raise HTTPException(400, 'Use the Hi3D graph controls for seeds and sampling; omit global overrides.'
+                            if workflow_id in HI3D_COMFY_PROFILES else
+                            'Use the advanced settings for the selected generation profile.')
     try:
-        texture_method = resolve_texture_method(texture_method, multiview_texture_refinement,
-                                                'multiview' if preset == FIGURE_MASTER else 'trellis')
-        validate_texture_method(texture_method, engine=engine, texture_size=texture)
-        multiview_texture_refinement = texture_method == 'multiview'
-        validate_hd_reconstruction(hd_reconstruction, preset=preset, resolution=resolution,
-                                   repair_surface=repair_surface)
-        validate_create_master_finishing(master_finishing, preset=preset, resolution=resolution,
-                                         triangles=triangles, repair_surface=repair_surface,
-                                         hd_reconstruction=hd_reconstruction, engine=engine)
-        validate_post_refinement_texturing(retexture_after_refinement, preset=preset, resolution=resolution,
-                                           master_finishing=master_finishing, engine=engine)
-        if len(advanced_settings)>12000:raise ValueError('Advanced settings are too large.')
-        incoming=json.loads(advanced_settings) if advanced_settings else {}
-        if not isinstance(incoming,dict):raise ValueError('Malformed advanced settings.')
-        if pixal:
-            if incoming:
-                raise ValueError('Pixal3D uses its own sampling settings.')
-            advanced = dict(PIXAL_SINGLE_OPTIONS)
-            if preset in (DENSE_MASTER, HUMANOID_EXPERIMENTAL, 'high_detail'):
-                advanced.update(DENSE_MASTER_FINISHING)
-        else:
-            advanced=normalize_options({**PROFILE_ADVANCED.get(preset,{}),**incoming},steps)
-    except (ValueError,TypeError) as error:
-        raise HTTPException(400,str(error))
-    base_profile = next((p for p in builtin_profiles() if p['id'] == preset), None) if cache_required else None
-    if profile_id and profile is None:
-        try: profile = next((p for p in PROFILES.list() if p['id'] == profile_id), None)
-        except ValueError as error: raise HTTPException(422, str(error))
-        if profile is None: raise HTTPException(400, 'Profile not found; reload profiles.')
-    profile = profile or base_profile
-    require_create_master_finishing(master_finishing)
-    require_texture_method(texture_method)
-    if retexture_after_refinement:
-        texture_runtime = detail_texturing_capability()
-        if not texture_runtime['available']:
-            raise HTTPException(503, texture_runtime['reason'])
-    if pixal:
-        runtime = pixal3d_capabilities()
-        single_image = runtime.get('single_image', {})
-        if not single_image.get('ready'):
-            raise HTTPException(503, single_image.get('message', 'Install Pixal3D Single image.'))
-        if reproject_face and not runtime['face_projection']['ready']:
-            raise HTTPException(503, runtime['face_projection']['message'])
-    if reference_edits:
-        sources = await reference_sources((image,), engine)
-        edits, cutouts, frames = await prepare_reference_uploads(sources, reference_edits, engine, remove_bg)
-    async with LOCK:
-        if parent_id:job_path(parent_id)
-        if not queue_only and (TERRAIN_ACTIVE or (PROCESS is not None and PROCESS.poll() is None)):
-            raise HTTPException(409, 'A generation is already running; add the next image to the queue.')
-        if type(queue_priority) is not int or not -2<=queue_priority<=2:raise HTTPException(400,'Invalid queue priority.')
-        if not pixal and not status()['ready']: raise HTTPException(503, 'Model weights are not installed yet.')
-        supported, textures = ([1024], PIXAL_TEXTURE_SIZES) if pixal else generation_capabilities()
-        if resolution not in supported:raise HTTPException(400,'This 3D resolution is not available or validated in this installation.')
-        if texture_size and texture_size not in textures:raise HTTPException(400,'This texture size is not validated in this installation.')
-        source = sources['front'] if reference_edits else (await reference_sources((image,), engine))['front']
-        identifier = uuid.uuid4().hex
-        folder = OUTPUT / identifier
-        safe_name = re.sub(r'[^A-Za-z0-9_-]+', '-', name.strip()).strip('-')[:50] or 'Object'
-        settings = dict(name=safe_name, preset=preset, height_m=height_m, seed=seed, remove_bg=remove_bg,
-                        texture_method=texture_method,
-                        steps=steps, triangles=triangles, texture_size=texture, created=time.time(), asset_type=asset_type,
-                        resolution=resolution,pipeline_type={512:'512',1024:'1024_cascade',1536:'1536_cascade'}[resolution],
-                        generation_options=advanced,settings_version=2)
-        if pixal:
-            settings.update(engine='pixal3d', view_mode='single', pipeline_type='pixal3d_1024_monoview',
-                            settings_version=3)
-        if reproject_face:
-            settings['reproject_face'] = True
-        if keep_finishing_source: settings['keep_finishing_source'] = True
-        if repair_surface: settings['repair_surface'] = True
-        if hd_reconstruction: settings['hd_reconstruction'] = True
-        if preset == DENSE_MASTER and not (hd_reconstruction or master_finishing): settings['adaptive_finishing'] = True
-        if reference_edits:
-            settings['reference_edits'] = edits
-        if profile: settings['profile'] = dict(id=profile['id'], name=profile['name'])
-        if base_profile:
-            settings['profile_snapshot'] = dict(id=preset, name=base_profile['name'],
-                engine='pixal3d' if pixal else 'trellis2', asset_type=asset_type, keep_finishing_source=True,
-                preset=preset, resolution=resolution, triangles=triangles, texture_size=texture,
-                generation_options=advanced)
-            settings['profile_snapshot']['texture_method'] = texture_method
-            if experimental:
-                settings['profile_snapshot']['experimental'] = True
-            if preset == DENSE_MASTER and not (hd_reconstruction or master_finishing):
-                settings['profile_snapshot']['adaptive_finishing'] = True
-            if repair_surface:
-                settings['profile_snapshot']['repair_surface'] = True
-            if hd_reconstruction:
-                settings['profile_snapshot']['hd_reconstruction'] = True
-        assign_create_master_finishing(settings, master_finishing)
-        if retexture_after_refinement:
-            settings['retexture_after_refinement'] = True
-            if snapshot := settings.get('profile_snapshot'):
-                snapshot['retexture_after_refinement'] = True
-        if multiview_texture_refinement:
-            settings['multiview_texture_refinement'] = True
-            if snapshot := settings.get('profile_snapshot'):
-                snapshot['multiview_texture_refinement'] = True
-        if parent_id:settings['parent_id']=parent_id
-        with TemporaryDirectory(prefix='.trellis2-', dir=OUTPUT) as staging:
-            staged = Path(staging)
-            source.save(staged / 'input.png')
-            if reference_edits:
-                if pixal:
-                    frames['front'].save(staged / 'prepared.png')
-                else:
-                    cutouts['front'].save(staged / 'prepared.png')
-                    frames['front'].save(staged / 'conditioning.png')
-            write_json(staged / 'settings.json', settings)
-            write_json(staged / 'metadata.json', dict(display_name=name.strip()[:80] or safe_name,
-                       reference_prompt=reference_prompt.strip(), review_state='review', favorite=False, tags=[]))
-            if queue_only:
-                write_json(staged / 'status.json', dict(state='queued', stage='Waiting in queue', progress=0))
-            staged.rename(folder)
-        if queue_only:
-            try:
-                STUDIO.workspace.enqueue(identifier, queue_priority, queue_hold)
-            except OSError as error:
-                write_json(folder / 'status.json', dict(state='error', stage='Unable to save queue',
-                           progress=0, error=str(error)))
-                raise HTTPException(503, 'Unable to save the generation queue.') from error
-            return {'id':identifier,'queued':True}
-        launch_worker(folder, 'pixal3d_worker.py' if pixal else 'worker.py')
-        return {'id': identifier}
+        if len(workflow_options) > 24000:
+            raise ValueError('Workflow settings are too large.')
+        saved = profile['settings']['workflow_options'] if custom_workflow else None
+        mode = 'multi' if custom_workflow and profile['settings'].get('multiview_only') else 'single'
+        options = new_workflow_options(workflow_id, json.loads(workflow_options) if workflow_options else {},
+                                       saved=saved, view_mode=mode)
+    except (TypeError, ValueError, OverflowError) as error:
+        raise HTTPException(400, str(error)) from error
+    return await generate_workflow(image, workflow_id, options=options, name=name, height_m=height_m, asset_type=asset_type,
+                                   reference_prompt=reference_prompt, parent_id=parent_id, queue_only=queue_only,
+                                   queue_priority=queue_priority, queue_hold=queue_hold, profile=profile)
+
 
 @app.post('/api/jobs/{identifier}/cancel')
 async def cancel(identifier: str):

@@ -13,7 +13,7 @@
 <script type="module" src="/web/release-notification.js?v=1"></script>
 <link rel="stylesheet" href="/web/rig-refinement.css?v=3">
 <link rel="stylesheet" href="/web/animation-studio.css?v=creature-fish-insect"><link rel="stylesheet" href="/web/details.css?v=studio-visual-refresh"><link rel="stylesheet" href="/web/studio-tools.css?v=hd-character-inputs-1"><link rel="stylesheet" href="/web/lighting.css?v=studio-timing"><link rel="stylesheet" href="/web/workbench.css?v=board-retexture"><link rel="stylesheet" href="/web/face-refine.css?v=face-refine"><link rel="stylesheet" href="/web/personal-animation.css?v=creature-presets"><link rel="stylesheet" href="/web/texture-projection.css?v=3.9.0">
-<link rel="stylesheet" href="/web/studio-panels.css?v=hd-character-inputs-1">
+<link rel="stylesheet" href="/web/studio-panels.css?v=workflow-sources-2">
 <link rel="stylesheet" href="/web/studio-shell.css?v=studio-guide-1">
 <link rel="stylesheet" href="/web/reference-retexture.css?v=local-retexture-polish">
 <link rel="stylesheet" href="/web/sculpt-workshop.css?v=sculpt-selective-1">
@@ -55,7 +55,7 @@
 <form id="form">
 <p class="creation-intro">Create a 3D model from a reference image.</p>
 <details class="create-goal-guide"><summary><span>Start with a goal</span><small>Optional</small><svg class="ui-icon create-goal-chevron" aria-hidden="true"><use href="/web/icons.svg#chevron-right"/></svg></summary><div id="createGoalGuide"></div></details>
-<input id="parentId" name="parent_id" type="hidden" value=""><input id="preset" name="preset" type="hidden" value="game_d"><input id="profileId" name="profile_id" type="hidden" value="game_d">
+<input id="parentId" name="parent_id" type="hidden" value=""><input id="preset" name="preset" type="hidden" value=""><input id="profileId" name="profile_id" type="hidden" value="">
 <section class="reference-card creation-step" aria-labelledby="referenceTitle">
 <div class="creation-step-header">
   <h2 id="referenceTitle"><span class="creation-step-number" aria-hidden="true">1</span> Source Image</h2>
@@ -192,7 +192,7 @@
   <label id="keepFinishingSourceField" class="check"><input id="keepFinishingSource" name="keep_finishing_source" type="checkbox" value="true"><span>Keep source for finishing variants</span></label>
   <p id="finishingSourceHelp" class="hint">Stores the decoded geometry and materials so finishing can be repeated.</p>
   <fieldset id="generationSampling" class="mode-fields">
-    <label class="field">Base preset<select id="profileBase"><option value="high_detail">High Detail (Props)</option><option value="figure_master">Figure Master</option></select></label>
+    <label class="field">Base preset<select id="profileBase"></select></label>
     <div id="advancedControls"></div>
     <div id="detailTexturingField" class="detail-texturing-field" hidden>
       <label class="check option-boolean"><input id="retextureAfterRefinement" type="checkbox" aria-describedby="detailTexturingStatus"><span>Retexture after Hi3D</span></label>
@@ -440,7 +440,7 @@
 </dialog>
 <dialog id="imageDialog"><button class="dialog-close" id="closeImage">Close ×</button><img id="largeImage" alt="Full-size texture or UV layout"></dialog>
 <footer><span>TRELLIS STUDIO</span><span>Reference → generation → review → Blender</span><span>UV & PBR · local compute</span></footer>
-<script type="module" src="/web/studio.js?v=studio-guide-1"></script><script type="module" src="/web/validation-en.js?v=3.4.0"></script>
+<script type="module" src="/web/studio.js?v=workflow-sources-2"></script><script type="module" src="/web/validation-en.js?v=3.4.0"></script>
 <div id="refinishDialog" class="refinish-popover" popover="auto" role="dialog" aria-labelledby="refinishTitle">
 <form id="refinishForm">
   <header class="refinish-head">

@@ -1,11 +1,11 @@
 import {faceSource, refinedFaceLabel} from './face-lineage.js';
-import {createStudioWorkbench} from './studio-workbench.js?v=comfy-asset-profiles';
+import {createStudioWorkbench} from './studio-workbench.js?v=workflow-sources-2';
 import {createViewerLighting,createViewerStage} from './viewer-lighting.js?v=visual-refresh-2';
 import {createMaterialPreview} from './material-preview.js?v=studio-timing';
 import {createHologramViewer} from './hologram-viewer.js?v=visual-refresh-2';
 import {createGenerationWait} from './generation-wait.js?v=studio-visual-refinement';
-import {createGenerationMonitor} from './workflow-run.js?v=comfy-asset-profiles';
-import {createStudioTools} from './studio-tools.js?v=hd-character-inputs-1';
+import {createGenerationMonitor} from './workflow-run.js?v=workflow-sources-2';
+import {createStudioTools} from './studio-tools.js?v=workflow-sources-2';
 import {createAssetDetails,assetTypeName} from './asset-details.js?v=detail-study';
 import {createPrintCopy} from './print-copy.js?v=3.4.0';
 import {createAnimationStudio} from './animation-studio.js?v=imported-clips';
@@ -21,9 +21,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { createAdvancedControls } from './advanced-controls.js?v=hi3d-atlas-sync-1';
-import { createProfileControls } from './profiles.js?v=comfy-asset-profiles';
-import {createCreateGuide} from './create-guide.js?v=goal-profiles-1';
+import { createAdvancedControls } from './advanced-controls.js?v=workflow-sources-2';
+import { createProfileControls } from './profiles.js?v=workflow-sources-2';
+import {createCreateGuide} from './create-guide.js?v=workflow-sources-2';
 import { textureMethodAvailability, textureMethodChoices } from './texture-methods.js?v=figure-master-ultratex';
 import {createCardMenu,updateCardStatus,icon} from './card-menu.js?v=texture-variant';
 import {createCardTurntables} from './card-turntable.js?v=figure-master-ultratex';
@@ -748,6 +748,7 @@ async function reuseJob(j){
       $('notice').textContent=typeof restoredWorkflow==='string'?restoredWorkflow:'Reference and workflow settings restored.';
       return;
     }
+    if(!profileControls.canReuse(s))throw Error('This generation profile was retired. Choose a current profile to generate from these references.');
     if(s.workflow_id)throw Error('This model’s workflow is missing from the current profile catalogue.');
     for(const [id,v] of Object.entries({preset:s.preset,seed:s.seed,triangles:s.triangles,textureSize:s.texture_size,resolution:s.resolution||j.result?.resolution||512}))$(id).value=String(v);
     profileControls.restoreFinishing(s);

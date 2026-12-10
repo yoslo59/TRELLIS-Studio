@@ -12,7 +12,7 @@ HD = 'high_detail_pixal3d_multiview'
 GAME = 'game_asset_pixal3d_multiview'
 TURN = 'high_detail_pixal3d_turnaround'
 LABELS = {HD: 'High Detail · Pixal3D Multi-view', GAME: 'Game Asset · Pixal3D Multi-view',
-          TURN: 'Pixal3D · Four-view turnaround'}
+          TURN: 'High Detail · Pixal3D Four-view turnaround'}
 VIEWS = {'front': ('7338', '7192', '7312'), 'left': ('7341', '7348', '7349'),
          'back': ('7342', '7351', '7350'), 'right': ('7345', '7353', '7352')}
 CARDINAL = dict(front=0, left=90, back=180, right=-90)

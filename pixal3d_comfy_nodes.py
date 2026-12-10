@@ -2,6 +2,44 @@
 from types import SimpleNamespace
 
 
+def bind_gguf_models(nodes_module, pack, dinov3):
+    """Use the verified model files in the original GGUF loader's dedicated process."""
+    import importlib.util
+    from pathlib import Path
+    import sys
+    from native_high_detail import _bind_dino_checkpoint
+
+    # The upstream loader calls its downloader unconditionally. Use its own local
+    # resolver for each requested model. Studio has already verified the full Q4 inventory.
+    name = 'trellis2_gguf_model_manager'
+    spec = importlib.util.spec_from_file_location(name, pack / 'model_manager.py')
+    manager = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(manager)
+
+    def resolve_models(model_format, pipeline_config, gguf_repo):
+        if model_format != 'GGUF Q4_K_M' or manager.CURRENT_MODELNAME != 'TRELLIS.2-4B':
+            raise ValueError('This Pixal3D refiner requires the installed TRELLIS.2 Q4_K_M workflow.')
+        models = dict(pipeline_config['args']['models'])
+        for extra in manager.EXTRA_MODELS:
+            models.setdefault(Path(extra).name, extra)
+        return {key: manager.resolve_local_path(Path(relative).name, enable_gguf=True, gguf_quant='Q4_K_M')
+                for key, relative in models.items()}
+
+    manager.ensure_model_files = resolve_models
+    sys.modules[name] = manager
+
+    # This factory returns before the image-conditioning model is constructed.
+    # Bind the selected Foundation or GGUF checkpoint before the node moves the pipeline to CUDA.
+    class LocalPipeline(nodes_module.Trellis2ImageTo3DPipeline):
+        @classmethod
+        def from_pretrained(cls, *args, **kwargs):
+            pipeline = super().from_pretrained(*args, **kwargs)
+            _bind_dino_checkpoint(pipeline, {'dinov3': dinov3})
+            return pipeline
+
+    nodes_module.Trellis2ImageTo3DPipeline = LocalPipeline
+
+
 def register(nodes, work, job, *, hd_module=None):
     from comfy_api.latest import Types
     import hi3d_stage_previews as previews

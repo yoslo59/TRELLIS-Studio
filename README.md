@@ -180,11 +180,7 @@ restores its defaults. While a job runs, **View generation graph** shows the
 active stage and its elapsed time. Where available, the saved graph shows
 previews of the actual cutout, geometry, UV layout and materials.
 
-**Existing jobs and recipes keep their settings.** The older High Detail
-(Props), Figure Master and single-image Game Asset presets are hidden from the
-normal picker, not removed from saved recipes or the API. With only standard
-generation installed, the Create fallback is **TRELLIS.2 Standard**. The API
-default `game_d` is unchanged.
+**Existing jobs keep their settings and outputs.** New image generations use one of the active profiles from the catalogue. REST and MCP require an explicit profile ID for both single-image and multiview requests. Open a profile’s graph to see its complete source canvas or choose **Studio recipe** to inspect the effective operations.
 
 **HD Master** and **Detail Refinement** are separate finishing options.
 [HD Master Finishing](docs/WTIVO.md#hd-master-finishing) ·

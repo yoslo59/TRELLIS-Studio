@@ -14,6 +14,15 @@ RUNTIME = Path('runtime/pixal-hd-comfy')
 PACKS = {'pipeline': 'ComfyUI-Trellis2-GGUF', 'quantization': 'ComfyUI-GGUF'}
 
 
+def model_files(models, u2net, dinov3):
+    """Map all GGUF source pins onto this installation's selected weight locations."""
+    from installer.install_native_high_detail import WEIGHTS, _foundation_weights, _manifest
+    mask, dino = _foundation_weights()
+    files = [(Path(models) / Path(row['path']).relative_to(WEIGHTS), row) for row in _manifest()['assets']]
+    files += [(Path(dinov3) / Path(row['path']).name, row) for row in dino]
+    return [*files, (Path(u2net) / 'u2net.onnx', mask)]
+
+
 def _install_sources(root):
     manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
     destination = safe_path(root, RUNTIME / 'custom_nodes')

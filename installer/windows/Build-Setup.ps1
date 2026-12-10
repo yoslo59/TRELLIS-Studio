@@ -36,6 +36,7 @@ $taskDocFiles=@('docs/API.md','docs/MCP.md','docs/DEPENDENCIES.json','docs/WINDO
 $taskFiles=@(git -C $taskRoot -c core.quotePath=false ls-files --cached --others --exclude-standard)
 if ($LASTEXITCODE -ne 0) { throw 'Could not read the TRELLIS Studio public source allowlist.' }
 $taskFiles=@($taskFiles | Sort-Object -Unique | Where-Object {
+    if ($_ -ceq 'web/direct3d-source/originals/High_Quality_GGUF.json') { return $false }
     $parts=$_ -split '/'
     ($parts.Count -eq 1 -and ($_ -match '\.(py|cmd|ps1)$' -or $taskRootFiles -contains $_ -or $_ -match '^requirements-(windows|mcp-lock|mcp)\.txt$')) -or
     ($parts.Count -gt 1 -and ($taskRoots -ccontains $parts[0] -or $_ -in $taskDocFiles -or
@@ -77,7 +78,13 @@ $taskRequired+=@('multiview_texture_runtime.py','multiview_texture_views.py','mu
     'installer/install_multiview_texture.py','installer/multiview-texture-manifest.json',
     'installer/requirements-multiview-texture.txt','licenses/Stable-Diffusion-2.1-OpenRAIL++-M.txt')
 $taskRequired+=@('web/material-preview.js','web/profile-history.js','web/face-lineage.js','web/workflow-timings.js','generation_timings.py')
-$taskRequired+=@('web/create-guide.js')
+$taskRequired+=@('web/create-guide.js','web/source-workflow.html','web/source-workflow.js','web/source-workflow.css',
+    'web/workflow-source-map.js','web/workflow-source-view.js','installer/workflow_source_gguf.py','comfy_workflows/high-detail-gguf.json')
+$taskRequired+=@(Get-ChildItem (Join-Path $taskRoot 'web/direct3d-source') -Filter '*.json' -File | ForEach-Object {
+    'web/direct3d-source/' + $_.Name
+    $source=Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json
+    if($source.file -cne 'High_Quality_GGUF.json'){ 'web/direct3d-source/originals/' + $source.file }
+})
 $taskRequired+=@('native_generation_capture.py','generation_support.py','native_ultratex/reference_evidence.py','docs/GENERATION_REFERENCE_DIAGNOSTICS.md')
 $taskRequired+=@('face_reference_texture.py')
 $taskRequired+=@('component_install_state.py','component_manager.py','native_experimental.py',

@@ -1,6 +1,6 @@
-import {createWorkflowGraph, groupWorkflowStages} from './workflow-graph.js?v=hi3d-editable-1';
-import {standardWorkflowDefinition} from './standard-workflow-graph.js?v=hi3d-atlas-sync-1';
-import {createWorkflowVisuals, generationVisualStages, generationVisuals} from './workflow-visuals.js?v=comfy-asset-profiles';
+import {createWorkflowGraph, groupWorkflowStages} from './workflow-graph.js?v=workflow-sources-2';
+import {standardWorkflowDefinition} from './standard-workflow-graph.js?v=workflow-sources-2';
+import {createWorkflowVisuals, generationVisualStages, generationVisuals} from './workflow-visuals.js?v=workflow-sources-2';
 import {timingSnapshot} from './workflow-timings.js';
 import {icon} from './card-menu.js';
 import {generationSupportDownload} from './diagnostics.js?v=hd-generation-support';
@@ -9,8 +9,7 @@ import {characterPartProfile, pixalComfyProfiles, isComfyAssetWorkflow} from './
 
 const nativeProfiles = ['game_asset_native', 'high_detail_native', 'direct3d_max_detail', 'direct3d_multiview',
   'direct3d_low_poly', 'direct3d_low_vram', characterPartProfile, ...pixalComfyProfiles, ...hi3dWorkflows];
-// Retired recipes remain valid for saved jobs and API requests, including the
-// historical API default. Their graphs use the same standard worker stages.
+// Historical jobs retain their recorded standard worker stages.
 const standardProfiles = ['game_d', 'high_detail', 'figure_master', 'humanoid_experimental',
   'dense_master', 'fast', 'balanced', 'detail', 'character_pixal'];
 const workflowId = settings => settings?.workflow_id ||
@@ -236,7 +235,7 @@ export function createRunGraph(workspace, job, nativeStages, fields, openModel, 
   const supportLabel=document.createElement('span');supportLabel.textContent='Download support ZIP';
   support.append(icon('download'),supportLabel);support.hidden=true;
   const graph = createWorkflowGraph(workspace, groups, name, stage => savedValues(stage.fields), topology,
-    {monitor: true, media, actions:[support]});
+    {monitor: true, media, actions:[support], sourceProfile:workflowId(settings) || settings.preset});
   graph.sync(geometryBackend(settings), textureMethod(settings));
   return {
     ...graph,

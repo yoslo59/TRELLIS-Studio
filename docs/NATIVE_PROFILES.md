@@ -1,12 +1,12 @@
 # Standalone generation profiles
 
-In **Create**, open **Start with a goal** and choose a game asset, a detailed model, a model from multiple views, or a character to animate. **Profile for this goal** lists the matching built-in profiles available to your account and installation. **Model from multiple views** includes both Pixal3D Multi-view profiles, Pixal3D Four-view turnaround and Direct3D Multiview when ready. Each choice shows the inputs it needs. Press **Use profile** to apply your choice and close the guide. Character Part produces one piece for assembly before rigging. For a whole character, review the mesh and rig it in **Animate**.
+In **Create**, open **Start with a goal** and choose a game asset, a detailed model, a model from multiple views, or a character to animate. **Profile for this goal** lists the matching built-in profiles available to your account and installation. **Model from multiple views** includes both Pixal3D Multi-view profiles, High Detail · Pixal3D Four-view turnaround and Direct3D Multiview when ready. Each choice shows the inputs it needs. Press **Use profile** to apply your choice and close the guide. Character Part produces one piece for assembly before rigging. For a whole character, review the mesh and rig it in **Animate**.
 
 **Improve an existing model** opens the same import dialog as the collection, or takes you to models already in your collection. Component readiness and missing-component explanations come from Studio's current catalogue. Native UltraTex recipes link to the existing component notices and distinguish the separate **UltraTex · 2K (local preview)** compatibility option.
 
-Select **High Detail** or **Game Asset** in **Create → Generation profile**. Both profiles organise **Advanced Settings** into Reference, Geometry, Mesh finishing and Texturing. Each stage has its own settings and contextual help. **Reset workflow settings** restores the tested recipe. The batch and retry editors use the same groups.
+Select a profile in **Create → Generation profile**. Studio organises **Advanced Settings** into Reference, Geometry, Mesh finishing and Texturing. Each stage has its own settings and contextual help. **Reset workflow settings** restores the tested recipe. The batch and retry editors use the same groups.
 
-Create starts with **High Detail · Hi3D 1024** when it is available. If Hi3D is unavailable, the form uses the server's available startup profile. **Use at startup** saves a browser-specific choice. The API default is `game_d`.
+Create starts with **High Detail · Hi3D 1024** when it is available. If Hi3D is unavailable, the form uses the server's available startup profile. **Use at startup** saves a browser-specific choice. REST and MCP require an explicit profile ID for every new generation.
 
 **Direct3D V3** offers Max Detail, Low Poly and Low VRAM for a colored front image and an aligned clay render, plus Multiview for four references. Low Poly targets 20,000 output triangles. Low VRAM uses a 75,000-token refinement budget for smaller GPUs. These profiles use a VecShape coarse mesh, Direct3D refinement and an UltraTex base-color atlas. [Direct3D inputs, graphs and installation](DIRECT3D_V3.md)
 
@@ -14,7 +14,7 @@ Create starts with **High Detail · Hi3D 1024** when it is available. If Hi3D is
 
 **High Detail · Pixal3D Multi-view** accepts a front image and one to three matching side or back views. Choose 40° or 90° for the side views. The Pixal3D ComfyUI nodes build the 1024 geometry. The High Detail GGUF nodes refine that mesh using the front reference, with a default target of 2,000,000 triangles. UltraTex bakes the 2K materials. **Save a copy** keeps your graph settings as a personal profile.
 
-**Pixal3D · Four-view turnaround** is an experimental four-view profile. Supply front, left, back and right images of the same subject at 90-degree intervals. Studio accepts a four-panel horizontal sheet or individual images. Check the four previews before starting. The sheet importer expects one subject per panel. Swap the sides if the source uses the opposite convention.
+**High Detail · Pixal3D Four-view turnaround** is an experimental four-view profile. Supply front, left, back and right images of the same subject at 90-degree intervals. Studio accepts a four-panel horizontal sheet or individual images. Check the four previews before starting. The sheet importer expects one subject per panel. Swap the sides if the source uses the opposite convention.
 
 The Pixal3D ComfyUI nodes use the multiview INT8 checkpoint, a 20° field of view, a 512-to-1536 shape cascade and 12/20/12 Euler steps. Studio seed 42 reproduces the upstream geometry sampler seeds of 60, 47 and 44. PixelArtistry's 768 UDF reconstruction, 700,000-triangle decimation and PEC unwrap prepare the surface. The graph bakes tangent-space normals and ambient occlusion and uses UltraTex for the 4K materials. The graph displays the conditioned inputs, decoded geometry, reconstructed mesh, UVs and material previews.
 
@@ -28,7 +28,7 @@ The 1024 Pixal3D mesh feeds the Character 05 finishing graph. QuadDC reconstruct
 
 The WTiVo runtime used by this profile requires Windows. Technical and visual qualification of the new ComfyUI multiview execution remains pending.
 
-Select **Open workflow graph** to display connected nodes in the central workspace. Drag the grid to pan, scroll to zoom, and expand a node to edit its parameters directly. The graph and the form share the same values. Escape or **Close workflow graph** returns to the 3D preview. **Figure Master** and **High Detail (Props)** have a shorter graph with the sections used by Studio's standard pipeline. Their nodes edit the same settings as Advanced Settings, and **Save a copy** stores the resulting recipe.
+Select **Open workflow graph** to see the complete author’s canvas. Each source in a composite profile has its own tab. Select a group or node to inspect it or download the exact source file with **Original JSON**. Choose **Studio recipe** to see the effective workflow and edit its settings. Drag the grid to pan, scroll to zoom, and expand a node to edit its parameters directly. The graph and the form share the same values. Escape or **Close workflow graph** returns to the 3D preview. **Save a copy** stores the resulting recipe. Retired profiles are available only in the history of previously generated models.
 
 Pixal3D reconstructs in the input camera's frame, so an elevated or tilted reference can produce an inclined model. Studio's Pixal3D reference brief recommends a level front camera and consistent framing across separate multi-view images. See the [Pixal3D coordinate convention](https://arxiv.org/html/2605.10922v1#S3.SS2.SSS1).
 
@@ -47,7 +47,7 @@ and choose **Resume UV and materials** or **Resume materials** when available.
 Recovery creates a linked attempt with the original references, seeds, height and
 recipe; only priority can change. Pre-UV recovery restarts chart calculation and
 does not resume inside xatlas. It loads no GGUF/DINO generation models. Other
-workflows and historical jobs without a checkpoint retain full retry and explain
+active workflows without a checkpoint offer a full retry and explain
 why recovery is unavailable. Checkpoints count toward Server disk quota, follow
 the existing generation credit rules and are removed after successful output.
 
@@ -58,7 +58,7 @@ and a decoded-surface preview before reconstruction. UltraTex exposes its own
 reference preparation separately. See [reference and generation diagnostics](GENERATION_REFERENCE_DIAGNOSTICS.md)
 for inspecting these stages and downloading a private support ZIP.
 
-Use **Save a copy** to name your own **Game Asset** or **High Detail** recipe. It stores the geometry engine and workflow settings. The reference image, model name, height and seeds belong to each generation. Select the saved recipe to restore its settings, or choose **Edit this profile** to update it. Existing jobs retain the recipe they used.
+Use **Save a copy** to name a personal recipe from an active workflow. It stores the geometry engine and workflow settings. The reference image, model name, height and seeds belong to each generation. Select the saved recipe to restore its settings, or choose **Edit this profile** to update it. Existing jobs retain the recipe they used.
 
 **High Detail** uses TRELLIS.2 4B GGUF Q4_K_M, 1024 cascade, a second shape pass, two QuadDC and MeshLib iterations, and a target of 2,000,000 triangles. **Geometry engine** selects the first mesh generator. For single-image jobs using PiXal3D, Studio generates the first mesh at 1536 and uses the same QuadDC, refinement and material stages afterward. Seed values are saved per stage. Model scale and ground placement are applied as a scene transform to the completed GLB. When UltraTex is installed, new runs default to the same 2K multiview pass as Game Asset, applied to the finished High Detail mesh and its existing UVs. Under **Texturing → Texture generation**, **TRELLIS.2 PBR** uses a 4K atlas and 25 texture steps by default. Saved generations retain the method in their recorded recipe.
 
@@ -142,19 +142,30 @@ for it before loading its model weights. Existing geometry/material settings do
 not otherwise change. Inspect the captured cutout and conditioning image: masks
 can still remove fine features. Save a profile copy to retain an explicit choice.
 
-### Linux Pixal3D development staging
+### Linux Pixal3D and Character Part
 
-On Linux x86_64, use the Studio CPython 3.11 interpreter in an isolated test
-checkout to stage the pinned Pixal3D source and wheel overlay:
+On Ubuntu 24.04 x86_64, install the profile you need from the Studio directory. Both choices reuse the private Hi3D ComfyUI 0.45.4 program and the UltraTex weights. Read the bundled Hi3D, DINOv3 and FLUX.2 Klein model agreements before accepting them. [Hi3D hardware and driver requirements](COMFY_HI3D.md#linux-source-preview)
 
 ```bash
-./.venv/bin/python -B pixal3d_setup.py --prepare-linux-runtime
+# High Detail · Pixal3D Four-view turnaround
+./install-studio.sh --with-pixal-comfy --no-launch
+
+# High Detail · Pixal3D Multi-view and High Detail · Pixal3D Four-view turnaround
+./install-studio.sh --with-pixal-comfy-hd --no-launch
 ```
 
-This step installs no model weights, does not alter Studio's Python environment,
-and does not qualify or enable any generation profile. The Linux overlay pins
-the upstream wheel hashes separately. It uses PyAV 18.1.1 because 18.1.0 was
-yanked; the existing Windows installer and pins are unchanged. The native
-CUDA/O-Voxel environment, the standalone UltraTex path and mesh finishing still
-require separate qualification. The pinned Windows WTiVo build is not a Linux
-runtime; do not treat the low-poly merge fallback as equivalent.
+Add `--workshop-only` for a Studio installation that skips the separate Foundation generation and UniRig components. With the same original selection, add `--verify-only` to check the installed files and dependencies offline. Jobs execute operators privately in both Studio editions. The graph and previews are displayed in Studio.
+
+| Profile | Linux components |
+| --- | --- |
+| High Detail · Pixal3D Four-view turnaround | The Hi3D runtime performs all four phases. The three geometry weights are indexed by SHA-256. A fresh Hi3D install already supplies DINO and the shape VAE. Turnaround adds the multiview transformer (5,584,555,824 bytes). |
+| High Detail · Pixal3D Multi-view | The same geometry and UltraTex phases share the Hi3D interpreter. The GGUF refinement phase runs the same Comfy program with a private CPython 3.12, PyTorch 2.9.1 CUDA 12.8, xFormers, MeshLib and six pinned geometry/rasterizer extensions. Quad reconstruction runs twice on the original node implementation. |
+| Game Asset · Pixal3D Multi-view and Game Asset · Character Part | Both graphs require the WTiVo watertight operation. The pinned WTiVo distribution ships Windows PYD/DLL files. Its CMake project references native source files absent from the published tree. A Linux WTiVo package or its buildable sources are required for these two profiles. [WTiVo source tree](https://github.com/Mstafa-awad/WTiVo-WatertightVoxel-ComfyuiNode/tree/fb9e9ea6a7deec965d3a4bf43ba7a4a9ff3856f3) · [WTiVo CMake requirements](https://github.com/Mstafa-awad/WTiVo-WatertightVoxel-ComfyuiNode/blob/fb9e9ea6a7deec965d3a4bf43ba7a4a9ff3856f3/CMakeLists.txt) |
+
+**HD GPU selection.** The CuMesh and rasterizer binaries contain sm86 code and forward-compatible PTX. The four Linux CUDA wheels selected from the GGUF author's recommended index contain cubins for sm86, sm89, sm90, sm100 and sm120, among others. Setup accepts compute capabilities 8.6, 8.9, 9.0, 10.0 and 12.0. The Hi3D phases also require a CUDA 13-compatible NVIDIA driver. On minimal Ubuntu installations install the system OpenGL runtime used by PyMeshLab (`libgl1`, `libopengl0`, `libegl1`) and a C compiler for Triton. This coverage comes from inspection of the Linux libraries. The new Pixal3D paths await Linux installation and generation testing. [VisualBruno Linux wheels](https://github.com/visualbruno/ComfyUI-Trellis2/tree/14597418bbe33a440ead4667e2966408f0524a21/wheels/Linux/Torch291) · [GGUF upstream installer](https://github.com/Aero-Ex/ComfyUI-Trellis2-GGUF/blob/b3b9e951874c5fb5c936566c93b908299be08b2c/install.py) · [Studio wheel hashes](../installer/pixal-hd-comfy-linux.json)
+
+The shared Pixal and UltraTex checkpoints stay in Studio's model directories. The HD installer places its Q4 checkpoints under `models/trellis2-gguf/weights` and U2Net under `models/rembg`. On Windows and Linux the refiner resolves the pinned GGUF files locally and passes its selected, verified DINOv3 directory directly to the image encoder. It reuses the Foundation checkpoint at `engine/MODELS/dinov3` or the checkpoint already present in the GGUF installation. With a Workshop-only Linux installation, a new DINOv3 download is extracted into the GGUF model directory.
+
+<a id="linux-pixal3d-development-staging"></a>
+
+For maintenance of the earlier standalone adapter, `./.venv/bin/python -B pixal3d_setup.py --prepare-linux-runtime` stages its original CPython 3.11 sources and dependency overlay. The two profile installers above use the shared Hi3D engine.

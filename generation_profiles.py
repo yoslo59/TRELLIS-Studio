@@ -69,6 +69,29 @@ WORKFLOW_PROFILES = {**COMFY_PROFILES, **STANDALONE_PROFILES,
                      **{key: {'name': name} for key, name in direct3d.PROFILES.items()}}
 
 
+# Historical workflow IDs are still used when reading stored graphs and their files.
+ACTIVE_WORKFLOW_IDS = frozenset({STARTUP_PROFILE, *HI3D_COMFY_PROFILES, *pixel_comfy.NAMES, *direct3d.PROFILES})
+MULTIVIEW_WORKFLOW_IDS = pixel_comfy.MULTIVIEW | {direct3d.MULTIVIEW}
+RETIRED_RETRY_REASON = 'This generation profile has been retired. Choose a current profile for a new generation.'
+
+
+def generation_retry_issue(saved):
+    # Derived jobs have separate retry contracts and may inherit an old parent's preset.
+    if (saved.get('source_kind') not in (None, '', 'generation', 'generate')
+            or saved.get('asset_type') == 'terrain_unity'):
+        return None
+    workflow = saved.get('workflow_id')
+    if workflow not in ACTIVE_WORKFLOW_IDS:
+        return RETIRED_RETRY_REASON
+    profile = saved.get('profile') or {}
+    identifier = profile.get('id') if isinstance(profile, dict) else profile
+    if identifier and identifier not in ACTIVE_WORKFLOW_IDS and not str(identifier).startswith('user_'):
+        return RETIRED_RETRY_REASON
+    if saved.get('view_mode') == 'multi' and workflow not in MULTIVIEW_WORKFLOW_IDS:
+        return 'This job used an older multiview engine. Choose a current multiview profile for a new generation.'
+    return None
+
+
 def hi3d_workflow_settings(profile_id, overrides=None, *, saved=None):
     from hi3d_workflow_options import settings
     return settings(profile_id, overrides, saved=saved)
@@ -113,46 +136,13 @@ def workflow_descriptor(preset, *, view_mode='single'):
 
 
 def builtin_profiles():
-    # Retired recipes remain available to saved jobs and API callers.
-    recipes = [
-        ('game_d', 'Game - Default', dict(retired=True)),
-        (PROPS_PROFILE, 'High Detail (Props)', dict(keep_finishing_source=True)),
-        (FIGURE_MASTER, 'Figure Master', dict(keep_finishing_source=True,
-            description='1024 cascade with 30 structure and 35 shape steps, one 1024 surface reconstruction and an 800,000 triangle ceiling.')),
-        (HUMANOID_EXPERIMENTAL, 'Humanoid · Experimental', dict(retired=True,
-            experimental=True, asset_type='humanoid', keep_finishing_source=True,
-            description='Dense comparison master. Keeps the finishing source; review anatomy before reducing. No automatic local reconstruction or rig.')),
-        (DENSE_MASTER, DENSE_MASTER_NAME, dict(retired=True, keep_finishing_source=True, description=DENSE_MASTER_DESCRIPTION)),
-    ]
-    profiles = []
-    for key, name, flags in recipes:
-        steps, triangles, texture_size = GENERATION_PRESETS[key]
-        settings = dict(preset=key, resolution=1024, triangles=triangles, texture_size=texture_size,
-                        remove_bg=True, multiview_texture_refinement=key == PROPS_PROFILE,
-                        advanced=profile_options(PROFILE_ADVANCED[key], steps))
-        if key == PROPS_PROFILE:
-            settings['triangles'] = 300_000
-            settings['advanced'].update(structure_steps=12, shape_steps=25, texture_steps=12,
-                                        mesh_mode='remesh', remesh_resolution=1024)
-        if key == FIGURE_MASTER:
-            settings['texture_method'] = 'multiview'
-            settings['multiview_texture_refinement'] = True
-        profiles.append(dict(id=key, name=name, builtin=True, settings=settings, **flags))
-    profiles.append(dict(id=DETAIL_STUDY, name='Detail Study', builtin=True, experimental=True, retired=True,
-                         keep_finishing_source=True,
-                         description='TRELLIS.2 12 / 24 / 12, Hi3D 1024 and a 4K texture pass after refinement.',
-                         settings=dict(preset=DENSE_MASTER, resolution=1024, triangles=1_000_000, texture_size=4096,
-                                       remove_bg=True, master_finishing='hi3d_1024', retexture_after_refinement=True,
-                                       multiview_texture_refinement=False,
-                                       advanced=profile_options({**PROFILE_ADVANCED[DENSE_MASTER],
-                                           'structure_steps': 12, 'shape_steps': 24, 'texture_steps': 12,
-                                           'texture_guidance': 1}, 12))))
-    for key, recipe in STANDALONE_PROFILES.items():
-        settings = dict(preset=key, resolution=recipe['resolution'], triangles=recipe['target_faces'],
-                        texture_size=recipe['texture_size'], remove_bg=True, advanced={},
-                        texture_method=recipe['texture_method'], multiview_texture_refinement=False)
-        profiles.append(dict(id=key, name=recipe['name'], builtin=True, settings=settings,
-                             description=recipe['description'], workflow=workflow_descriptor(key)))
+    key = STARTUP_PROFILE
+    recipe = STANDALONE_PROFILES[key]
+    settings = dict(preset=key, resolution=recipe['resolution'], triangles=recipe['target_faces'],
+                    texture_size=recipe['texture_size'], remove_bg=True, advanced={},
+                    texture_method=recipe['texture_method'], multiview_texture_refinement=False)
+    profiles = [dict(id=key, name=recipe['name'], builtin=True, settings=settings,
+                     description=recipe['description'], workflow=workflow_descriptor(key))]
     for key, recipe in HI3D_COMFY_PROFILES.items():
         options = hi3d_workflow_settings(key)
         profiles.append(dict(id=key, name=recipe['name'], builtin=True,
@@ -161,26 +151,10 @@ def builtin_profiles():
                                            multiview_texture_refinement=False, workflow_options=options,
                                            **hi3d_workflow_summary(key, options)),
                              workflow=hi3d_workflow_descriptor(key)))
-    # A character recipe shares the existing High Detail worker. Object seeds
-    # remain per generation, and the original High Detail/startup recipes stay intact.
-    options = workflow_settings('high_detail_native', {
-        '12': {'background_model': 'birefnet'},
-        '25': {'texture_method': 'ultratex', 'ultratex_size': 4096, 'face_reference': True},
-    })
-    for stage in options.values():
-        stage.pop('seed', None)
-    profiles.append(dict(id=CHARACTERS_PROFILE, name='High Detail · Characters', builtin=True, retired=True,
-                         settings=dict(preset='high_detail_native', resolution=1024, triangles=2_000_000,
-                                       texture_size=4096, remove_bg=True, advanced={}, texture_method='ultratex',
-                                       multiview_texture_refinement=False, workflow_options=options),
-                         description='Character recipe with BiRefNet CPU background removal, UltraTex 4K materials '
-                                     'and guarded reference facial colors. Source lighting may be retained; '
-                                     'unclear or nonfrontal faces keep their generated materials. Review fine geometry and materials.',
-                         workflow=workflow_descriptor('high_detail_native')))
     return profiles + pixel_comfy.builtin_profiles() + direct3d.candidate_profiles()
 
 
-def validate_recipe(data):
+def validate_recipe(data, *, historical=False):
     if not isinstance(data, dict) or set(data) != {'name', 'settings'}:
         raise ValueError('Profile name and settings are required.')
     name = data['name']
@@ -190,6 +164,9 @@ def validate_recipe(data):
     if not isinstance(s, dict):
         raise ValueError('Incomplete or unknown profile settings.')
     preset = s.get('preset')
+    if not historical and (not isinstance(preset, str) or preset not in ACTIVE_WORKFLOW_IDS
+                           or (s.get('multiview_only') and preset not in MULTIVIEW_WORKFLOW_IDS)):
+        raise ValueError('Choose a current generation profile before saving a recipe.')
     if isinstance(preset, str) and preset in pixel_comfy.NAMES:
         return dict(name=name.strip(), settings=pixel_comfy.validate_recipe(preset, s))
     if isinstance(preset, str) and preset in direct3d.PROFILES:
@@ -288,16 +265,24 @@ class ProfileStore:
                 if not isinstance(p, dict) or not isinstance(p.get('id'), str) or not p['id'].startswith('user_') or p['id'] in seen:
                     raise ValueError()
                 seen.add(p['id'])
-                validate_recipe({k: p[k] for k in ('name', 'settings')})
+                validate_recipe({k: p[k] for k in ('name', 'settings')}, historical=True)
             return data['profiles']
         except (OSError, ValueError, KeyError, TypeError, OverflowError):
             raise ValueError('The profile file is unreadable and has been preserved. Restore its backup before trying again.')
 
     def list(self):
-        return builtin_profiles() + [pixel_comfy.migrate_copy(profile) for profile in self._read()]
+        copies = (pixel_comfy.migrate_copy(profile) for profile in self._read())
+        return builtin_profiles() + [profile for profile in copies
+                                     if profile['settings']['preset'] in ACTIVE_WORKFLOW_IDS
+                                     and (not profile['settings'].get('multiview_only')
+                                          or profile['settings']['preset'] in MULTIVIEW_WORKFLOW_IDS)]
 
-    def save(self, data, identifier=None):
-        recipe = validate_recipe(data)
+    def archive_profiles(self):
+        # Keep original custom recipes intact when exporting or restoring an older collection.
+        return builtin_profiles() + self._read()
+
+    def save(self, data, identifier=None, *, historical=False):
+        recipe = validate_recipe(data, historical=historical)
         profiles = self._read()
         if identifier and not any(p['id'] == identifier for p in profiles):
             raise KeyError(identifier)

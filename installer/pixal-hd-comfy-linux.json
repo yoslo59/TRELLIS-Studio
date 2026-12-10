@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "wheels": [
+    {
+      "name": "cumesh-1.0-cp312-cp312-linux_x86_64.whl",
+      "url": "https://raw.githubusercontent.com/visualbruno/ComfyUI-Trellis2/14597418bbe33a440ead4667e2966408f0524a21/wheels/Linux/Torch291/cumesh-1.0-cp312-cp312-linux_x86_64.whl",
+      "bytes": 15849692,
+      "sha256": "27668741afab474db8c1029512c3461230bc5673b8eec543abac04bd8d6940c1"
+    },
+    {
+      "name": "custom_rasterizer-0.1-cp312-cp312-linux_x86_64.whl",
+      "url": "https://raw.githubusercontent.com/visualbruno/ComfyUI-Trellis2/14597418bbe33a440ead4667e2966408f0524a21/wheels/Linux/Torch291/custom_rasterizer-0.1-cp312-cp312-linux_x86_64.whl",
+      "bytes": 4877230,
+      "sha256": "a081fa6d072f1ab0d19cb15942cbd85706c4729ee10da6f5f8382d2e90290103"
+    },
+    {
+      "name": "flex_gemm-1.0.0+cu128torch2.9-cp312-cp312-manylinux_2_34_x86_64.manylinux_2_35_x86_64.whl",
+      "url": "https://github.com/PozzettiAndrea/cuda-wheels/releases/download/flex_gemm-latest/flex_gemm-1.0.0%2Bcu128torch2.9-cp312-cp312-manylinux_2_34_x86_64.manylinux_2_35_x86_64.whl",
+      "bytes": 3720896,
+      "sha256": "7c2cd4436098b286ba992c68500d65f0b87e6df4da34556a8d3f79ed6cff52b2"
+    },
+    {
+      "name": "nvdiffrast-0.4.0+cu128torch2.9-cp312-cp312-manylinux_2_34_x86_64.manylinux_2_35_x86_64.whl",
+      "url": "https://github.com/PozzettiAndrea/cuda-wheels/releases/download/nvdiffrast-latest/nvdiffrast-0.4.0%2Bcu128torch2.9-cp312-cp312-manylinux_2_34_x86_64.manylinux_2_35_x86_64.whl",
+      "bytes": 20753511,
+      "sha256": "bca5274938c6f715d9e2c60123ec4f0bc7a5415f84f8a4363a30bb4a3379cffb"
+    },
+    {
+      "name": "nvdiffrec_render-0.0.1+cu128torch2.9-cp312-cp312-manylinux_2_34_x86_64.manylinux_2_35_x86_64.whl",
+      "url": "https://github.com/PozzettiAndrea/cuda-wheels/releases/download/nvdiffrec_render-latest/nvdiffrec_render-0.0.1%2Bcu128torch2.9-cp312-cp312-manylinux_2_34_x86_64.manylinux_2_35_x86_64.whl",
+      "bytes": 4882601,
+      "sha256": "d365664e4c0961074ac8522865b043829651673fde0834a4095e8d46da7a836e"
+    },
+    {
+      "name": "o_voxel-0.0.1+cu128torch2.9-cp312-cp312-manylinux_2_34_x86_64.manylinux_2_35_x86_64.whl",
+      "url": "https://github.com/PozzettiAndrea/cuda-wheels/releases/download/o_voxel-latest/o_voxel-0.0.1%2Bcu128torch2.9-cp312-cp312-manylinux_2_34_x86_64.manylinux_2_35_x86_64.whl",
+      "bytes": 18708032,
+      "sha256": "0c05d74d7f70e31a1d8cdcd75516c8295e85b1c0dd17c953cc5f9344379eee29"
+    }
+  ],
+  "distributions": {
+    "cumesh": "1.0",
+    "custom-rasterizer": "0.1",
+    "flex-gemm": "1.0.0+cu128torch2.9",
+    "nvdiffrast": "0.4.0+cu128torch2.9",
+    "nvdiffrec-render": "0.0.1+cu128torch2.9",
+    "o-voxel": "0.0.1+cu128torch2.9"
+  },
+  "compute_capabilities": [
+    "8.6",
+    "8.9",
+    "9.0",
+    "10.0",
+    "12.0"
+  ]
+}

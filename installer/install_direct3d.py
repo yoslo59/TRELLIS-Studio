@@ -1,4 +1,4 @@
-"""Install or verify the pinned Direct3D V3 component on a Windows Studio host."""
+"""Install or verify the pinned Direct3D V3 component on a Windows or Linux x64 Studio host."""
 
 import argparse
 import os
@@ -56,25 +56,55 @@ def missing_converted(root, entries):
     return missing
 
 
+def ensure_windows(root, runtime, pins, env, uv):
+    for src in pins["sources"]:
+        name = src["name"]
+        folder = safe_path(
+            root, runtime / ("ComfyUI" if name == "ComfyUI" else "nodes/" + name)
+        )
+        if folder.exists() and tree_digest(folder) == src["tree_sha256"]:
+            continue
+        archive = fetch_asset(
+            root, src, Path(".downloads/direct3d-v3") / (name + "-" + src["revision"] + ".zip")
+        )
+        extract(archive, folder, strip_root=True)
+        if tree_digest(folder) != src["tree_sha256"]:
+            raise ValueError("Unexpected Direct3D node source: " + name)
+    exe = runtime / "venv/Scripts/python.exe"
+    if not exe.is_file():
+        run([uv, "python", "install", "3.12.16"], env)
+        run([uv, "venv", "--managed-python", "--python", "3.12.16", runtime / "venv"], env)
+    wheels = SOURCE / "installer/requirements-direct3d-windows312.lock.txt"
+    run([uv, "pip", "sync", "--python", exe, "--require-hashes", "--strict", wheels], env)
+    run([uv, "pip", "check", "--python", exe], env)
+    hardware(runtime)
+    return exe, runtime / "nodes"
+
+
 def ensure(root, *, accept_model_terms=False, verify_only=False):
     from installer.direct3d_dino import ensure_direct3d_dino, verify_direct3d_dino
 
-    if sys.platform != "win32" or platform.machine().lower() not in ("amd64", "x86_64"):
-        raise ValueError("The pinned Direct3D V3 component requires Windows x64.")
+    if sys.platform not in ("win32", "linux") or platform.machine().lower() not in ("amd64", "x86_64"):
+        raise ValueError("The pinned Direct3D V3 component requires Windows x64 or Linux x86_64.")
     root = Path(root).resolve()
     runtime = safe_path(root, "runtime/direct3d-v3")
     if verify_only:
         verify_budget_runtime(root)
         check(root, full=True)
         verify_direct3d_dino(root)
-        hardware(runtime)
+        if sys.platform == "linux":
+            from installer.direct3d_linux import verify_install
+
+            verify_install(root)
+        else:
+            hardware(runtime)
         return
     if not accept_model_terms:
         raise ValueError(
             "Review and accept the DINOv3 and FLUX Klein base model terms before installing Direct3D."
         )
     verify_budget_runtime(root)
-    uv = safe_path(root, ".tools/uv/uv.exe")
+    uv = safe_path(root, ".tools/uv/uv.exe" if os.name == "nt" else ".tools/uv/uv")
     if not uv.is_file():
         raise ValueError("Install the Studio setup tools before installing Direct3D.")
     runtime.mkdir(parents=True, exist_ok=True)
@@ -87,29 +117,14 @@ def ensure(root, *, accept_model_terms=False, verify_only=False):
         "PYTHONDONTWRITEBYTECODE": "1",
     }
     with lock(safe_path(root, runtime / "install.lock")):
-        ensure_direct3d_dino(root, accept_license=True)
         pins = manifest("direct3d-assets.json")
-        for src in pins["sources"]:
-            name = src["name"]
-            folder = safe_path(
-                root, runtime / ("ComfyUI" if name == "ComfyUI" else "nodes/" + name)
-            )
-            if folder.exists() and tree_digest(folder) == src["tree_sha256"]:
-                continue
-            archive = fetch_asset(
-                root, src, Path(".downloads/direct3d-v3") / (name + "-" + src["revision"] + ".zip")
-            )
-            extract(archive, folder, strip_root=True)
-            if tree_digest(folder) != src["tree_sha256"]:
-                raise ValueError("Unexpected Direct3D node source: " + name)
-        exe = runtime / "venv/Scripts/python.exe"
-        if not exe.is_file():
-            run([uv, "python", "install", "3.12.16"], env)
-            run([uv, "venv", "--managed-python", "--python", "3.12.16", runtime / "venv"], env)
-        wheels = SOURCE / "installer/requirements-direct3d-windows312.lock.txt"
-        run([uv, "pip", "sync", "--python", exe, "--require-hashes", "--strict", wheels], env)
-        run([uv, "pip", "check", "--python", exe], env)
-        hardware(runtime)
+        if sys.platform == "linux":
+            from installer.direct3d_linux import ensure as ensure_linux
+
+            exe, nodes = ensure_linux(root, pins)
+        else:
+            exe, nodes = ensure_windows(root, runtime, pins, env, uv)
+        ensure_direct3d_dino(root, accept_license=True)
         for path, entry in shared_assets(root):
             fetch_asset(root, entry, path)
         missing = missing_converted(root, pins["converted"])
@@ -129,7 +144,7 @@ def ensure(root, *, accept_model_terms=False, verify_only=False):
                         exe,
                         "-I",
                         "-B",
-                        runtime / "nodes/VecShape-ComfyUI-nodes/tools/quantize_vecshape.py",
+                        nodes / "VecShape-ComfyUI-nodes/tools/quantize_vecshape.py",
                         root / "models/direct3d-vecshape-source",
                         stage,
                     ],
@@ -140,6 +155,11 @@ def ensure(root, *, accept_model_terms=False, verify_only=False):
                         "MKL_NUM_THREADS": "4",
                     },
                 )
+                if sys.platform == "linux":
+                    # The upstream converter writes this metadata using the host
+                    # newline. Match our pinned byte-for-byte cross-platform file.
+                    metadata = stage / "quantization.json"
+                    metadata.write_bytes(metadata.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
                 for entry in pins["converted"]:
                     verified(
                         stage / Path(entry["path"]).relative_to("models/VecShape_int8"), entry, True

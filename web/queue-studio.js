@@ -1,6 +1,6 @@
 import {button, dialog, el, field, input, select, action} from './workbench-ui.js?v=3.4.0';
 import {faceSource, refinedFaceLabel} from './face-lineage.js';
-import {createWorkflowFields, optionHelp} from './advanced-controls.js?v=hi3d-atlas-sync-1';
+import {createWorkflowFields, optionHelp} from './advanced-controls.js?v=workflow-sources-2';
 import {savedPixalMultiview, requiresMultiview} from './multiview-inputs.js?v=comfy-asset-profiles';
 import {recordedWorkflow} from './workflow-topology.js?v=comfy-asset-profiles';
 import {textureMethodAvailability,textureMethodChoices,textureMethodHelp,textureMethodOf,textureMethodRestriction} from './texture-methods.js?v=figure-master-ultratex';
@@ -611,6 +611,8 @@ export function createQueueStudio({api, refresh, canViewGraph, viewJobGraph, get
           openRigSource(source);
         }));
       } else copy.append(el('small', '', 'Source rig unavailable in this collection.'));
+    } else if (!animation && item.generation_retry_unavailable) {
+      copy.append(el('small', '', item.generation_retry_unavailable));
     } else if (!animation && ['error', 'cancelled'].includes(item.state)) {
       const edit = button('Edit and retry', 'rotate', 'secondary');
       edit.onclick = () => action(ui, edit, () => editRetry(item));

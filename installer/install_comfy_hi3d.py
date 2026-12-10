@@ -23,6 +23,9 @@ from installer.setup import digest, extract, fetch
 MANIFEST = 'installer/comfy-hi3d-manifest.json'
 WHEELS = 'installer/requirements-comfy-hi3d-win311.lock.txt'
 LINUX_WHEELS = 'installer/requirements-comfy-hi3d-linux311.lock.txt'
+# The previous Linux lock differed by the optional Comfy web assets. Existing
+# installations can still verify offline. A new install uses the headless lock.
+LEGACY_LINUX_WHEEL_LOCK = '75c53c53f299c2eba0ff8be3f97b42d5ac9ef5d03fbfa3d234934b1f35a0b9de'
 CONFIG = 'config/comfy-hi3d-runtime.json'
 CUDA_PROBE = ROOT / 'installer/hi3d_cuda_probe.py'
 
@@ -215,7 +218,10 @@ def ensure(root, *, accepted, verify_only, uuid='', blender=''):
         runtime_env['TRITON_CACHE_DIR'] = str(safe_path(root, '.downloads/hi3d-triton-cache'))
     all_models = model_entries(root, manifest)
     if verify_only:
-        if previous.get('managed_sources') is not True or previous.get('wheel_lock') != digest(root/wheels):
+        accepted_locks = {digest(root/wheels)}
+        if sys.platform == 'linux':
+            accepted_locks.add(LEGACY_LINUX_WHEEL_LOCK)
+        if previous.get('managed_sources') is not True or previous.get('wheel_lock') not in accepted_locks:
             raise ValueError('The managed Hi3D runtime has not been installed.')
         if bool(dict(previous.get('low_poly', {})).get('blender')) != bool(blender) or (
             blender and Path(previous['low_poly']['blender']) != Path(blender)

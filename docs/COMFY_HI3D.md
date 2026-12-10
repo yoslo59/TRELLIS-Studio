@@ -114,7 +114,7 @@ driver compatible with CUDA 13.0. Studio uses a separate Linux CPython 3.11
 wheel lock and the same pinned graphs, node revisions and model hashes as the
 Windows component. Install build tools (including a C compiler for Triton), Node
 and npm, and `iproute2`. For Low Poly, configure the supported native Blender
-executable before adding Hi3D. A separate ComfyUI application is not required.
+executable before adding Hi3D. Each worker uses a private, empty web root and executes its prompt directly. Fresh Linux installs omit the Comfy frontend, template and embedded-documentation packages. Earlier Linux installations can still verify their original wheel receipt offline.
 
 Use `./install-studio.sh --with-hi3d --no-launch` to add Hi3D alongside the base
 Studio install, or also pass `--workshop-only` to skip the separate TRELLIS.2 base

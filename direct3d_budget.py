@@ -13,7 +13,7 @@ MAX_ROWS = 50_000_000
 
 
 def workshop_python(root):
-    executable = Path(root).resolve() / ".venv/Scripts/python.exe"
+    executable = Path(root).resolve() / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     if not executable.is_file():
         raise ValueError("Repair the Studio Workshop before using Direct3D V3.")
     return executable

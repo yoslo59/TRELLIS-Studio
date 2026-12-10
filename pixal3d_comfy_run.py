@@ -37,7 +37,10 @@ def runtime(profile, root):
             raise ValueError('Install the pinned Pixal3D weight ' + filename + '.')
         cfg['pixal_weights'][category] = str(path.parent)
         cfg['verified_weights'].append((str(path), item['bytes'], path.stat().st_mtime_ns, item['sha256']))
-    if profile == HD:
+    if profile == HD and sys.platform == 'linux':
+        from installer.install_pixal_comfy_linux import hd_runtime
+        cfg['hd'] = hd_runtime(root)
+    elif profile == HD:
         from native_high_detail import _runtime as hd_runtime
         details = hd_runtime(root/'config/native-high-detail.json')
         component = root/'runtime/pixal-hd-comfy'
@@ -47,9 +50,16 @@ def runtime(profile, root):
         if not interpreter.is_file() or not dependencies.is_dir() or any(
                 not (packs/name/'nodes.py').is_file() for name in ('ComfyUI-Trellis2-GGUF','ComfyUI-GGUF')):
             raise ValueError('Install the TRELLIS.2 GGUF ComfyUI nodes and their Studio Python dependencies.')
-        cfg['hd'] = dict(python=str(interpreter), packs=str(packs), models=str(details['models']),
+        cfg['hd'] = dict(python=str(interpreter), packs=str(packs), models=str(details['models']), dinov3=str(details['dinov3']),
                     u2net=str(details['u2net']), deps=[str(dependencies),*map(str,details['python_paths'])],
                     environment=details['environment'])
+    if profile == HD:
+        from installer.pixal_hd_comfy_sources import model_files
+        hd = cfg['hd']
+        for path, item in model_files(hd['models'], hd['u2net'], hd['dinov3']):
+            if not path.is_file() or path.stat().st_size != item['bytes']:
+                raise ValueError(f'Install the pinned Pixal3D HD model file: {path.name}.')
+            cfg['verified_weights'].append((str(path), item['bytes'], path.stat().st_mtime_ns, item['sha256']))
     return cfg
 
 
@@ -68,6 +78,10 @@ def _child(task_path):
     if hd:
         sys.path[:0] = hd['deps']
         os.environ.update(hd['environment'],U2NET_HOME=hd['u2net'])
+        if hd.get('capabilities'):
+            import torch
+            if not torch.cuda.is_available() or '%d.%d' % torch.cuda.get_device_capability() not in hd['capabilities']:
+                raise ValueError('The selected GPU is unsupported by the installed Linux GGUF extension wheels.')
     sys.path.insert(0,str(comfy))
     sys.argv = [str(comfy/'main.py'),'--base-directory',str(stage),'--input-directory',str(work/'input'),
         '--output-directory',str(stage/'output'),'--user-directory',str(stage/'user'),
@@ -98,6 +112,8 @@ def _child(task_path):
                 raise ValueError('Unable to load the pinned TRELLIS.2 GGUF ComfyUI nodes. See the phase log.')
             hd_module = sys.modules[nodes.NODE_CLASS_MAPPINGS['Trellis2MeshRefiner_GGUF'].__module__]
             hd_module.BASE_CACHE_DIR = stage/'triton'
+            from pixal3d_comfy_nodes import bind_gguf_models
+            bind_gguf_models(hd_module, pack, hd['dinov3'])
         register(nodes,work,job,hd_module=hd_module)
         def announce(event,data,sid=None):
             key = str(data.get('node'))
@@ -198,6 +214,12 @@ def run(profile, image_path, output_path, job_dir, options, progress=None, *,vie
         validate_turnaround_views(views)
     edited = {key for key, value in (reference_edits or {}).items() if value}
     cfg = runtime(profile,root)
+    if profile == HD and sys.platform == 'linux':
+        from installer.install_pixal_comfy_linux import hd_runtime
+        hd_runtime(root, full=True)
+    elif profile == HD:
+        from installer.pixal_hd_comfy_sources import _verify_sources
+        _verify_sources(root)
     if cfg.get('managed_pins'):
         from hi3d_setup_sources import verify
         verify(root,Path(cfg['comfy']),cfg['managed_pins'])

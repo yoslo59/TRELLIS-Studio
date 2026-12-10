@@ -64,11 +64,12 @@
           <caption>Inputs and default output for the Hi3D, Pixal3D, Direct3D and Character Part workflows</caption>
           <thead><tr><th scope="col">Profile</th><th scope="col">Supply</th><th scope="col">Choose it for</th></tr></thead>
           <tbody>
+            <tr><th scope="row">High Detail</th><td>One front reference.</td><td>Studio’s native profile uses GGUF refinement and a default target of two million triangles.</td></tr>
             <tr><th scope="row">High Detail · Hi3D 1024 / 1536</th><td>One colour reference.</td><td>A dense master with UVs and UltraTex materials. 1536 uses a higher geometry resolution. Both default to a 2K atlas.</td></tr>
             <tr><th scope="row">Low Poly · Hi3D</th><td>One colour reference.</td><td>A lower-poly mesh with baked normals and UltraTex. The initial target is 12,000 triangles. This experimental profile requires Blender and, on Server, administrator access.</td></tr>
             <tr><th scope="row">High Detail · Pixal3D Multi-view</th><td>Front plus one to three side or back views.</td><td>A 1024 reconstruction, a second detail pass and a default target of two million triangles. The front also guides refinement and the 2K UltraTex materials.</td></tr>
             <tr><th scope="row">Game Asset · Pixal3D Multi-view</th><td>Front plus one to three side or back views.</td><td>A 1024 reconstruction with a game mesh targeted at 12,000 triangles, new UVs, baked normals and a 2K UltraTex atlas.</td></tr>
-            <tr><th scope="row">Pixal3D · Four-view turnaround</th><td>Four orthogonal images or one horizontal four-panel sheet.</td><td>A 512-to-1536 geometry cascade, a 700,000-triangle target, baked normals, ambient occlusion and 4K UltraTex materials. Useful when the silhouette changes substantially around the object.</td></tr>
+            <tr><th scope="row">High Detail · Pixal3D Four-view turnaround</th><td>Four orthogonal images or one horizontal four-panel sheet.</td><td>A 512-to-1536 geometry cascade, a 700,000-triangle target, baked normals, ambient occlusion and 4K UltraTex materials. Useful when the silhouette changes substantially around the object.</td></tr>
             <tr><th scope="row">Direct3D V3 · Max Detail</th><td>Front colour and an aligned clay render.</td><td>Detail guided by a separate clay image, with 1024 refinement and a default 500,000-triangle target.</td></tr>
             <tr><th scope="row">Direct3D V3 · Multiview</th><td>Front, subject’s left, back and subject’s right.</td><td>A 512-to-1024 cascade when all four sides are available. The coloured front supplies the coarse model and the UltraTex reference. The other views also guide refinement.</td></tr>
             <tr><th scope="row">Direct3D V3 · Low Poly</th><td>Front colour and an aligned clay render.</td><td>A static asset with a 20,000-triangle budget, reduced before UV unwrapping and the texture bake.</td></tr>
@@ -96,10 +97,10 @@
 
       <section id="graph" aria-labelledby="graph-title">
         <h2 id="graph-title">Read the workflow graph</h2>
-        <p>Before starting, choose <strong>Open workflow graph</strong>. Follow the connections from the input images through geometry, surface finishing and materials to the GLB output. Expand a node to see its settings. Changes to editable values are shared with the form. Drag the background to pan, scroll to zoom and press <kbd>Escape</kbd> to return to the viewer.</p>
+        <p><strong>Open workflow graph</strong> opens the complete original canvas. Profiles that combine multiple workflows have a tab for each source. Choose a group to frame it, select a node to inspect its ports and saved values, or download the author’s file with <strong>Original JSON</strong>. Pixal3D also has nested workflows under <strong>Canvas</strong>.</p><p>Choose <strong>Studio recipe</strong> to see the operations Studio runs and edit the settings shared with the form. For example, the Direct3D canvas includes both coarse geometry branches. Studio selects VecShape and refines at 1024. Drag the background to pan, scroll to zoom and press <kbd>Escape</kbd> to return to the viewer.</p>
         <figure>
           <img src="guide-media/studio-workflow.jpg" width="1520" height="852" loading="lazy"
-               alt="A High Detail workflow graph with connected reference, geometry, mesh finishing and texturing nodes. Several parameter panels are expanded.">
+               alt="A High Detail workflow graph with connected reference, geometry, mesh finishing and texturing nodes. Several parameter panels are expanded in the Studio recipe tab.">
           <figcaption>An example of the graph editor. A different profile has different nodes and connections.</figcaption>
         </figure>
         <p>During a run choose <strong>View generation graph</strong>. Use <strong>Follow stage</strong> to keep the active operator in view. On a completed model, open <strong>Generation graph</strong> below the viewer to inspect its saved settings and previews. Select a thumbnail to enlarge it. Preview nodes fill in as their operators produce results.</p>

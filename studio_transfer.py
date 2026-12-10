@@ -4,7 +4,7 @@ import hashlib,json,re,shutil,stat,uuid,zipfile
 from studio_workspace import read,write,ID
 from studio_import import validate_glb
 from studio_version import VERSION
-from generation_profiles import HI3D_COMFY_PROFILES, MAX_CUSTOM_PROFILES, STANDALONE_PROFILES, builtin_profiles, validate_recipe
+from generation_profiles import CHARACTERS_PROFILE, COMFY_PROFILES, HI3D_COMFY_PROFILES, MAX_CUSTOM_PROFILES, STANDALONE_PROFILES, builtin_profiles, validate_recipe
 from direct3d_candidates import PROFILES as DIRECT3D_PROFILES
 from pixelartistry_comfy import LEGACY_PRESETS, NAMES as PIXELARTISTRY_COMFY_PROFILES
 
@@ -66,7 +66,12 @@ def inspect(path):
         native_presets = {p['id']: p['settings']['preset'] for p in installed_profiles
                           if p['settings']['preset'] in STANDALONE_PROFILES or p['settings']['preset'] in HI3D_COMFY_PROFILES
                           or p['settings']['preset'] in DIRECT3D_PROFILES or p['settings']['preset'] in PIXELARTISTRY_COMFY_PROFILES}
-        profile_limit = MAX_CUSTOM_PROFILES + len(installed_profiles)
+        native_presets.update({key: key for key in (*STANDALONE_PROFILES, *COMFY_PROFILES)})
+        archived_bases = {**LEGACY_PRESETS, 'high_detail_comfy': 'high_detail_native', 'game_asset_comfy': 'game_asset_native'}
+        native_presets[CHARACTERS_PROFILE] = 'high_detail_native'
+        # Old archives can contain all historical built-ins alongside 100 custom recipes.
+        from generation_options import GENERATION_PRESETS
+        profile_limit = MAX_CUSTOM_PROFILES + len(set(native_presets) | set(GENERATION_PRESETS) | {'detail_study'})
         if not isinstance(folders,list) or len(folders)>500 or not isinstance(views,list) or len(views)>100 or not isinstance(profiles,list) or len(profiles)>profile_limit:raise ValueError('Invalid workspace catalogue.')
         from studio_workspace import name
         catalog={f['id']:f for f in folders}
@@ -89,9 +94,9 @@ def inspect(path):
             settings = profile['settings']
             # Built-in workflow snapshots are references to the installed recipes, not custom graph overrides.
             if (profile.get('builtin') is True and identifier in native_presets
-                    and settings.get('preset') in {native_presets[identifier], LEGACY_PRESETS.get(identifier, native_presets[identifier])}):
+                    and settings.get('preset') in {native_presets[identifier], archived_bases.get(identifier, native_presets[identifier])}):
                 continue
-            validate_recipe(dict(name=profile.get('name'), settings=settings))
+            validate_recipe(dict(name=profile.get('name'), settings=settings), historical=True)
         expected={'trellis-collection.json'}
         for entry in data['files']:
             p=PurePosixPath(entry['path'])

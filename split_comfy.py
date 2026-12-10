@@ -155,7 +155,7 @@ def _runtime(root, *, full=False, cancelled=lambda: False):
     from native_game_finish import _pinned_path, _verified_path, QUAD_WHEEL
     from wtivo_runtime import Runtime, _read_runtime
     if sys.platform != "win32":
-        raise ValueError("Character Part requires the Windows WTiVo and CuMesh geometry component.")
+        raise ValueError("This Game Asset workflow requires the Windows WTiVo geometry component.")
     cfg = comfy_runtime(LOW_POLY, root / "config/comfy-hi3d-runtime.json")
     geom_root = root / "runtime/native-game-geometry"
     geom = json.loads(_read(geom_root / "runtime.json"))

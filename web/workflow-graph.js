@@ -1,6 +1,7 @@
 import {icon} from './card-menu.js';
 import {workflowTopology} from './workflow-topology.js?v=hi3d-editable-1';
 import {createGraphTimers, readableStage} from './workflow-timings.js';
+import {attachSourceViews} from './workflow-source-view.js';
 
 const sections = [
   {title: 'Reference', type: 'reference', game: ['312','193','15','55','56','242'], detail: ['12']},
@@ -88,7 +89,7 @@ function graphNode(stage, type, renderFields, monitor, media) {
   return {stage, card, inlet, outlet, stamp};
 }
 
-export function createWorkflowGraph(workspace, groups, profileName, renderFields, topology, {monitor = false, media, actions = []} = {}) {
+export function createWorkflowGraph(workspace, groups, profileName, renderFields, topology, {monitor = false, media, actions = [], sourceProfile} = {}) {
   const graph = workflowTopology(groups.flatMap(group => group.stages), topology);
   const groupTypes = new Map(groups.flatMap(group => group.stages.map(stage => [stage.id, group.type])));
   const opener = el('button', 'secondary workflow-graph-open');
@@ -120,6 +121,7 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
   let trigger = opener;
   let activeNode = null;
   let follow = true;
+  let reportedNode = null;
 
   for (const column of graph.columns) {
     const lane = el('div', 'workflow-graph-lane');
@@ -143,7 +145,7 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
   });
 
   function draw() {
-    if (!panel.isConnected) return;
+    if (!panel.isConnected || viewport.hidden) return;
     const origin = flow.getBoundingClientRect();
     const points = new Map();
     for (const node of nodes.values()) {
@@ -244,6 +246,7 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
   followButton.addEventListener('click', () => {
     follow = !follow;
     followButton.setAttribute('aria-pressed', String(follow));
+    sourceViews?.run(reportedNode, run.dataset.state, follow);
     if (follow) center(activeNode?.card);
   });
   if (monitor) {
@@ -254,6 +257,8 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
   }
 
   function setRun(job, nodeId, snapshot) {
+    reportedNode = nodeId;
+    sourceViews?.run(nodeId, job.state, follow);
     const state = {queued: 'Queued', running: 'Running', done: 'Complete', error: 'Failed', cancelled: 'Cancelled'}[job.state] || job.state;
     stateLabel.textContent = state;
     run.dataset.state = job.state;
@@ -307,6 +312,7 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
 
   function close(restoreFocus = true) {
     if (!panel.isConnected) return;
+    sourceViews?.close();
     layout.disconnect();
     media?.close();
     timers?.stop();
@@ -330,6 +336,7 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
   overview.append(header, phaseNav);
   if (monitor) overview.append(run, timers.timing);
   panel.append(overview, viewport);
+  const sourceViews = attachSourceViews({profile: sourceProfile, panel, header, overview, viewport, media, redraw: draw, close});
   if (media) panel.append(media.dialog);
   panel.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || media?.dialog.open || panel.querySelector(':popover-open')) return;
@@ -346,6 +353,7 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
       node.inert = true;
     }
     workspace.append(panel);
+    sourceViews?.open();
     timers?.start();
     layout.observe(viewport);
     for (const node of nodes.values()) layout.observe(node.card);
