@@ -150,13 +150,13 @@ def prompt(options=None):
     return graph
 
 
-def _runtime(root, *, full=False, cancelled=lambda: False):
+def _runtime(root, *, full=False, cancelled=lambda: False, model_profile=PROFILE_ID):
     from hi3d_comfy import LOW_POLY, _runtime as comfy_runtime, verify_models
     from native_game_finish import _pinned_path, _verified_path, QUAD_WHEEL
     from wtivo_runtime import Runtime, _read_runtime
     if sys.platform != "win32":
         raise ValueError("This Game Asset workflow requires the Windows WTiVo geometry component.")
-    cfg = comfy_runtime(LOW_POLY, root / "config/comfy-hi3d-runtime.json")
+    cfg = comfy_runtime(LOW_POLY, root / "config/comfy-hi3d-runtime.json", model_profile=model_profile)
     geom_root = root / "runtime/native-game-geometry"
     geom = json.loads(_read(geom_root / "runtime.json"))
     if full:
@@ -301,11 +301,12 @@ def _run_phase(cfg, graph, phase, job, work, progress, cancelled, *, source=None
         return result
 
 
-def run_game_finishing(full_prompt, *, root, job, work, destination, progress, cancelled, _config=None):
+def run_game_finishing(full_prompt, *, root, job, work, destination, progress, cancelled, _config=None,
+                       model_profile=PROFILE_ID):
     root, job, work, dest = [Path(p).resolve() for p in (root, job, work, destination)]
     if not dest.is_relative_to(job) or dest.suffix.lower() != ".glb" or dest.exists():
         raise ValueError("Choose a new game GLB inside its job folder.")
-    cfg = _config or _runtime(root, full=True, cancelled=cancelled)
+    cfg = _config or _runtime(root, full=True, cancelled=cancelled, model_profile=model_profile)
     receipts = []
     for phase in ("surface", "prompts", "materials"):
         if cancelled():

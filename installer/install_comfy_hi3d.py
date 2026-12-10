@@ -15,7 +15,7 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from hi3d_comfy import LOW_POLY, PROFILES, run_profile
-from hi3d_setup_inventory import managed_paths
+from hi3d_setup_inventory import managed_paths, profile_models
 from hi3d_setup_sources import lock, tree_digest, verify
 from installer.native_workflow_install_common import safe_path
 from installer.setup import digest, extract, fetch
@@ -74,8 +74,9 @@ def model_entries(root, manifest):
                 raise ValueError(f'Conflicting pinned metadata for {path.name}.')
             item['url'] = original['url']
         result[safe_path(root, path)] = item
+    encoders = {Path(row['path']).parent.name for row in manifest['models'] if row['path'].startswith('models/hi3d/')}
     for original in read(root / 'installer/hi3d-manifest.json')['weights']:
-        if original['path'].split('/')[0] in ('dinov2-large','clip-vit-large-patch14') and original['path'].endswith('.json'):
+        if original['path'].split('/')[0] in encoders and original['path'].endswith('.json'):
             result[safe_path(root, 'models/hi3d/' + original['path'])] = original
     return result
 
@@ -179,7 +180,7 @@ def yaml_config(root, comfy, manifest):
     return result
 
 
-def validate_graphs(root, config, blender):
+def validate_graphs(root, config, blender, profiles=PROFILES):
     from PIL import Image, ImageDraw
     print('Validating Hi3D node graphs without generating a model.', flush=True)
     with tempfile.TemporaryDirectory(prefix='v-', dir=root / 'rt', ignore_cleanup_errors=True) as scratch:
@@ -188,7 +189,7 @@ def validate_graphs(root, config, blender):
         image=Image.new('RGBA',(64,64),(0,0,0,0))
         ImageDraw.Draw(image).rounded_rectangle((8,8,55,55),radius=8,fill=(110,158,202,255))
         image.save(reference)
-        for profile in PROFILES:
+        for profile in profiles:
             if profile == LOW_POLY and not blender:
                 continue
             job=scratch / profile[:16]
@@ -198,13 +199,18 @@ def validate_graphs(root, config, blender):
                         config_path=config, validate_only=True)
 
 
-def ensure(root, *, accepted, verify_only, uuid='', blender=''):
+def ensure(root, *, accepted, verify_only, uuid='', blender='', profiles=None):
     root = Path(root).resolve()
     cfg = safe_path(root, CONFIG)
     manifest = read(root / MANIFEST)
+    selected = tuple(PROFILES if profiles is None else profiles)
+    required = profile_models(manifest, selected)
+    hi3d_profiles = [profile for profile in selected if profile in PROFILES]
     if not accepted:
         raise ValueError('Review and explicitly accept the Hi3D, DINO and FLUX model terms in Setup first.')
     for term in manifest['model_terms']:
+        if not hi3d_profiles and term['path'] == 'licenses/Hi3D-1.0-LICENSE.md':
+            continue
         if not check_asset(root / term['path'], term):
             raise ValueError('A bundled Hi3D agreement did not match its pinned content.')
     wheels, _, _, blender_name = platform_files()
@@ -216,7 +222,10 @@ def ensure(root, *, accepted, verify_only, uuid='', blender=''):
     if sys.platform == 'linux':
         require_linux_gpu(runtime_env)
         runtime_env['TRITON_CACHE_DIR'] = str(safe_path(root, '.downloads/hi3d-triton-cache'))
-    all_models = model_entries(root, manifest)
+    all_models = model_entries(root, required)
+    # Upgrading one family must preserve the configured Blender for other profiles.
+    if profiles is not None and not blender:
+        blender = previous.get('low_poly', {}).get('blender', '')
     if verify_only:
         accepted_locks = {digest(root/wheels)}
         if sys.platform == 'linux':
@@ -231,7 +240,11 @@ def ensure(root, *, accepted, verify_only, uuid='', blender=''):
         for path, entry in all_models.items():
             if not check_asset(path, entry):
                 raise ValueError(f'A pinned Hi3D file is missing or damaged: {path.name}.')
-        validate_graphs(root, cfg, blender)
+        if hi3d_profiles:
+            validate_graphs(root, cfg, blender, hi3d_profiles)
+        else:
+            sources = safe_path(root, Path(os.path.abspath(cfg.parent / previous['comfy'])))
+            verify(root, sources, {row['id']: row['revision'] for row in lock(root)})
         return
     if shutil.disk_usage(root).free < 6*1024**3:
         raise ValueError('Keep at least 6 GiB free before preparing the optional Hi3D runtime.')
@@ -248,13 +261,17 @@ def ensure(root, *, accepted, verify_only, uuid='', blender=''):
         obtain(root, entry, path)
     cfg.parent.mkdir(parents=True, exist_ok=True)
     paths = sources.parent / ('m-' + uuid4().hex[:8] + '.yaml')
-    atomic(paths, yaml_config(root, sources, manifest))
+    # Include previously prepared profiles without downloading their files again.
+    previous_paths = {(cfg.parent / row['path']).resolve() for row in previous.get('weights', [])}
+    kept = {p: row for p, row in managed_paths(root, manifest).items() if p in all_models or
+            (p in previous_paths and p.is_file() and p.stat().st_size == row['bytes'])}
+    atomic(paths, yaml_config(root, sources, {**manifest, 'models': list(kept.values())}))
     candidate = cfg.with_name('.h-' + uuid4().hex[:8] + '.json')
     relative = lambda p: os.path.relpath(p,cfg.parent).replace('\\','/')
     draft = dict(schema=1, managed_sources=True, wheel_lock=digest(root/wheels),
                  python=relative(python), comfy=relative(sources), model_paths=relative(paths),
                  weights=[dict(path=relative(p), bytes=e['bytes'], sha256=e['sha256'])
-                          for p,e in managed_paths(root,manifest).items()])
+                          for p,e in kept.items()])
     if blender:
         blender = str(Path(blender).resolve())
         if not Path(blender).is_file() or Path(blender).name.lower() != blender_name:
@@ -262,7 +279,8 @@ def ensure(root, *, accepted, verify_only, uuid='', blender=''):
         draft['low_poly'] = {'blender':blender}
     atomic(candidate, draft)
     try:
-        validate_graphs(root, candidate, blender)
+        if hi3d_profiles:
+            validate_graphs(root, candidate, blender, hi3d_profiles)
         if cfg.exists():
             shutil.copyfile(cfg, cfg.with_name('comfy-hi3d-previous-' + uuid4().hex[:8] + '.json'))
         os.replace(candidate, cfg)

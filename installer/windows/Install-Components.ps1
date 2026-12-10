@@ -119,10 +119,53 @@ function Install-GuidedVcRuntime([string]$InstallRoot) {
     }
 }
 
+function Invoke-GuidedGenerationProfiles([string[]]$ProfileIds,[string[]]$AcceptedTerms) {
+    $terms=Get-SetupProfileTerms
+    $needed=@($ProfileIds | ForEach-Object {$profileOptions.$_.terms} | Sort-Object -Unique)
+    foreach ($id in $AcceptedTerms) {
+        if ($id -cnotin $needed) { throw "Agreement $id does not apply to a selected generation profile." }
+    }
+    foreach ($id in $needed) {
+        $term=$terms[$id]
+        if ($id -ne 'meshlib') {
+            $printed=Join-Path $InstallRoot $term.Path
+            if ((Get-FileHash -LiteralPath $printed -Algorithm SHA256).Hash -cne $term.Revision) {
+                throw "The packaged $id agreement differs from the verified revision."
+            }
+        } else { $printed=$term.Path }
+        $explicit=$id -cin $AcceptedTerms
+        if (-not $explicit -and $ReviewLicenses -and -not (Test-SetupProfileConsent $setupState.licenses $id $term)) {
+            Write-Host "Read the $id terms at $printed"
+            $explicit=Read-GuidedConsent 'Type ACCEPT to accept these terms or leave blank to defer the affected profiles'
+        }
+        if ($explicit) { $setupState.licenses[$term.Key]=$term.Revision }
+    }
+    Save-GuidedSetupJson $setupStatePath $setupState
+    foreach ($id in $ProfileIds) {
+        $profile=$profileOptions.$id
+        $reason=''
+        if (-not (Test-SetupProfileHardware $probe $profile.hardware)) {
+            $reason="The selected GPU does not meet the requirements for $($profile.name)."
+        }
+        $missing=@($profile.terms | Where-Object {-not (Test-SetupProfileConsent $setupState.licenses $_ $terms[$_])})
+        if ($missing.Count) { $reason='Review these model agreements before installing: '+($missing -join ', ')+'.' }
+        $arguments=@('-B','-u',(Join-Path $InstallRoot 'installer\install_generation_profiles.py'),
+            '--root',$InstallRoot,'--profiles',$id,'--accept-model-licenses')
+        if ($probe.Gpu.Uuid) { $arguments+=@('--gpu-uuid',$probe.Gpu.Uuid) }
+        if ($probe.Blender.Ready) { $arguments+=@('--blender',$probe.Blender.Path) }
+        Invoke-GuidedComponent $id {
+            Install-GuidedVcRuntime $InstallRoot
+            Invoke-GuidedSetupCommand $nativePython $arguments
+        } {Invoke-GuidedSetupCommand $nativePython ($arguments+@('--verify-only'))} $reason
+    }
+}
+
 function Invoke-GuidedSetup {
     param(
         [Parameter(Mandatory=$true)][string]$InstallRoot,
         [string]$RequestedComponents='',
+        [string]$AcceptedProfileTerms='',
+        [switch]$ReplaceGenerationProfiles,
         [string]$BlenderPath='',
         [string]$GpuUuid='',
         [string]$WslDistribution='',
@@ -135,24 +178,20 @@ function Invoke-GuidedSetup {
         [switch]$SkipUniMate,
         [switch]$AcceptHi3dModelLicenses,
         [switch]$SkipHi3d,
-        [switch]$AcceptComfyHi3dModelLicenses,
-        [switch]$SkipComfyHi3d,
-        [switch]$AcceptDirect3dModelLicenses,
-        [switch]$SkipDirect3d,
         [switch]$SkipStandardAnimations,
         [switch]$AcceptMultiviewTextureModelLicenses,
         [switch]$SkipMultiviewTexture,
         [switch]$AcceptUltraTexModelLicenses,
         [switch]$SkipUltraTex,
         [switch]$SkipTopos,
-        [switch]$AcceptNativeWorkflowModelLicenses,
-        [switch]$SkipNativeWorkflows,
         [switch]$ReviewLicenses
     )
     $env:UV_LINK_MODE='copy'
     $env:UV_NO_CACHE='1'
     . (Join-Path $PSScriptRoot 'Setup-Preflight.ps1')
-    $setupOrder=@('workshop','blender','animations','trellis','topos','native-workflows','pixal3d','hi3d','comfy-hi3d','direct3d','multiview-texture','ultratex','unirig','kimodo','unimate')
+    $profileOptions=Get-SetupProfileOptions
+    $activeProfileIds=@($profileOptions.PSObject.Properties.Name)
+    $setupOrder=@('workshop','blender','animations','workshop-cuda','topos','hi3d','multiview-texture','ultratex','unirig','kimodo','unimate')+$activeProfileIds
     $setupStatePath=Join-Path $InstallRoot 'config\component-install.json'
     $setupState=Read-GuidedSetupJson $setupStatePath
     if ($setupState.Count -and $setupState.schema -ne 1) { throw 'Unsupported component setup receipt. Existing settings were preserved.' }
@@ -165,7 +204,11 @@ function Invoke-GuidedSetup {
         $setupState[$section]=$entries
     }
     $requested=@($RequestedComponents -split ',' | ForEach-Object {$_.Trim().ToLowerInvariant()} | Where-Object {$_})
-    if ($Retry -and -not $requested.Count) { $requested=@($setupState.requested | Where-Object {$_}) }
+    $previous=@(ConvertTo-SetupCurrentRequests $setupState.requested | Select-Object -Unique)
+    if ($Retry -and -not $requested.Count) { $requested=$previous }
+    $requested=@(ConvertTo-SetupCurrentRequests $requested | Select-Object -Unique)
+    if ($ReplaceGenerationProfiles) { $previous=@($previous | Where-Object {$_ -notin $activeProfileIds}) }
+    $setupState.requested=$previous
     if ($WithKimodo) { $requested+=@('kimodo') }
     if ($WithUniMate) { $requested+=@('unimate') }
     if ($SkipUniMate) {
@@ -176,26 +219,13 @@ function Invoke-GuidedSetup {
         $requested=@($requested | Where-Object { $_ -ne 'topos' })
         $setupState.requested=@($setupState.requested | Where-Object { $_ -ne 'topos' })
     }
-    if ($SkipNativeWorkflows) {
-        $requested=@($requested | Where-Object { $_ -ne 'native-workflows' })
-        $setupState.requested=@($setupState.requested | Where-Object { $_ -ne 'native-workflows' })
-    }
     if ($SkipStandardAnimations) {
         $requested=@($requested | Where-Object { $_ -ne 'animations' })
         $setupState.requested=@($setupState.requested | Where-Object { $_ -ne 'animations' })
     }
-    if ($SkipComfyHi3d) {
-        $setupState.comfy_hi3d_declined=$true
-        $requested=@($requested | Where-Object { $_ -ne 'comfy-hi3d' })
-        $setupState.requested=@($setupState.requested | Where-Object { $_ -ne 'comfy-hi3d' })
-    }
     if ($SkipHi3d) {
         $requested=@($requested | Where-Object { $_ -ne 'hi3d' })
         $setupState.requested=@($setupState.requested | Where-Object { $_ -ne 'hi3d' })
-    }
-    if ($SkipDirect3d) {
-        $requested=@($requested | Where-Object { $_ -ne 'direct3d' })
-        $setupState.requested=@($setupState.requested | Where-Object { $_ -ne 'direct3d' })
     }
     if ($SkipMultiviewTexture) {
         $requested=@($requested | Where-Object { $_ -ne 'multiview-texture' })
@@ -208,9 +238,8 @@ function Invoke-GuidedSetup {
     foreach ($name in $requested) {
         if ($name -notin $setupOrder) { throw "Unknown setup component: $name." }
     }
-    if (@($requested | Where-Object { $_ -in @('native-workflows','pixal3d','hi3d','multiview-texture','ultratex','topos') }).Count) { $requested+=@('trellis') }
+    if (@($requested | Where-Object { $_ -in @('hi3d','multiview-texture','ultratex','topos') }).Count) { $requested+=@('workshop-cuda') }
     $selected=@($setupOrder | Where-Object {$_ -in $requested})
-    if ('comfy-hi3d' -in $selected) { $setupState.comfy_hi3d_declined=$false }
     $setupState.requested=@($setupOrder | Where-Object {$_ -in $selected -or $_ -in $setupState.requested})
     Save-GuidedSetupJson $setupStatePath $setupState
 
@@ -221,40 +250,6 @@ function Invoke-GuidedSetup {
     if ($BlenderPath) { $probeArgs.BlenderPath=$BlenderPath }
     if ($WslDistribution) { $probeArgs.WslDistribution=$WslDistribution }
     $probe=Get-SetupPreflight @probeArgs
-    $nativeWorkflowReason=''
-    if ('native-workflows' -in $selected) {
-        try {
-            $manifest=Read-SetupGpuManifest
-            $license=Join-Path $InstallRoot 'licenses\FLUX.2-klein-base-9B-LICENSE.md'
-            $licenseHash=(Get-FileHash -LiteralPath $license -Algorithm SHA256).Hash
-            if ($licenseHash -cne $manifest.ultratex.license_sha256) {
-                throw 'The packaged FLUX.2 [klein] 9B model terms could not be verified. Use the complete Setup package.'
-            }
-            $meshLibRevision=$manifest.native_workflows.meshlib_license_revision
-            if ($meshLibRevision -cnotmatch '^[0-9a-f]{40}$') {
-                throw 'The pinned MeshLib terms could not be verified. Use the complete Setup package.'
-            }
-            if ($ReviewLicenses -and
-                (($setupState.licenses.native_workflows -cne $licenseHash -and $setupState.licenses.ultratex -cne $licenseHash) -or
-                 $setupState.licenses.meshlib -cne $meshLibRevision)) {
-                Write-Host "FLUX.2 Klein 9B non-commercial model terms: $license"
-                Write-Host "MeshLib terms: https://github.com/MeshInspector/MeshLib/blob/$meshLibRevision/LICENSE"
-                $AcceptNativeWorkflowModelLicenses=Read-GuidedConsent 'After reading both terms, type ACCEPT to accept them, or leave blank to defer this component'
-            }
-            if ($AcceptNativeWorkflowModelLicenses) {
-                $setupState.licenses.native_workflows=$licenseHash
-                $setupState.licenses.meshlib=$meshLibRevision
-                Save-GuidedSetupJson $setupStatePath $setupState
-            }
-            if (-not $probe.NativeWorkflows.Supported) {
-                $nativeWorkflowReason=$probe.NativeWorkflows.Status
-            } elseif ($setupState.licenses.native_workflows -cne $licenseHash -and $setupState.licenses.ultratex -cne $licenseHash) {
-                $nativeWorkflowReason='The FLUX.2 [klein] 9B model terms have not been accepted. Run Setup again to select High Detail and Game Asset.'
-            } elseif ($setupState.licenses.meshlib -cne $meshLibRevision) {
-                $nativeWorkflowReason='The MeshLib terms have not been accepted. Run Setup again to select High Detail and Game Asset.'
-            }
-        } catch { $nativeWorkflowReason=$_.Exception.Message }
-    }
     if ($BlenderPath -and -not $probe.Blender.Ready) { throw $probe.Blender.Status }
     if ($probe.Blender.Ready) { $config.blender_path=$probe.Blender.Path }
     if ($probe.WSL.Ready) { $config.wsl_distribution=$probe.WSL.Distribution }
@@ -278,7 +273,6 @@ function Invoke-GuidedSetup {
     $windowsPowerShell=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $bootstrapArgs=@('-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $InstallRoot 'Install-Studio.ps1'),'-NoLaunch')
     $nativePython=Join-Path $InstallRoot '.venv\Scripts\python.exe'
-    $pixalSetup=Join-Path $InstallRoot 'pixal3d_setup.py'
     $kimodoSetup=Join-Path $PSScriptRoot 'Install-Kimodo.ps1'
     $workshopInstall={Invoke-GuidedSetupCommand $windowsPowerShell ($bootstrapArgs+@('-WorkshopOnly'))}
     $workshopVerify={Invoke-GuidedSetupCommand $windowsPowerShell ($bootstrapArgs+@('-WorkshopOnly','-VerifyOnly'))}
@@ -317,58 +311,33 @@ function Invoke-GuidedSetup {
 
     if ($probe.Gpu.VramNotice) { Write-Host $probe.Gpu.VramNotice }
     $gpuReason=if ($probe.Gpu.Supported) {''} else {$probe.Gpu.Status}
-    $nativeReason=$gpuReason
-    if ('trellis' -in $selected -and -not $nativeReason) {
-        $license=Join-Path $InstallRoot 'licenses\DINOv3-LICENSE.md'
-        $licenseHash=(Get-FileHash -LiteralPath $license -Algorithm SHA256).Hash
-        if ($setupState.licenses.dinov3 -cne $licenseHash) {
-            Write-Host "TRELLIS and Pixal3D use DINOv3. Read the model license at $license."
-            Write-Host 'https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md'
-            if (Read-GuidedConsent 'Type ACCEPT after reading the DINOv3 license, or leave blank to defer generation') {
-                $setupState.licenses.dinov3=$licenseHash
-                Save-GuidedSetupJson $setupStatePath $setupState
-            } else { $nativeReason='The DINOv3 license has not been accepted.' }
-        }
-    }
-    if ('trellis' -in $selected) {
-        $nativeInstall={Invoke-GuidedSetupCommand $windowsPowerShell ($bootstrapArgs+@('-SkipRig','-SkipStandardAnimations','-AcceptDinoV3License'))}
-        $nativeVerify={Invoke-GuidedSetupCommand $windowsPowerShell ($bootstrapArgs+@('-SkipRig','-VerifyOnly'))}
-        Invoke-GuidedComponent 'trellis' $nativeInstall $nativeVerify $nativeReason
+    if ('workshop-cuda' -in $selected) {
+        $cudaArgs=@('-B','-u',(Join-Path $InstallRoot 'installer\install_profile_high_detail.py'),'--cuda-only')
+        Invoke-GuidedComponent 'workshop-cuda' {Invoke-GuidedSetupCommand $nativePython $cudaArgs} {
+            Invoke-GuidedSetupCommand $nativePython ($cudaArgs+@('--verify-only'))
+        } $gpuReason
     }
     if ('topos' -in $selected) {
         $toposReason=$gpuReason
-        if (-not $toposReason -and $setupState.components.trellis.status -ne 'ready') {
-            $toposReason='Verify TRELLIS.2 generation on the selected GPU first.'
+        if (-not $toposReason -and $setupState.components['workshop-cuda'].status -ne 'ready') {
+            $toposReason='Prepare the Workshop CUDA runtime on the selected GPU first.'
         }
         $toposSetup=Join-Path $InstallRoot 'installer\install_topos.py'
         $toposInstall={Invoke-GuidedSetupCommand $nativePython @('-B','-u',$toposSetup)}
         $toposVerify={Invoke-GuidedSetupCommand $nativePython @('-B','-u',$toposSetup,'--verify-only')}
         Invoke-GuidedComponent 'topos' $toposInstall $toposVerify $toposReason
     }
-    if ('native-workflows' -in $selected) {
-        Write-Host 'Preparing the standalone High Detail and Game Asset workflows with native UltraTex. The optional six-view UltraTex preview is a separate component.'
-        if (-not $nativeWorkflowReason -and $setupState.components.trellis.status -ne 'ready') {
-            $nativeWorkflowReason='Verify TRELLIS.2 generation on the selected GPU first.'
-        }
-        $nativeWorkflowSetup=Join-Path $InstallRoot 'installer\install_native_workflows.py'
-        $nativeWorkflowArgs=@('-B','-u',$nativeWorkflowSetup,'--root',$InstallRoot,
-            '--accept-ultratex-license','--accept-meshlib-license')
-        $nativeWorkflowInstall={Invoke-GuidedSetupCommand $nativePython $nativeWorkflowArgs}
-        $nativeWorkflowVerify={Invoke-GuidedSetupCommand $nativePython ($nativeWorkflowArgs+@('--verify-only'))}
-        Invoke-GuidedComponent 'native-workflows' $nativeWorkflowInstall $nativeWorkflowVerify $nativeWorkflowReason
-    }
-    if ('pixal3d' -in $selected) {
-        $pixalReason=if ($setupState.components.trellis.status -ne 'ready') {'Verify TRELLIS generation on the selected GPU first.'} else {''}
-        $pixalInstall={Invoke-GuidedSetupCommand $nativePython @('-u',$pixalSetup,'--accept-dinov3-license')}
-        $pixalVerify={Invoke-GuidedSetupCommand $nativePython @('-u',$pixalSetup,'--verify-only')}
-        Invoke-GuidedComponent 'pixal3d' $pixalInstall $pixalVerify $pixalReason
+    $generationProfiles=@($selected | Where-Object {$_ -in $activeProfileIds})
+    $accepted=@($AcceptedProfileTerms -split ',' | Where-Object {$_})
+    if ($generationProfiles.Count -or $accepted.Count) {
+        Invoke-GuidedGenerationProfiles $generationProfiles $accepted
     }
 
     if ('hi3d' -in $selected) {
         $hi3dReason=if ($probe.Hi3D.Supported) {''} else {$probe.Hi3D.Status}
         if ($probe.Hi3D.VramNotice) { Write-Host $probe.Hi3D.VramNotice }
-        if (-not $hi3dReason -and $setupState.components.trellis.status -ne 'ready') {
-            $hi3dReason='Verify TRELLIS.2 generation on the selected GPU first.'
+        if (-not $hi3dReason -and $setupState.components['workshop-cuda'].status -ne 'ready') {
+            $hi3dReason='Prepare the Workshop CUDA runtime on the selected GPU first.'
         }
         $hi3dLicense=Join-Path $InstallRoot 'licenses\Hi3D-1.0-LICENSE.md'
         $hi3dHash=(Get-FileHash -LiteralPath $hi3dLicense -Algorithm SHA256).Hash
@@ -389,66 +358,11 @@ function Invoke-GuidedSetup {
         Invoke-GuidedComponent 'hi3d' $hi3dInstall $hi3dVerify $hi3dReason
     }
 
-    if ('comfy-hi3d' -in $selected) {
-        $comfyCheck=Get-SetupComfyHi3D -Gpu $probe.Gpu
-        $comfyReason=if ($comfyCheck.Supported) {''} else {$comfyCheck.Status}
-        $comfyHash=Get-SetupComfyTermsHash
-        if ($ReviewLicenses -and -not $comfyReason -and $setupState.licenses.comfy_hi3d -cne $comfyHash) {
-            Write-Host "Hi3D, DINO and FLUX.2 Klein non-commercial model terms are listed in docs/COMFY_HI3D.md."
-            $AcceptComfyHi3dModelLicenses=Read-GuidedConsent 'After reading the listed model terms, type ACCEPT to install Hi3D'
-        }
-        if ($AcceptComfyHi3dModelLicenses) {
-            $setupState.licenses.comfy_hi3d=$comfyHash
-            Save-GuidedSetupJson $setupStatePath $setupState
-        }
-        if (-not $comfyReason -and $setupState.licenses.comfy_hi3d -cne $comfyHash) {
-            $comfyReason='The current Hi3D generation model terms have not been accepted. Select Hi3D again in Setup.'
-        }
-        $comfyArgs=@('-B','-u',(Join-Path $InstallRoot 'installer\install_comfy_hi3d.py'),'--accept-model-licenses')
-        if ($probe.Gpu.Uuid) { $comfyArgs+=@('--gpu-uuid',$probe.Gpu.Uuid) }
-        if ($probe.Blender.Ready) { $comfyArgs+=@('--blender',$probe.Blender.Path) }
-        Invoke-GuidedComponent 'comfy-hi3d' {Install-GuidedVcRuntime $InstallRoot; Invoke-GuidedSetupCommand $nativePython $comfyArgs} {
-            Invoke-GuidedSetupCommand $nativePython ($comfyArgs+@('--verify-only'))
-        } $comfyReason
-    }
-    if ('direct3d' -in $selected) {
-        $directReason=if ($probe.Direct3D.Supported) {''} else {$probe.Direct3D.Status}
-        try {
-            $terms=Get-SetupDirectTerms
-            foreach ($item in $terms.Values) {
-                $file=Join-Path $InstallRoot $item.Path
-                if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -cne $item.Hash) {
-                    throw 'Direct3D model terms differ from the Setup manifest.'
-                }
-            }
-            $needConsent=-not (Test-SetupDirectConsent $setupState.licenses $terms)
-            if ($ReviewLicenses -and -not $directReason -and $needConsent) {
-                Write-Host "DINOv3 model agreement: $(Join-Path $InstallRoot $terms.direct3d_dino.Path)"
-                Write-Host "FLUX.2 Klein 9B non-commercial terms: $(Join-Path $InstallRoot $terms.direct3d_flux.Path)"
-                $AcceptDirect3dModelLicenses=Read-GuidedConsent 'Read both agreements and type ACCEPT to install Direct3D V3'
-            }
-            if ($AcceptDirect3dModelLicenses -and -not $directReason) {
-                $setupState.licenses.dinov3=$terms.direct3d_dino.Hash
-                $setupState.licenses.ultratex=$terms.direct3d_flux.Hash
-                Save-GuidedSetupJson $setupStatePath $setupState
-            } elseif ($needConsent -and -not $directReason) {
-                $directReason='Review the DINOv3 and FLUX.2 Klein 9B terms before installing Direct3D V3.'
-            }
-        } catch { $directReason=$_.Exception.Message }
-        $directArgs=@('-I','-B','-u',(Join-Path $InstallRoot 'installer\install_direct3d.py'),'--root',$InstallRoot,'--accept-model-terms')
-        $priorCuda=$env:CUDA_VISIBLE_DEVICES
-        try {
-            if ($probe.Gpu.Uuid) { $env:CUDA_VISIBLE_DEVICES=$probe.Gpu.Uuid }
-            Invoke-GuidedComponent 'direct3d' {Install-GuidedVcRuntime $InstallRoot; Invoke-GuidedSetupCommand $nativePython $directArgs} {
-                Invoke-GuidedSetupCommand $nativePython ($directArgs+@('--verify-only'))
-            } $directReason
-        } finally { $env:CUDA_VISIBLE_DEVICES=$priorCuda }
-    }
     if ('multiview-texture' -in $selected) {
         $textureReason=if ($probe.MultiviewTexture.Supported) {''} else {$probe.MultiviewTexture.Status}
         if ($probe.MultiviewTexture.VramNotice) { Write-Host $probe.MultiviewTexture.VramNotice }
-        if (-not $textureReason -and $setupState.components.trellis.status -ne 'ready') {
-            $textureReason='Verify TRELLIS.2 generation on the selected GPU first.'
+        if (-not $textureReason -and $setupState.components['workshop-cuda'].status -ne 'ready') {
+            $textureReason='Prepare the Workshop CUDA runtime on the selected GPU first.'
         }
         $textureLicense=Join-Path $InstallRoot 'licenses\Stable-Diffusion-2.1-OpenRAIL++-M.txt'
         $textureHash=(Get-FileHash -LiteralPath $textureLicense -Algorithm SHA256).Hash
@@ -472,8 +386,8 @@ function Invoke-GuidedSetup {
     if ('ultratex' -in $selected) {
         $ultraTexReason=if ($probe.UltraTex.Supported) {''} else {$probe.UltraTex.Status}
         Write-Host $probe.UltraTex.Guidance
-        if (-not $ultraTexReason -and $setupState.components.trellis.status -ne 'ready') {
-            $ultraTexReason='Verify TRELLIS.2 generation on the selected GPU first.'
+        if (-not $ultraTexReason -and $setupState.components['workshop-cuda'].status -ne 'ready') {
+            $ultraTexReason='Prepare the Workshop CUDA runtime on the selected GPU first.'
         }
         if (-not $ultraTexReason) {
             try {

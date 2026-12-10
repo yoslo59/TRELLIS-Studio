@@ -18,7 +18,7 @@ Windows workers keep up to 24 GiB committed memory, four CPU cores and below-nor
 
 ## Installation status
 
-**Optional in Windows Setup.** Select **Hi3D generation** and review the model terms. Setup uses a private, pinned x64 Python 3.11 and CUDA 13 runtime; it does not install or open the ComfyUI application, require Git, or start a separate server. It first runs a real CUDA and Triton smoke test on the selected NVIDIA device. Keep the NVIDIA driver current (R580 family or newer), and use a supported Windows x64 PC. Lower VRAM may limit which recipes or settings can finish.
+**Optional in Windows Setup.** On the **Generation profiles** page, select the Hi3D profile or profiles you intend to use and review the model terms. Setup uses a private, pinned x64 Python 3.11 and CUDA 13 runtime; it does not install or open the ComfyUI application, require Git, or start a separate server. It first runs a real CUDA and Triton smoke test on the selected NVIDIA device. Keep the NVIDIA driver current (R580 family or newer), and use a supported Windows x64 PC. Lower VRAM may limit which recipes or settings can finish.
 
 Setup uses the [asset manifest](../installer/comfy-hi3d-manifest.json), an [exact Windows wheel lock](../installer/requirements-comfy-hi3d-win311.lock.txt) and a [source archive/tree lock](../installer/comfy-hi3d-sources.lock.json). It reuses matching model files, verifies hashes, and validates the applicable recipe graphs before switching to the new managed runtime. An interrupted or failed attempt does not replace a working manual configuration. You can reopen **Repair or resume components** from the Start menu. An NVIDIA driver update is not installed silently.
 

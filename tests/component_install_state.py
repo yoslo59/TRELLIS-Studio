@@ -66,10 +66,10 @@ class ComponentStateTests(unittest.TestCase):
             root = Path(directory);fixture(root)
             (root/'installer/manifest.json').write_text('{"extracted_files": [null, "invalid"]}')
             (root/'installer/gpu-runtime-profiles.json').write_text('{"native_workflows":null,"hi3d":[],"ultratex":"invalid"}')
-            health = state.get_component_state(root, {'pixal3d': None})
+            health = state.get_component_state(root, {'game_asset_pixal3d_multiview': None})
             rows = {item['id']:item for item in health['components']}
-            self.assertEqual(rows['pixal3d']['license']['status'], 'invalid_terms')
-            self.assertEqual(rows['native-workflows']['status'], 'unknown')
+            self.assertEqual(rows['game_asset_pixal3d_multiview']['license']['status'], 'invalid_terms')
+            self.assertEqual(rows['high_detail_native']['status'], 'unknown')
 
     def test_explicit_acceptance_preserves_history_and_matches_only_the_current_pinned_terms(self):
         with TemporaryDirectory() as directory:
@@ -151,18 +151,21 @@ class ComponentStateTests(unittest.TestCase):
                        hi3d_status=lambda _:dict(available=False,reason='missing'),
                        multiview_texture_capability=lambda:dict(available=False,reason='missing'),
                        ultratex_texture_capability=lambda:dict(available=False,reason='missing'))
-            high=SimpleNamespace(runtime_status=lambda:dict(available=True),ultratex_status=lambda:dict(available=True))
-            game=SimpleNamespace(geometry_status=lambda _:dict(available=True),finishing_status=lambda:dict(available=True),
-                                 runtime_status=lambda *a,**k:(_ for _ in ()).throw(AssertionError('Do not conflate full qualification')))
+            queried = []
+            def capability(key, texture_method):
+                queried.append((key, texture_method))
+                return {'available': key == 'high_detail_native'}
+            scope['workflow_capability'] = capability
             topos=SimpleNamespace(capability=lambda:dict(available=True))
             kimodo=SimpleNamespace(public_status=lambda _:dict(ready=True))
             unimate=SimpleNamespace(public_status=lambda _:dict(ready=False))
             exec(compile(ast.Module(body=[function],type_ignores=[]),'app.py','exec'),scope)
-            with patch.dict(sys.modules,{'native_high_detail':high,'native_game_profile':game,
-                                         'face_refine_engine':topos,'generated_animation_runtime':kimodo,
+            with patch.dict(sys.modules,{'face_refine_engine':topos,'generated_animation_runtime':kimodo,
                                          'unimate_runtime':unimate}):
                 result=scope['installation_observations']()
-            self.assertTrue(result['native-workflows']['ready'])
+            self.assertTrue(result['high_detail_native']['ready'])
+            self.assertFalse(result['game_asset_pixal3d_multiview']['ready'])
+            self.assertEqual(set(queried), {(key, 'ultratex') for key in state.PROFILE_OPTIONS})
             self.assertTrue(result['topos']['ready'])
             self.assertTrue(result['kimodo']['ready'])
             self.assertFalse(result['unimate']['ready'])

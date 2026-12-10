@@ -94,7 +94,7 @@ def _verified_weight(path, size, modified, expected):
     return _sha(Path(path)) == expected
 
 
-def _runtime(profile_id, config_path=None):
+def _runtime(profile_id, config_path=None, *, model_profile=None):
     recipe_path(profile_id)
     path = Path(config_path or CONFIG_PATH).resolve()
     if not path.is_file():
@@ -144,10 +144,15 @@ def _runtime(profile_id, config_path=None):
             from hi3d_setup_inventory import managed_paths
             expected = managed_paths(path.parent.parent, manifest)
         configured = {(path.parent / item['path']).resolve(): item for item in config['weights']}
-        if set(configured) != set(expected) or len(config['weights']) != len(expected):
+        from hi3d_setup_inventory import profile_models
+        needed = {item['path'] for item in profile_models(manifest, [model_profile or profile_id])['models']}
+        required = {p for p, item in expected.items() if item['path'] in needed}
+        if (len(configured) != len(config['weights']) or not required.issubset(configured)
+                or not configured.keys() <= expected.keys()):
             raise ValueError('The Hi3D component requires its complete pinned model inventory.')
         runtime['verified_weights'] = []
-        for weight, item in configured.items():
+        for weight in required:
+            item = configured[weight]
             if not weight.is_file() or item['bytes'] != expected[weight]['bytes'] or weight.stat().st_size != item['bytes']:
                 raise ValueError('A pinned Hi3D or UltraTex weight is missing. Repair the component.')
             runtime['verified_weights'].append((str(weight), item['bytes'], weight.stat().st_mtime_ns,

@@ -22,7 +22,7 @@ class Components(unittest.TestCase):
         self.busy = False
         self.launcher = Mock(return_value=SimpleNamespace(poll=lambda: None))
         self.manager = ComponentManager(self.root, busy=lambda: self.busy,
-            reader=lambda root, **_: {'components': [{'id': 'trellis', 'status': 'failed', 'reason': 'Interrupted transfer'}]}, launcher=self.launcher)
+            reader=lambda root, **_: {'components': [{'id': 'direct3d_max_detail', 'status': 'failed', 'reason': 'Interrupted transfer'}]}, launcher=self.launcher)
 
     def test_inventory_and_rescan_never_launch_or_modify(self):
         self.assertEqual(self.manager.snapshot()['components'][0]['status'], 'failed')
@@ -32,32 +32,32 @@ class Components(unittest.TestCase):
 
     def test_raw_host_diagnostics_are_not_exposed_even_to_admin_inventory(self):
         private='C:/private-host/PRIVATE_NAME/secret.log https://example.test/asset?token=PRIVATE_TOKEN'
-        self.manager.reader=lambda root:{'components':[{'id':'trellis','name':private,'status':'failed','reason':private,'message':private}],'private_path':private}
+        self.manager.reader=lambda root:{'components':[{'id':'direct3d_max_detail','name':private,'status':'failed','reason':private,'message':private}],'private_path':private}
         for admin in (False,True):
             text=json.dumps(self.manager.snapshot(can_manage=admin))
             self.assertNotIn('PRIVATE_NAME',text);self.assertNotIn('PRIVATE_TOKEN',text);self.assertNotIn('private_path',text)
 
     def test_rescan_reconciles_old_failed_from_fresh_runtime_observations(self):
-        directory=self.root/'config';directory.mkdir();(directory/'component-install.json').write_text(json.dumps({'schema':1,'components':{'trellis':{'status':'failed','message':'old failure'}}}))
+        directory=self.root/'config';directory.mkdir();(directory/'component-install.json').write_text(json.dumps({'schema':1,'components':{'direct3d_max_detail':{'status':'failed','message':'old failure'}}}))
         ready=False
-        manager=ComponentManager(self.root,observations=lambda:{'trellis':{'ready':ready,'reason':'Current runtime check'}},launcher=self.launcher)
-        self.assertNotEqual(next(row for row in manager.rescan(can_manage=True)['components'] if row['id']=='trellis')['status'],'ready')
+        manager=ComponentManager(self.root,observations=lambda:{'direct3d_max_detail':{'ready':ready,'reason':'Current runtime check'}},launcher=self.launcher)
+        self.assertNotEqual(next(row for row in manager.rescan(can_manage=True)['components'] if row['id']=='direct3d_max_detail')['status'],'ready')
         ready=True
-        row=next(row for row in manager.rescan(can_manage=True)['components'] if row['id']=='trellis')
+        row=next(row for row in manager.rescan(can_manage=True)['components'] if row['id']=='direct3d_max_detail')
         self.assertEqual(row['status'],'ready');self.assertTrue(row['reconciled']);self.assertEqual(row['recorded_status'],'failed')
-        self.assertEqual(json.loads((directory/'component-install.json').read_text())['components']['trellis']['status'],'failed')
+        self.assertEqual(json.loads((directory/'component-install.json').read_text())['components']['direct3d_max_detail']['status'],'failed')
 
     def test_actions_are_exact_allowlist_and_never_accept_terms(self):
         for value in [None, {}, {'component_id': '../other', 'action': 'install'},
-                      {'component_id': 'trellis', 'action': 'delete'},
-                      {'component_id': 'trellis', 'action': 'install', 'accept_licenses': True},
-                      {'component_id': 'trellis', 'action': 'install', 'path': 'C:/other'}]:
+                      {'component_id': 'direct3d_max_detail', 'action': 'delete'},
+                      {'component_id': 'direct3d_max_detail', 'action': 'install', 'accept_licenses': True},
+                      {'component_id': 'direct3d_max_detail', 'action': 'install', 'path': 'C:/other'}]:
             with self.subTest(value=value), self.assertRaises(ComponentError):
                 self.manager.launch(value, can_manage=True, local_actions=True)
         self.launcher.assert_not_called()
 
     def test_busy_remote_and_unauthorized_do_not_launch(self):
-        data = {'component_id': 'trellis', 'action': 'repair'}
+        data = {'component_id': 'direct3d_max_detail', 'action': 'repair'}
         for manage, local, busy, status in [(False, True, False, 403), (True, False, False, 409), (True, True, True, 409)]:
             self.busy = busy
             with self.subTest(status=status), self.assertRaises(ComponentError) as caught:
@@ -66,8 +66,8 @@ class Components(unittest.TestCase):
         self.launcher.assert_not_called()
 
     def test_handoff_is_not_reported_as_installation_success(self):
-        data = self.manager.launch({'component_id': 'trellis', 'action': 'resume'}, can_manage=True, local_actions=True)
-        self.launcher.assert_called_once_with(self.root, 'trellis')
+        data = self.manager.launch({'component_id': 'direct3d_max_detail', 'action': 'resume'}, can_manage=True, local_actions=True)
+        self.launcher.assert_called_once_with(self.root, 'direct3d_max_detail')
         self.assertEqual(data['handoff']['state'], 'opened')
         self.assertEqual(data['components'][0]['status'], 'failed')
         with self.assertRaises(ComponentError):
@@ -95,13 +95,13 @@ class Components(unittest.TestCase):
                 self.manager.experimental({**payload, **changes}, can_manage=True)
         with self.assertRaises(ComponentError):
             self.manager.experimental(payload, can_manage=False)
-        with patch('native_experimental.set_opt_in', return_value={'experimental_enabled': True}) as save:
-            self.assertTrue(self.manager.experimental(payload, can_manage=True)['updated'])
-            save.assert_called_once_with(self.root, 'game_asset_native', True, backend='pixal3d', view_mode='multi')
-        for failure,status in [(ValueError('private config'),409),(OSError('private path'),503)]:
-            with patch('native_experimental.set_opt_in',side_effect=failure),self.assertRaises(ComponentError) as caught:
-                self.manager.experimental(payload,can_manage=True)
-            self.assertEqual(caught.exception.status,status);self.assertNotIn('private',str(caught.exception))
+        with self.assertRaises(ComponentError) as caught:
+            self.manager.experimental(payload, can_manage=True)
+        self.assertEqual(caught.exception.status, 410)
+        self.assertEqual(self.manager.snapshot()['experiments'], [])
+        for obsolete in ('trellis', 'pixal3d', 'native-workflows', 'comfy-hi3d', 'direct3d'):
+            with self.assertRaises(ComponentError):
+                self.manager.launch({'component_id': obsolete, 'action': 'install'}, can_manage=True, local_actions=True)
         self.launcher.assert_not_called()
 
     def test_reverse_proxy_and_remote_host_are_not_a_local_interactive_user(self):
@@ -147,9 +147,9 @@ class HTTP(unittest.TestCase):
         app=self.app()
         status,headers,_=asyncio.run(call(app,'/api/installation'))
         self.assertEqual(status,200);self.assertIn('no-store',headers['cache-control'])
-        self.assertEqual(asyncio.run(call(app,'/api/installation/actions',method='POST',payload={'component_id':'trellis','action':'repair'},headers={'origin':'https://other.test'}))[0],403)
+        self.assertEqual(asyncio.run(call(app,'/api/installation/actions',method='POST',payload={'component_id':'direct3d_max_detail','action':'repair'},headers={'origin':'https://other.test'}))[0],403)
         self.assertEqual(asyncio.run(call(app,'/api/installation/actions',method='POST',raw=b'x'*2049))[0],413)
-        self.assertEqual(asyncio.run(call(app,'/api/installation/actions',method='POST',payload={'component_id':'trellis','action':'delete'}))[0],400)
+        self.assertEqual(asyncio.run(call(app,'/api/installation/actions',method='POST',payload={'component_id':'direct3d_max_detail','action':'delete'}))[0],400)
         self.launcher.assert_not_called()
 
     def test_real_server_actor_requires_admin_for_all_mutations(self):
@@ -175,7 +175,7 @@ class HTTP(unittest.TestCase):
         for path in ('rescan','actions','experimental'):
             self.assertEqual(request('/api/installation/'+path,'user','POST',{}),403)
         self.assertEqual(request('/api/installation/rescan','admin','POST',{}),200)
-        self.assertEqual(request('/api/installation/actions','admin','POST',{'component_id':'trellis','action':'repair'}),409)
+        self.assertEqual(request('/api/installation/actions','admin','POST',{'component_id':'direct3d_max_detail','action':'repair'}),409)
         self.launcher.assert_not_called()
 
 

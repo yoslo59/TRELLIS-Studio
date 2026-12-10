@@ -14,23 +14,18 @@ treat a SHA-256 checksum as an Authenticode signature.
    covering local use, LAN HTTPS or automatic Internet HTTPS. See
    [TRELLIS Server](SERVER.md) for network settings.
    Review the NVIDIA GPU, driver and VRAM on **Check this PC**. Use **Browse**
-   to choose `blender.exe` when needed. **Hi3D generation** is recommended on
-   compatible Windows systems after explicit model consent and does not require
-   a separate ComfyUI installation. To install the separate standard TRELLIS.2
-   path, select **TRELLIS.2 image-to-3D**. On a fresh installation with a supported GPU, **High
-   Detail and Game Asset** is selected on the next page. Review and accept both
-   the FLUX.2 Klein 9B and MeshLib terms to install the two native workflows with
-   UltraTex.
-   Clear the selection to install standard TRELLIS.2 only. PiXal3D is
-   included in the native workflow bundle. The earlier PiXal3D component
-   and UniRig are separate choices.
-   The installer asks for applicable model licences and tests the GPU packages
-   before the corresponding model downloads. If a component fails, use
+   to choose `blender.exe` when needed. On **Generation profiles**, select the
+   workflows you plan to use. Each choice uses the corresponding built-in
+   profile name from Create. You can leave all twelve unchecked for a
+   Workshop-only installation. Setup groups shared files and asks for the model
+   agreements that apply to your selection. Both editions use the same catalogue.
+   On a new compatible GPU installation, Setup suggests Hi3D 1024.
+   It checks the GPU packages before the corresponding model downloads. If a component fails, use
    **Repair or resume components** in the Start menu. See
    `logs/component-setup.log` for the failing step. For certificate errors, see
    [Download certificate errors](#download-certificate-errors).
    **TOPOS face refinement** adds portrait-based face reconstruction to **Prepare**.
-   Selecting it includes the TRELLIS.2 GPU runtime and downloads 3.49 GB of geometry
+   Selecting it includes the GPU runtime and downloads 3.49 GB of geometry
    weights plus the shared face detector. Both editions use the same option.
    [Face refinement](FACE_REFINEMENT.md)
 
@@ -40,7 +35,7 @@ treat a SHA-256 checksum as an Authenticode signature.
    Hi3D Open License. See [Hi3D](HI3D.md) for storage and compatibility details.
 
    **Multiview texture refinement** is optional in both editions and requires
-   the TRELLIS.2 generation runtime. Setup checks for an eligible NVIDIA
+   the GPU runtime. Setup checks for an eligible NVIDIA
    compute 8.6 or 8.9 GPU with at least 8 GB VRAM, and recommends 12 GB.
    Allow roughly 3.3 GB of additional model downloads and 4 GB of free space.
    Setup presents the model terms before downloading the pinned files.
@@ -91,7 +86,7 @@ CPU-only HD-to-game reduction (about 55 MB downloaded from PyPI, not bundled in
 the executable). Setup verifies its native reduction filter with a small mesh.
 **Baked game copies** additionally need Blender 5.2 LTS for UVs and PBR/normal
 transfer. Setup discovers standard Blender installations and can prepare a
-private portable copy with the native Game Asset component. A Workshop-only
+private portable copy on the hardware page. A Workshop-only
 installation works without Blender. Texture projection runs on the CPU.
 
 Collection cards use two saved WebP renders. Studio creates them in an
@@ -115,19 +110,12 @@ also checks the saved dependency fingerprint before starting. See the
 [CPU finishing setup guide](../INSTALLATION.md#cpu-texture-projection-and-baked-game-copies)
 for source-installation commands and portable Blender configuration.
 
-On an existing TRELLIS.2 installation, generation setup adds about 709 MB for
-the material refinement encoder used by **Retexture after Hi3D**.
-
-For local generation, stop the Studio with **Stop TRELLIS Studio** in the Start
-menu. Choose **Install TRELLIS generation** for the NVIDIA build without WSL, or
-**Install UniRig** after setting up Ubuntu 22.04 in WSL. The
-generation installer shows the DINOv3 terms before downloading the weights.
-**Install Pixal3D** is available once standard generation is installed. To add
-the optional **Pixal3D · Single image** method, run `"Install Pixal3D.cmd" --single-image`
-from the installation folder in Command Prompt. This adds approximately 6.4 GiB
-of checkpoint downloads to the Pixal3D installation. The
-[requirements and troubleshooting guide](../INSTALLATION.md) covers the driver,
-disk space, optional WSL setup and verified downloads.
+To add a generation profile later, open **Components** in Studio and select
+the profile, or rerun Windows Setup in the same folder. **Repair or resume
+components** can verify your selection after an interruption. If upgrading
+from 3.20.0, review the profile checkboxes. Setup can reuse matching model
+files and recorded agreements. Deselecting a profile keeps previously installed
+files. [Requirements and troubleshooting](../INSTALLATION.md)
 
 **Install Kimodo motion generation** adds or resumes the optional CPU engine
 later, including on a Workshop-only installation. The helper selects a compatible
@@ -202,29 +190,24 @@ outside Hi3D's supported range.
 
 ## Standalone generation profiles
 
-The **High Detail and Game Asset** option prepares the Studio-native geometry,
-mesh finishing and UltraTex runtimes, downloads verified model weights and
-configures the installation. It requires an eligible NVIDIA GPU with CUDA
-capability 8.6 or 8.9 and at least 12,000 MiB of VRAM. Start with at least
-75 GiB free for a fresh TRELLIS.2 installation with both native workflows.
-Review the disk check on **Check this PC** before continuing.
-The Setup page links to the FLUX.2 model terms and the non-commercial MeshLib
-license for the bundled geometry recipe.
+**High Detail** installs the native GGUF geometry pipeline and its UltraTex
+finish. The other eleven profiles run their workflow operators in an embedded
+ComfyUI engine. Select a single profile or any supported combination. Windows
+Setup verifies existing checkpoints before downloading missing files. For
+Direct3D V3, Setup obtains the pinned DINOv3 ViT-H+ encoder from the public
+Studio model repository. It installs new weights under the usual model
+directories and can reuse compatible files from an earlier installation.
 
-To add the native workflows to an existing installation, rerun Setup into the
-same folder and select **High Detail and Game Asset**. Setup reuses verified
-files. To resume a download or retry a verification, open **Repair or resume
-components** from the Start menu. Consult `logs/component-setup.log` for the
-failed stage. See [Native profiles](NATIVE_PROFILES.md) for storage and advanced
-configuration.
+The generation choices use DINOv3 and FLUX.2 Klein model agreements. Hi3D
+generation also uses the Hi3D model agreement. **High Detail** and **High
+Detail · Pixal3D Multi-view** additionally require the MeshLib terms. Read
+the linked terms in Setup before accepting them. Optional Workshop tools,
+rigging, animation and motion generation have their own selections.
 
-The PixelArtistry profiles use the managed ComfyUI installation shared with
-Hi3D. For the two **Pixal3D Multi-view** profiles, install Pixal3D, Hi3D and
-**High Detail and Game Asset**. The High Detail variant uses the original
-GGUF refinement nodes. The Game Asset variant and **Character Part** use
-WTiVo and Blender for mesh finishing. **High Detail · Pixal3D Four-view turnaround**
-uses Pixal3D and Hi3D's UltraTex components. Studio lists the installed
-profiles and reports any missing components in the profile selector.
+Low Poly · Hi3D, Game Asset · Character Part and Game Asset · Pixal3D
+Multi-view require Blender for their finishing steps. Hardware eligibility
+and the selected workflow determine which options you can install.
+[Inputs and platform coverage](NATIVE_PROFILES.md)
 
 ## Download certificate errors
 
@@ -297,8 +280,8 @@ that SmartScreen will immediately recognise a newly distributed binary.
 
 ### Hi3D generation and Blender
 
-**Hi3D generation** installs the isolated CUDA 13 engine used by Hi3D 1024 and 1536, plus the experimental Low Poly graph. It is not the older optional Hi3D Detail Refinement component. No separate ComfyUI application, server or Git installation is required. Review the model terms before selecting it. First Setup tests the selected GPU, then checks the model inventory and validates the graphs. See the [component detail and terms](COMFY_HI3D.md).
+Select **High Detail · Hi3D 1024**, **High Detail · Hi3D 1536** or **Low Poly · Hi3D** individually on the generation profiles page. These profiles share an embedded CUDA 13 engine. Setup tests the selected GPU and verifies the files required by each selection. **Hi3D detail refinement** remains a separate Workshop tool. See the [component detail and terms](COMFY_HI3D.md).
 
-**Direct3D V3** prepares Max Detail, Multiview, Low Poly and Low VRAM with one optional installation. Low Poly targets 20,000 triangles. Low VRAM reduces the refinement memory budget to 75,000 tokens. The upstream 8 GB result used a software limit on a 16 GB GPU. Setup checks the selected Windows x64 NVIDIA GPU and shows the DINOv3 and FLUX.2 Klein 9B agreements. It verifies existing files under `models` before preparing missing components. To resume an interrupted installation, choose Direct3D V3 in **Repair or resume components**. [Direct3D requirements and profiles](DIRECT3D_V3.md)
+Under **Direct3D V3**, select Max Detail, Multiview, Low Poly or Low VRAM individually. Low Poly targets 20,000 triangles. Low VRAM reduces the refinement memory budget to 75,000 tokens. The upstream 8 GB result used a software limit on a 16 GB GPU. Setup checks the selected Windows x64 NVIDIA GPU and shows the DINOv3 and FLUX.2 Klein 9B agreements. It verifies existing files under `models` before preparing missing components. To resume the selected profiles after an interruption, open **Repair or resume components**. [Direct3D requirements and profiles](DIRECT3D_V3.md)
 
 On the hardware page, interactive Setup reuses your Blender executable or downloads a verified private Blender if missing. On systems missing it, Setup can also retrieve Microsoft’s signed Visual C++ x64 runtime; Windows may ask for administrator approval. Blender is needed for Hi3D Low Poly and some mesh/export tools; it is not required for dense Hi3D. A new Workshop-only installation is still supported. Silent installs do not accept model terms or select new optional components. On upgrade, select the components you want in the Setup window; your existing project data, compatible weights and historical recipes are retained.

@@ -31,7 +31,11 @@ def _config(backend, *, mask_only=False):
     if backend not in CHECKPOINTS:
         raise ValueError('Choose TRELLIS.2 or PiXal3D for geometry.')
     try:
-        data = json.loads(CONFIG.read_text(encoding='utf-8-sig'))
+        config = CONFIG
+        mask_config = config.with_name('native-birefnet.json')
+        if mask_only and mask_config.is_file():
+            config = mask_config
+        data = json.loads(config.read_text(encoding='utf-8-sig'))
         keys = ('python', 'weights', 'birefnet') if mask_only else ('python', 'architecture', 'weights', 'birefnet', 'moge')
         paths = {key: (CONFIG.parent / data[key]).resolve(strict=True) for key in keys}
         paths['dependencies'] = [(CONFIG.parent / path).resolve(strict=True) for path in data['dependencies']]

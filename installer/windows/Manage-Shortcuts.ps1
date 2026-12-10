@@ -24,9 +24,9 @@ $previousRigLabel='Install generation and UniRig.lnk'
 $rigLabel=if ($guided) {'Install UniRig.lnk'} else {$previousRigLabel}
 $links=@(
     @{ Name='TRELLIS Studio.lnk'; Arguments='--mode desktop --start'; Target=$tray; Legacy='' }
-    @{ Name='Install TRELLIS generation.lnk'; Arguments='Generation' }
+    @{ Name='Install High Detail.lnk'; Arguments='Generation' }
     @{ Name=$rigLabel; Arguments='Rig' }
-    @{ Name='Install Pixal3D.lnk'; Arguments='Pixal3D' }
+    @{ Name='Install High Detail - Pixal3D Multi-view.lnk'; Arguments='Pixal3D' }
     @{ Name='Install Kimodo motion generation.lnk'; Arguments='Kimodo' }
     @{ Name='Install UniMate motion generation.lnk'; Arguments='UniMate' }
     @{ Name='Stop TRELLIS Studio.lnk'; Arguments='Stop' }
@@ -118,6 +118,8 @@ try {
         if($link.Target){Update-StudioShortcut (Join-Path $menu $link.Name) $link.Arguments -Target $link.Target -Legacy $link.Legacy}
         else{Update-StudioShortcut (Join-Path $menu $link.Name) $link.Arguments}
     }
+    Update-StudioShortcut (Join-Path $menu 'Install TRELLIS generation.lnk') 'Generation' -Remove
+    Update-StudioShortcut (Join-Path $menu 'Install Pixal3D.lnk') 'Pixal3D' -Remove
     if ($guided) { Update-StudioShortcut (Join-Path $menu $previousRigLabel) 'Rig' -Remove }
     if ($desktop) {
         if (-not $ServerMode -or $Action -eq 'Uninstall') {

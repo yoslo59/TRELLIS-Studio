@@ -16,6 +16,8 @@ LOCK = Path('installer/requirements-native-ultratex.txt')
 def geometry_paths(root):
     """Use the installed shape component's current package layout."""
     config = root / 'config/native-pixal3d.json'
+    if not config.is_file():
+        config = root / 'config/native-birefnet.json'
     try:
         data = json.loads(config.read_text(encoding='utf-8-sig'))
         configured = {(config.parent / path).resolve() for path in data['dependencies']}

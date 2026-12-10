@@ -231,25 +231,15 @@ describes storage, prerequisites and manual configuration.
 when changing distributions. `TRELLIS_UNIRIG_ENV` can select a different Linux
 runtime directory; set it within the selected WSL user's environment.
 
-## Optional Pixal3D generation
+## Pixal3D generation profiles
 
-After installing the standard Studio, double-click **Install Pixal3D.cmd**. The installer downloads pinned ComfyUI source and Pixal3D checkpoints, verifies their sizes and SHA-256 hashes and installs dependencies separately under `models/pixal3d/`. Allow about **8.25 GiB** for those downloads plus the Python dependencies. Read the DINOv3 terms shown by the installer. The existing TRELLIS.2 environment, collection and profiles are used in place.
+On Windows, run Setup in the Studio installation folder and choose the Pixal3D profiles you plan to use. You can also add them later from **Components**. Setup checks the applicable model terms and reuses shared files in the installation's models directory.
 
-In Create, select the **Pixal3D · Multi-view** generation method. Upload a front
-image and one to three additional views of the same subject. Choose **40°** for
-three-quarter views or **90°** for side profiles. Keep the subject's pose and
-scale consistent across images.
+- **High Detail · Pixal3D Multi-view** takes a front image and one to three additional views and targets two million triangles.
+- **Game Asset · Pixal3D Multi-view** takes the same views and targets 12,000 triangles with baked normals.
+- **High Detail · Pixal3D Four-view turnaround** takes front, left, back and right images, either separately or in a horizontal sheet. Its default target is 700,000 triangles.
 
-To enable **Pixal3D · Single image**, run `"Install Pixal3D.cmd" --single-image`
-from Command Prompt in the Studio directory. The monoview checkpoint and
-MoGe-2 camera estimator add about **6.4 GiB** of pinned downloads. Select the
-method with one reference in Create. Both methods use the local queue and a
-1024 cascade. If GPU memory runs short, close other GPU workloads or select
-TRELLIS.2.
-
-The full Pixal3D installer also installs the small face detector. To add it to an existing Pixal3D installation, run `"Install Pixal3D.cmd" --face-only` from Command Prompt in the Studio directory. This downloads about 227 KiB. Refresh Studio to use **Reproject the original face photo**.
-
-Re-running the optional installer verifies existing downloads and repairs the setup without replacing your collection. The normal Studio installer and **Game - Default** remain the single-image entry point.
+Keep the subject's pose, framing and scale consistent. See the [Studio user guide](web/studio-guide.html) for reference preparation and the [generation profile guide](docs/NATIVE_PROFILES.md) for engine requirements. Linux source options are listed below.
 
 ## Linux (native, NVIDIA)
 

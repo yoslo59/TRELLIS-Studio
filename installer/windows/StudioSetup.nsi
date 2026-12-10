@@ -48,14 +48,14 @@ VIAddVersionKey "LegalCopyright" "TRELLIS Studio contributors (MIT)"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "${PAYLOAD_ROOT}\installer\windows\trellis-welcome.bmp"
 !define MUI_UNICON "${PAYLOAD_ROOT}\installer\windows\trellis-studio.ico"
 
-Var InstallTrellis
+Var GenerationProfiles
+Var NeedHi3dAgreement
+Var NeedMeshLibAgreement
+Var AcceptedProfileTerms
+Var InstallUniRig
 Var InstallTopos
 Var SkipTopos
 Var ToposCheckbox
-Var InstallPixal3D
-Var InstallUniRig
-Var TrellisCheckbox
-Var Pixal3DCheckbox
 Var UniRigCheckbox
 Var GpuName
 Var GpuMemory
@@ -82,21 +82,8 @@ Var ServerRadio
 Var CreateDesktopShortcut
 Var DesktopCheckbox
 Var InstallHi3d
-Var InstallComfyHi3d
-Var RecommendComfyHi3d
 Var InstallStandardAnimations
 Var StandardAnimationsCheckbox
-Var ComfyHi3dSupported
-Var ComfyHi3dCheckbox
-Var ComfyHi3dTermsCheckbox
-Var AcceptComfyHi3dTerms
-Var SkipComfyHi3d
-Var InstallDirect3d
-Var Direct3dCheckbox
-Var Direct3dTermsCheckbox
-Var Direct3dSupported
-Var AcceptDirect3dTerms
-Var SkipDirect3d
 Var Hi3dSupported
 Var SkipHi3d
 Var Hi3dCheckbox
@@ -114,13 +101,6 @@ Var SkipUltraTex
 Var UltraTexCheckbox
 Var AcceptUltraTexLicenses
 Var UltraTexLicenseCheckbox
-Var InstallNativeWorkflows
-Var NativeWorkflowsDefault
-Var NativeWorkflowsSupported
-Var SkipNativeWorkflows
-Var NativeWorkflowsCheckbox
-Var AcceptNativeWorkflowLicenses
-Var NativeWorkflowLicenseCheckbox
 Var InstallKimodo
 Var KimodoCheckbox
 Var AcceptKimodoLicenses
@@ -142,9 +122,8 @@ Var UniMateArguments
 Page custom ShowInstallMode SaveInstallMode
 Page custom ShowHardware SaveHardware
 Page custom ShowComponentMode SaveComponentMode
-Page custom ShowNativeWorkflowOptions SaveNativeWorkflowOptions
-Page custom ShowComfyHi3dOptions SaveComfyHi3dOptions
-Page custom ShowDirect3dOptions SaveDirect3dOptions
+Page custom ShowGenerationProfiles SaveGenerationProfiles
+Page custom ShowProfileAgreements SaveProfileAgreements
 Page custom ShowHi3dOptions SaveHi3dOptions
 Page custom ShowMultiviewTextureOptions SaveMultiviewTextureOptions
 Page custom ShowUltraTexOptions SaveUltraTexOptions
@@ -225,15 +204,169 @@ LangString UniMateEncoderTerms ${LANG_ENGLISH} "Read the FLAN-T5 encoder terms (
 LangString UniMateAccept ${LANG_ENGLISH} "I accept both model terms, including the non-commercial restriction on UniMate weights."
 LangString UniMateLicenseRequired ${LANG_ENGLISH} "Accept both model terms to install UniMate, or clear the optional UniMate selection."
 
+!macro EachGenerationProfile Action
+  !insertmacro ${Action} high_detail_native 1u
+  !insertmacro ${Action} hi3d_comfy_1024 12u
+  !insertmacro ${Action} hi3d_comfy_1536 23u
+  !insertmacro ${Action} hi3d_comfy_lowpoly_1024 34u
+  !insertmacro ${Action} direct3d_max_detail 45u
+  !insertmacro ${Action} direct3d_multiview 56u
+  !insertmacro ${Action} direct3d_low_poly 67u
+  !insertmacro ${Action} direct3d_low_vram 78u
+  !insertmacro ${Action} high_detail_pixal3d_multiview 89u
+  !insertmacro ${Action} high_detail_pixal3d_turnaround 100u
+  !insertmacro ${Action} game_asset_pixal3d_multiview 111u
+  !insertmacro ${Action} game_asset_character_part 122u
+!macroend
+
+!macro InitProfileRow Id Y
+  ReadINIStr $0 "$PLUGINSDIR\preflight.ini" "GenerationProfiles" "${Id}_selected"
+  WriteINIStr "$PLUGINSDIR\profiles.ini" "selected" "${Id}" "$0"
+!macroend
+
+!macro CreateProfileRow Id Y
+  ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "GenerationProfiles" "${Id}_name"
+  ${If} $1 == ""
+    StrCpy $1 "${Id}"
+  ${EndIf}
+  ${NSD_CreateCheckbox} 0 ${Y} 100% 11u "$1"
+  Pop $0
+  WriteINIStr "$PLUGINSDIR\profiles.ini" "controls" "${Id}" "$0"
+  ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "GenerationProfiles" "${Id}_supported"
+  ${If} $1 != "1"
+    EnableWindow $0 0
+  ${Else}
+    ReadINIStr $1 "$PLUGINSDIR\profiles.ini" "selected" "${Id}"
+    ${If} $1 == "1"
+      ${NSD_Check} $0
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+!macro SaveProfileRow Id Y
+  ReadINIStr $0 "$PLUGINSDIR\profiles.ini" "controls" "${Id}"
+  ${NSD_GetState} $0 $1
+  WriteINIStr "$PLUGINSDIR\profiles.ini" "selected" "${Id}" "$1"
+  ${If} $1 == "1"
+    StrCpy $GenerationProfiles "$GenerationProfiles,${Id}"
+    ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "GenerationProfiles" "${Id}_hi3d"
+    ${If} $1 == "1"
+      StrCpy $NeedHi3dAgreement "1"
+    ${EndIf}
+    ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "GenerationProfiles" "${Id}_meshlib"
+    ${If} $1 == "1"
+      StrCpy $NeedMeshLibAgreement "1"
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+Function ShowGenerationProfiles
+  !insertmacro MUI_HEADER_TEXT "Generation profiles" "Choose which profiles to install. Shared model weights are reused."
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+  !insertmacro EachGenerationProfile CreateProfileRow
+  ${NSD_CreateLabel} 0 138u 100% 15u "Unavailable choices require different GPU hardware or drivers."
+  Pop $0
+  nsDialogs::Show
+FunctionEnd
+
+Function SaveGenerationProfiles
+  StrCpy $GenerationProfiles ""
+  StrCpy $NeedHi3dAgreement "0"
+  StrCpy $NeedMeshLibAgreement "0"
+  !insertmacro EachGenerationProfile SaveProfileRow
+FunctionEnd
+
+!macro ShowProfileTerm Id Title Link Function Y
+  ${NSD_CreateCheckbox} 0 ${Y} 67% 18u "${Title}"
+  Pop $0
+  WriteINIStr "$PLUGINSDIR\profiles.ini" "term_controls" "${Id}" "$0"
+  ReadINIStr $1 "$PLUGINSDIR\profiles.ini" "terms" "${Id}"
+  ${If} $1 == "1"
+    ${NSD_Check} $0
+  ${EndIf}
+  ${NSD_CreateLink} 68% ${Y} 32% 14u "${Link}"
+  Pop $0
+  ${NSD_OnClick} $0 ${Function}
+!macroend
+
+!macro SaveProfileTerm Id
+  ReadINIStr $0 "$PLUGINSDIR\profiles.ini" "term_controls" "${Id}"
+  ${NSD_GetState} $0 $1
+  WriteINIStr "$PLUGINSDIR\profiles.ini" "terms" "${Id}" "$1"
+  ${If} $1 != "1"
+    MessageBox MB_ICONEXCLAMATION "Review and accept each agreement shown here, or go back to change your selected profiles." /SD IDOK
+    Abort
+  ${EndIf}
+  StrCpy $AcceptedProfileTerms "$AcceptedProfileTerms,${Id}"
+!macroend
+
+Function ShowProfileAgreements
+  ${If} $GenerationProfiles == ""
+    StrCpy $AcceptedProfileTerms ""
+    Abort
+  ${EndIf}
+  !insertmacro MUI_HEADER_TEXT "Model agreements" "Review the agreements for your selected profiles before downloading weights."
+  InitPluginsDir
+  File /oname=$PLUGINSDIR\DINOv3-LICENSE.txt "${PAYLOAD_ROOT}\licenses\DINOv3-LICENSE.md"
+  File /oname=$PLUGINSDIR\Hi3D-LICENSE.txt "${PAYLOAD_ROOT}\licenses\Hi3D-1.0-LICENSE.md"
+  Call ExtractUltraTexLicense
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+  ${NSD_CreateLabel} 0 2u 100% 22u "Open each agreement to read its terms. A checked box records acceptance of that revision."
+  Pop $0
+  !insertmacro ShowProfileTerm dinov3 "I accept the DINOv3 model agreement." "Read DINOv3 terms" OpenProfileDino 30u
+  !insertmacro ShowProfileTerm flux "I accept the FLUX.2 Klein 9B non-commercial terms." "Read FLUX.2 terms" OpenUltraTexLicense 57u
+  ${If} $NeedHi3dAgreement == "1"
+    !insertmacro ShowProfileTerm hi3d "I accept the Hi3D model agreement." "Read Hi3D terms" OpenProfileHi3D 84u
+  ${EndIf}
+  ${If} $NeedMeshLibAgreement == "1"
+    !insertmacro ShowProfileTerm meshlib "I accept the MeshLib evaluation terms." "Read MeshLib terms" OpenProfileMeshLib 111u
+  ${EndIf}
+  nsDialogs::Show
+FunctionEnd
+
+Function OpenProfileDino
+  Pop $0
+  ExecShell "open" "$PLUGINSDIR\DINOv3-LICENSE.txt"
+FunctionEnd
+
+Function OpenProfileHi3D
+  Pop $0
+  ExecShell "open" "$PLUGINSDIR\Hi3D-LICENSE.txt"
+FunctionEnd
+
+Function OpenProfileMeshLib
+  Pop $0
+  ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "GenerationProfiles" "meshlib_url"
+  ExecShell "open" "$1"
+FunctionEnd
+
+Function SaveProfileAgreements
+  StrCpy $AcceptedProfileTerms ""
+  !insertmacro SaveProfileTerm dinov3
+  !insertmacro SaveProfileTerm flux
+  ${If} $NeedHi3dAgreement == "1"
+    !insertmacro SaveProfileTerm hi3d
+  ${EndIf}
+  ${If} $NeedMeshLibAgreement == "1"
+    !insertmacro SaveProfileTerm meshlib
+  ${EndIf}
+FunctionEnd
+
 Function .onInit
   ; A PowerShell 7 parent can pass modules that Windows PowerShell 5.1 cannot load.
   System::Call 'kernel32::SetEnvironmentVariableW(w "PSModulePath", p 0)'
   ; Ignore language preferences saved by previous bilingual installers.
   StrCpy $LANGUAGE ${LANG_ENGLISH}
-  StrCpy $InstallTrellis "0"
   StrCpy $InstallTopos "0"
   StrCpy $SkipTopos "0"
-  StrCpy $InstallPixal3D "0"
   StrCpy $InstallUniRig "0"
   StrCpy $BlenderReady "0"
   StrCpy $InstallServer "0"
@@ -241,14 +374,7 @@ Function .onInit
   StrCpy $InstallServer "1"
   StrCpy $CreateDesktopShortcut "0"
   StrCpy $InstallHi3d "0"
-  StrCpy $InstallComfyHi3d "0"
-  StrCpy $RecommendComfyHi3d "0"
   StrCpy $InstallStandardAnimations "0"
-  StrCpy $AcceptComfyHi3dTerms "0"
-  StrCpy $SkipComfyHi3d "0"
-  StrCpy $InstallDirect3d "0"
-  StrCpy $AcceptDirect3dTerms "0"
-  StrCpy $SkipDirect3d "0"
   StrCpy $SkipHi3d "0"
   StrCpy $AcceptHi3dLicenses "0"
   StrCpy $InstallMultiviewTexture "0"
@@ -257,10 +383,6 @@ Function .onInit
   StrCpy $InstallUltraTex "0"
   StrCpy $SkipUltraTex "0"
   StrCpy $AcceptUltraTexLicenses "0"
-  StrCpy $InstallNativeWorkflows "0"
-  StrCpy $NativeWorkflowsDefault "0"
-  StrCpy $SkipNativeWorkflows "0"
-  StrCpy $AcceptNativeWorkflowLicenses "0"
   StrCpy $InstallKimodo "0"
   StrCpy $AcceptKimodoLicenses "0"
   StrCpy $InstallUniMate "0"
@@ -354,6 +476,7 @@ FunctionEnd
 Function RunHardwareProbe
   InitPluginsDir
   File /oname=$PLUGINSDIR\Setup-Preflight.ps1 "${PAYLOAD_ROOT}\installer\windows\Setup-Preflight.ps1"
+  File /oname=$PLUGINSDIR\generation-profile-options.json "${PAYLOAD_ROOT}\installer\generation-profile-options.json"
   File /oname=$PLUGINSDIR\gpu-runtime-profiles.json "${PAYLOAD_ROOT}\installer\gpu-runtime-profiles.json"
   File /oname=$PLUGINSDIR\comfy-hi3d-manifest.json "${PAYLOAD_ROOT}\installer\comfy-hi3d-manifest.json"
   File /oname=$PLUGINSDIR\unimate-manifest.json "${PAYLOAD_ROOT}\installer\unimate-manifest.json"
@@ -368,37 +491,29 @@ Function ShowHardware
   ${If} $PreflightRoot != $INSTDIR
     StrCpy $PreflightRoot "$INSTDIR"
     StrCpy $BlenderSummary ""
-    ReadINIStr $InstallTrellis "$PLUGINSDIR\preflight.ini" "Plan" "Trellis"
+    !insertmacro EachGenerationProfile InitProfileRow
+    ReadINIStr $0 "$PLUGINSDIR\preflight.ini" "GenerationProfiles" "dinov3_accepted"
+    WriteINIStr "$PLUGINSDIR\profiles.ini" "terms" "dinov3" "$0"
+    ReadINIStr $0 "$PLUGINSDIR\preflight.ini" "GenerationProfiles" "flux_accepted"
+    WriteINIStr "$PLUGINSDIR\profiles.ini" "terms" "flux" "$0"
+    ReadINIStr $0 "$PLUGINSDIR\preflight.ini" "GenerationProfiles" "hi3d_accepted"
+    WriteINIStr "$PLUGINSDIR\profiles.ini" "terms" "hi3d" "$0"
+    ReadINIStr $0 "$PLUGINSDIR\preflight.ini" "GenerationProfiles" "meshlib_accepted"
+    WriteINIStr "$PLUGINSDIR\profiles.ini" "terms" "meshlib" "$0"
     ReadINIStr $InstallTopos "$PLUGINSDIR\preflight.ini" "Plan" "Topos"
     ${If} $InstallTopos != "1"
       StrCpy $InstallTopos "0"
     ${EndIf}
-    ReadINIStr $InstallPixal3D "$PLUGINSDIR\preflight.ini" "Plan" "Pixal3D"
     ReadINIStr $InstallUniRig "$PLUGINSDIR\preflight.ini" "Plan" "UniRig"
-    ReadINIStr $RecommendComfyHi3d "$PLUGINSDIR\preflight.ini" "Plan" "RecommendComfyHi3D"
     ReadINIStr $InstallStandardAnimations "$PLUGINSDIR\preflight.ini" "Plan" "Animations"
-    ReadINIStr $InstallComfyHi3d "$PLUGINSDIR\preflight.ini" "Plan" "ComfyHi3D"
-    ReadINIStr $AcceptComfyHi3dTerms "$PLUGINSDIR\preflight.ini" "Plan" "ComfyHi3DLicenseAccepted"
-    ReadINIStr $InstallDirect3d "$PLUGINSDIR\preflight.ini" "Plan" "Direct3D"
-    ReadINIStr $AcceptDirect3dTerms "$PLUGINSDIR\preflight.ini" "Plan" "Direct3DLicenseAccepted"
     ReadINIStr $InstallHi3d "$PLUGINSDIR\preflight.ini" "Plan" "Hi3D"
     ReadINIStr $AcceptHi3dLicenses "$PLUGINSDIR\preflight.ini" "Plan" "Hi3DLicenseAccepted"
     ReadINIStr $InstallMultiviewTexture "$PLUGINSDIR\preflight.ini" "Plan" "MultiviewTexture"
     ReadINIStr $AcceptMultiviewTextureLicenses "$PLUGINSDIR\preflight.ini" "Plan" "MultiviewTextureLicenseAccepted"
     ReadINIStr $InstallUltraTex "$PLUGINSDIR\preflight.ini" "Plan" "UltraTex"
     ReadINIStr $AcceptUltraTexLicenses "$PLUGINSDIR\preflight.ini" "Plan" "UltraTexLicenseAccepted"
-    ReadINIStr $InstallNativeWorkflows "$PLUGINSDIR\preflight.ini" "Plan" "NativeWorkflows"
-    ReadINIStr $NativeWorkflowsDefault "$PLUGINSDIR\preflight.ini" "Plan" "NativeWorkflowsDefault"
-    ReadINIStr $AcceptNativeWorkflowLicenses "$PLUGINSDIR\preflight.ini" "Plan" "NativeWorkflowsLicenseAccepted"
     ReadINIStr $InstallUniMate "$PLUGINSDIR\preflight.ini" "Plan" "UniMate"
     ReadINIStr $AcceptUniMateLicenses "$PLUGINSDIR\preflight.ini" "Plan" "UniMateLicenseAccepted"
-    StrCpy $SkipNativeWorkflows "0"
-    ${If} $InstallNativeWorkflows != "1"
-      StrCpy $InstallNativeWorkflows "0"
-    ${EndIf}
-    ${If} $AcceptNativeWorkflowLicenses != "1"
-      StrCpy $AcceptNativeWorkflowLicenses "0"
-    ${EndIf}
     ${If} $InstallUltraTex != "1"
       StrCpy $InstallUltraTex "0"
     ${EndIf}
@@ -416,12 +531,6 @@ Function ShowHardware
     ${EndIf}
     ${If} $AcceptHi3dLicenses != "1"
       StrCpy $AcceptHi3dLicenses "0"
-    ${EndIf}
-    ${If} $InstallTrellis != "1"
-      StrCpy $InstallTrellis "0"
-    ${EndIf}
-    ${If} $InstallPixal3D != "1"
-      StrCpy $InstallPixal3D "0"
     ${EndIf}
     ${If} $InstallUniRig != "1"
       StrCpy $InstallUniRig "0"
@@ -540,10 +649,8 @@ Function ShowComponentMode
   ${EndIf}
   ${NSD_CreateLabel} 0 1u 100% 22u "$(WorkshopDescription)"
   Pop $0
-  ${NSD_CreateCheckbox} 0 27u 100% 13u "TRELLIS.2 image-to-3D  (about 15 GiB of models)"
-  Pop $TrellisCheckbox
-  ${NSD_CreateCheckbox} 0 45u 100% 13u "Pixal3D compatibility generation  (about 8.25 GiB more)"
-  Pop $Pixal3DCheckbox
+  ${NSD_CreateLabel} 0 27u 100% 22u "Select optional Workshop tools here. Choose image-to-3D models on the next page."
+  Pop $0
   ${NSD_CreateCheckbox} 0 63u 100% 13u "UniRig skeleton and skinning  (WSL2 and Blender)"
   Pop $UniRigCheckbox
   ${NSD_CreateCheckbox} 0 80u 60% 13u "TOPOS refinement (3.49 GB)"
@@ -552,23 +659,14 @@ Function ShowComponentMode
   Pop $StandardAnimationsCheckbox
   ${NSD_SetState} $StandardAnimationsCheckbox $InstallStandardAnimations
   ${If} $GpuSupported != "1"
-    StrCpy $InstallTrellis "0"
-    StrCpy $InstallPixal3D "0"
-    EnableWindow $TrellisCheckbox 0
-    EnableWindow $Pixal3DCheckbox 0
     StrCpy $InstallTopos "0"
     EnableWindow $ToposCheckbox 0
     StrCpy $1 "GPU generation needs a supported NVIDIA card and driver."
   ${Else}
     StrCpy $1 "The detected GPU matches the $GpuProfile dependency profile."
   ${EndIf}
-  ${NSD_SetState} $TrellisCheckbox $InstallTrellis
-  ${NSD_SetState} $Pixal3DCheckbox $InstallPixal3D
   ${NSD_SetState} $ToposCheckbox $InstallTopos
   ${NSD_SetState} $UniRigCheckbox $InstallUniRig
-  ${NSD_OnClick} $TrellisCheckbox UpdateGenerationChoices
-  ${NSD_OnClick} $Pixal3DCheckbox SelectTrellisDependency
-  ${NSD_OnClick} $ToposCheckbox SelectTrellisDependency
   ${If} $GpuSupported != "1"
   ${OrIf} $RigSupported != "1"
     StrCpy $2 "UniRig is unavailable for this GPU profile."
@@ -605,27 +703,9 @@ Function ShowComponentMode
   nsDialogs::Show
 FunctionEnd
 
-Function UpdateGenerationChoices
-  Pop $0
-  ${NSD_GetState} $TrellisCheckbox $0
-  ${If} $0 != "1"
-    ${NSD_Uncheck} $Pixal3DCheckbox
-    ${NSD_Uncheck} $ToposCheckbox
-  ${EndIf}
-FunctionEnd
-
-Function SelectTrellisDependency
-  Pop $0
-  ${NSD_GetState} $0 $1
-  ${If} $1 == "1"
-    ${NSD_Check} $TrellisCheckbox
-  ${EndIf}
-FunctionEnd
 
 Function SaveComponentMode
   ${NSD_GetState} $StandardAnimationsCheckbox $InstallStandardAnimations
-  ${NSD_GetState} $TrellisCheckbox $InstallTrellis
-  ${NSD_GetState} $Pixal3DCheckbox $InstallPixal3D
   ${NSD_GetState} $ToposCheckbox $InstallTopos
   StrCpy $SkipTopos "0"
   ${If} $InstallTopos == "0"
@@ -633,99 +713,8 @@ Function SaveComponentMode
     StrCpy $SkipTopos "1"
   ${EndIf}
   ${NSD_GetState} $UniRigCheckbox $InstallUniRig
-  ${If} $InstallPixal3D == "1"
-  ${OrIf} $InstallTopos == "1"
-    StrCpy $InstallTrellis "1"
-  ${EndIf}
 FunctionEnd
 
-Function NativeWorkflowChoiceChanged
-  Pop $0
-  ${NSD_GetState} $NativeWorkflowsCheckbox $0
-  EnableWindow $NativeWorkflowLicenseCheckbox $0
-FunctionEnd
-
-Function OpenNativeWorkflowMeshLibLicense
-  Pop $0
-  ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "NativeWorkflows" "MeshLibLicenseUrl"
-  ${If} $1 != ""
-    ExecShell "open" "$1"
-  ${EndIf}
-FunctionEnd
-
-Function ShowNativeWorkflowOptions
-  ${If} $InstallTrellis != "1"
-    StrCpy $SkipNativeWorkflows "0"
-    Abort
-  ${EndIf}
-  !insertmacro MUI_HEADER_TEXT "High Detail and Game Asset" "Install the native workflows with UltraTex for TRELLIS Studio."
-  Call ExtractUltraTexLicense
-  nsDialogs::Create 1018
-  Pop $0
-  ${If} $0 == error
-    Abort
-  ${EndIf}
-  ReadINIStr $NativeWorkflowsSupported "$PLUGINSDIR\preflight.ini" "NativeWorkflows" "Supported"
-  ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "NativeWorkflows" "Status"
-  ${If} $1 == ""
-    StrCpy $1 "NVIDIA hardware could not be checked. You can continue with the other components."
-  ${EndIf}
-  ${NSD_CreateCheckbox} 0 1u 100% 15u "Install High Detail and Game Asset (recommended)"
-  Pop $NativeWorkflowsCheckbox
-  ${NSD_OnClick} $NativeWorkflowsCheckbox NativeWorkflowChoiceChanged
-  ${NSD_CreateLabel} 13u 19u -13u 23u "Setup downloads native geometry, mesh finishing and UltraTex. Read the non-commercial evaluation terms before continuing."
-  Pop $0
-  ${NSD_CreateLabel} 13u 43u -13u 22u "$1"
-  Pop $0
-  ${If} $BlenderReady == "1"
-    StrCpy $2 "Game Asset uses the Blender selected on Check this PC."
-  ${Else}
-    StrCpy $2 "Setup can prepare a private portable Blender for Game Asset."
-  ${EndIf}
-  ${NSD_CreateLabel} 13u 67u -13u 14u "$2"
-  Pop $0
-  ReadINIStr $2 "$PLUGINSDIR\preflight.ini" "NativeWorkflows" "Guidance"
-  ${NSD_CreateLabel} 13u 83u -13u 14u "$2"
-  Pop $0
-  ${NSD_CreateLink} 13u 99u 52% 11u "FLUX.2 [klein] 9B terms"
-  Pop $0
-  ${NSD_OnClick} $0 OpenUltraTexLicense
-  ${NSD_CreateLink} 58% 99u 35% 11u "MeshLib terms"
-  Pop $0
-  ${NSD_OnClick} $0 OpenNativeWorkflowMeshLibLicense
-  ${If} $NativeWorkflowsSupported != "1"
-    EnableWindow $0 0
-  ${EndIf}
-  ${NSD_CreateCheckbox} 0 112u 100% 22u "I have read and accept the FLUX.2 [klein] 9B and MeshLib terms."
-  Pop $NativeWorkflowLicenseCheckbox
-  StrCpy $0 $InstallNativeWorkflows
-  ${If} $NativeWorkflowsSupported != "1"
-    StrCpy $0 "0"
-    EnableWindow $NativeWorkflowsCheckbox 0
-  ${ElseIf} $NativeWorkflowsDefault == "1"
-    StrCpy $0 "1"
-  ${EndIf}
-  ${NSD_SetState} $NativeWorkflowsCheckbox $0
-  ${NSD_SetState} $NativeWorkflowLicenseCheckbox $AcceptNativeWorkflowLicenses
-  EnableWindow $NativeWorkflowLicenseCheckbox $0
-  nsDialogs::Show
-FunctionEnd
-
-Function SaveNativeWorkflowOptions
-  ${If} $NativeWorkflowsSupported != "1"
-    Return
-  ${EndIf}
-  ${NSD_GetState} $NativeWorkflowsCheckbox $InstallNativeWorkflows
-  ${NSD_GetState} $NativeWorkflowLicenseCheckbox $AcceptNativeWorkflowLicenses
-  StrCpy $NativeWorkflowsDefault "0"
-  StrCpy $SkipNativeWorkflows "0"
-  ${If} $InstallNativeWorkflows == "0"
-    StrCpy $SkipNativeWorkflows "1"
-  ${ElseIf} $AcceptNativeWorkflowLicenses != "1"
-    MessageBox MB_ICONEXCLAMATION "Accept both the FLUX.2 [klein] 9B and MeshLib terms, or clear the native workflows selection." /SD IDOK
-    Abort
-  ${EndIf}
-FunctionEnd
 
 Function Hi3dChoiceChanged
   ${NSD_GetState} $Hi3dCheckbox $InstallHi3d
@@ -744,133 +733,6 @@ Function OpenHi3dClipTerms
   ExecShell "open" "https://huggingface.co/openai/clip-vit-large-patch14/tree/32bd64288804d66eefd0ccbe215aa642df71cc41"
 FunctionEnd
 
-Function ComfyHi3dChoiceChanged
-  ${NSD_GetState} $ComfyHi3dCheckbox $InstallComfyHi3d
-  EnableWindow $ComfyHi3dTermsCheckbox $InstallComfyHi3d
-FunctionEnd
-
-Function OpenComfyHi3dTerms
-  ExecShell "open" "https://github.com/yoslo59/TRELLIS-Studio/blob/main/docs/COMFY_HI3D.md#terms-and-attribution"
-FunctionEnd
-
-Function ShowComfyHi3dOptions
-  !insertmacro MUI_HEADER_TEXT "Optional Hi3D generation" "High Detail 1024, 1536 and experimental Low Poly."
-  nsDialogs::Create 1018
-  Pop $0
-  ${If} $0 == error
-    Abort
-  ${EndIf}
-  ${NSD_CreateCheckbox} 0 3u 100% 15u "Install Hi3D generation"
-  Pop $ComfyHi3dCheckbox
-  ${NSD_OnClick} $ComfyHi3dCheckbox ComfyHi3dChoiceChanged
-  ${NSD_CreateLabel} 13u 20u -13u 34u "Studio downloads a private CUDA 13 engine. No separate ComfyUI app is needed. About 33.5 GB of model files on a fresh install, plus runtime and working space. Low Poly also needs Blender."
-  Pop $0
-  ReadINIStr $ComfyHi3dSupported "$PLUGINSDIR\preflight.ini" "ComfyHi3D" "Supported"
-  ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "ComfyHi3D" "Status"
-  ReadINIStr $2 "$PLUGINSDIR\preflight.ini" "ComfyHi3D" "VramNotice"
-  ${If} $ComfyHi3dSupported == "1"
-  ${AndIf} $RecommendComfyHi3d == "1"
-    StrCpy $InstallComfyHi3d "1"
-  ${EndIf}
-  ${NSD_CreateLabel} 13u 55u -13u 18u "$1"
-  Pop $0
-  ${NSD_CreateLabel} 13u 75u -13u 20u "$2"
-  Pop $0
-  ${NSD_CreateLink} 13u 96u 100% 11u "Read all model terms, including FLUX non-commercial terms"
-  Pop $0
-  ${NSD_OnClick} $0 OpenComfyHi3dTerms
-  ${NSD_CreateCheckbox} 0 110u 100% 24u "I have read and accept the listed Hi3D, DINO, CLIP and FLUX model terms."
-  Pop $ComfyHi3dTermsCheckbox
-  ${If} $ComfyHi3dSupported != "1"
-    StrCpy $InstallComfyHi3d "0"
-    EnableWindow $ComfyHi3dCheckbox 0
-  ${EndIf}
-  ${If} $AcceptComfyHi3dTerms != "1"
-    StrCpy $AcceptComfyHi3dTerms "0"
-  ${EndIf}
-  ${NSD_SetState} $ComfyHi3dCheckbox $InstallComfyHi3d
-  ${NSD_SetState} $ComfyHi3dTermsCheckbox $AcceptComfyHi3dTerms
-  EnableWindow $ComfyHi3dTermsCheckbox $InstallComfyHi3d
-  nsDialogs::Show
-FunctionEnd
-
-Function SaveComfyHi3dOptions
-  StrCpy $RecommendComfyHi3d "0"
-  ${NSD_GetState} $ComfyHi3dCheckbox $InstallComfyHi3d
-  ${NSD_GetState} $ComfyHi3dTermsCheckbox $AcceptComfyHi3dTerms
-  StrCpy $SkipComfyHi3d "0"
-  ${If} $ComfyHi3dSupported == "1"
-  ${AndIf} $InstallComfyHi3d == "0"
-    StrCpy $SkipComfyHi3d "1"
-  ${EndIf}
-  ${If} $InstallComfyHi3d == "1"
-  ${AndIf} $AcceptComfyHi3dTerms != "1"
-    MessageBox MB_ICONEXCLAMATION "Accept the model terms, or clear the optional Hi3D selection." /SD IDOK
-    Abort
-  ${EndIf}
-FunctionEnd
-
-Function Direct3dChoiceChanged
-  ${NSD_GetState} $Direct3dCheckbox $InstallDirect3d
-  EnableWindow $Direct3dTermsCheckbox $InstallDirect3d
-FunctionEnd
-
-Function OpenDirect3dDinoTerms
-  ExecShell "open" "https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md"
-FunctionEnd
-
-Function OpenDirect3dFluxTerms
-  ExecShell "open" "https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B/blob/8e4154e4c94c6eb08644d0761d404e1c28d325c2/LICENSE.md"
-FunctionEnd
-
-Function ShowDirect3dOptions
-  !insertmacro MUI_HEADER_TEXT "Optional Direct3D V3 generation" "Max Detail, Multiview, Low Poly and Low VRAM with UltraTex."
-  nsDialogs::Create 1018
-  Pop $0
-  ${If} $0 == error
-    Abort
-  ${EndIf}
-  ${NSD_CreateCheckbox} 0 2u 100% 14u "Install Direct3D V3"
-  Pop $Direct3dCheckbox
-  ${NSD_OnClick} $Direct3dCheckbox Direct3dChoiceChanged
-  ${NSD_CreateLabel} 13u 19u -13u 32u "Setup prepares a separate CUDA 12.8 runtime and reuses matching weights in the Studio models folder."
-  Pop $0
-  ReadINIStr $Direct3dSupported "$PLUGINSDIR\preflight.ini" "Direct3D" "Supported"
-  ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "Direct3D" "Status"
-  ${NSD_CreateLabel} 13u 53u -13u 25u "$1"
-  Pop $0
-  ${NSD_CreateLink} 13u 81u -13u 12u "Read the DINOv3 model agreement"
-  Pop $0
-  ${NSD_OnClick} $0 OpenDirect3dDinoTerms
-  ${NSD_CreateLink} 13u 95u -13u 12u "Read the FLUX.2 Klein 9B non-commercial terms"
-  Pop $0
-  ${NSD_OnClick} $0 OpenDirect3dFluxTerms
-  ${NSD_CreateCheckbox} 0 111u 100% 22u "I have read and accept the DINOv3 and FLUX.2 Klein 9B model terms."
-  Pop $Direct3dTermsCheckbox
-  ${If} $Direct3dSupported != "1"
-    StrCpy $InstallDirect3d "0"
-    EnableWindow $Direct3dCheckbox 0
-  ${EndIf}
-  ${NSD_SetState} $Direct3dCheckbox $InstallDirect3d
-  ${NSD_SetState} $Direct3dTermsCheckbox $AcceptDirect3dTerms
-  EnableWindow $Direct3dTermsCheckbox $InstallDirect3d
-  nsDialogs::Show
-FunctionEnd
-
-Function SaveDirect3dOptions
-  ${NSD_GetState} $Direct3dCheckbox $InstallDirect3d
-  ${NSD_GetState} $Direct3dTermsCheckbox $AcceptDirect3dTerms
-  StrCpy $SkipDirect3d "0"
-  ${If} $Direct3dSupported == "1"
-  ${AndIf} $InstallDirect3d == "0"
-    StrCpy $SkipDirect3d "1"
-  ${EndIf}
-  ${If} $InstallDirect3d == "1"
-  ${AndIf} $AcceptDirect3dTerms != "1"
-    MessageBox MB_ICONEXCLAMATION "Accept both model agreements or clear the optional Direct3D selection." /SD IDOK
-    Abort
-  ${EndIf}
-FunctionEnd
 
 Function ShowHi3dOptions
   !insertmacro MUI_HEADER_TEXT "Optional Hi3D Detail Refinement" "Available with Desktop or Server on supported NVIDIA hardware."
@@ -882,7 +744,7 @@ Function ShowHi3dOptions
   ${NSD_CreateCheckbox} 0 3u 100% 15u "Install Hi3D Detail Refinement (optional)"
   Pop $Hi3dCheckbox
   ${NSD_OnClick} $Hi3dCheckbox Hi3dChoiceChanged
-  ${NSD_CreateLabel} 13u 20u -13u 24u "Refine native TRELLIS.2 meshes in 512 or 1024. Requires TRELLIS.2 generation and downloads about 10.7 GB of weights."
+  ${NSD_CreateLabel} 13u 20u -13u 24u "Refine native TRELLIS.2 meshes in 512 or 1024. Uses the Workshop CUDA runtime and downloads about 10.7 GB of weights."
   Pop $0
   ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "Hi3D" "Status"
   ReadINIStr $2 "$PLUGINSDIR\preflight.ini" "Hi3D" "VramNotice"
@@ -955,7 +817,7 @@ Function ShowMultiviewTextureOptions
   ${NSD_CreateCheckbox} 0 3u 100% 15u "Install multiview texture refinement (optional)"
   Pop $MultiviewTextureCheckbox
   ${NSD_OnClick} $MultiviewTextureCheckbox MultiviewTextureChoiceChanged
-  ${NSD_CreateLabel} 13u 20u -13u 25u "Refine baked colors from six generated views. Requires TRELLIS.2 generation and downloads about 3.3 GB of model files."
+  ${NSD_CreateLabel} 13u 20u -13u 25u "Refine baked colors from six generated views. Uses the Workshop CUDA runtime and downloads about 3.3 GB of model files."
   Pop $0
   ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "MultiviewTexture" "Status"
   ReadINIStr $2 "$PLUGINSDIR\preflight.ini" "MultiviewTexture" "VramNotice"
@@ -1027,7 +889,7 @@ Function ShowUltraTexOptions
   ${NSD_CreateCheckbox} 0 3u 100% 15u "Install UltraTex 2K preview (optional)"
   Pop $UltraTexCheckbox
   ${NSD_OnClick} $UltraTexCheckbox UltraTexChoiceChanged
-  ${NSD_CreateLabel} 13u 20u -13u 30u "Six-view compatibility component. High Detail and Game Asset install their own UltraTex runtime. This preview adds about 14 GB of model downloads."
+  ${NSD_CreateLabel} 13u 20u -13u 30u "Six-view compatibility component. Generation profiles install their own UltraTex runtime. This preview adds about 14 GB of model downloads."
   Pop $0
   ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "UltraTex" "Status"
   ReadINIStr $2 "$PLUGINSDIR\preflight.ini" "UltraTex" "Guidance"
@@ -1340,18 +1202,11 @@ Section "${SETUP_NAME}"
 !endif
   StrCpy $ComponentsArgument ""
   StrCpy $HardwareArguments ""
-  ${If} $InstallTrellis == "1"
-    StrCpy $ComponentsArgument "trellis"
-    ${If} $InstallTopos == "1"
-      StrCpy $ComponentsArgument "$ComponentsArgument,topos"
-    ${EndIf}
-    ${If} $InstallNativeWorkflows == "1"
-    ${AndIf} $NativeWorkflowsSupported == "1"
-      StrCpy $ComponentsArgument "$ComponentsArgument,native-workflows"
-    ${EndIf}
-  ${EndIf}
-  ${If} $InstallPixal3D == "1"
-    StrCpy $ComponentsArgument "$ComponentsArgument,pixal3d"
+  IfSilent profile_selection_done
+  StrCpy $ComponentsArgument "workshop$GenerationProfiles"
+  profile_selection_done:
+  ${If} $InstallTopos == "1"
+    StrCpy $ComponentsArgument "$ComponentsArgument,topos"
   ${EndIf}
   ${If} $InstallUniRig == "1"
     ${If} $ComponentsArgument == ""
@@ -1389,12 +1244,6 @@ Section "${SETUP_NAME}"
   ${If} $InstallStandardAnimations == "1"
     StrCpy $ComponentsArgument "$ComponentsArgument,animations"
   ${EndIf}
-  ${If} $InstallComfyHi3d == "1"
-    StrCpy $ComponentsArgument "$ComponentsArgument,comfy-hi3d"
-  ${EndIf}
-  ${If} $InstallDirect3d == "1"
-    StrCpy $ComponentsArgument "$ComponentsArgument,direct3d"
-  ${EndIf}
   ${If} $ComponentsArgument != ""
     StrCpy $HardwareArguments '-Components "$ComponentsArgument"'
     ${If} $GpuUuid != ""
@@ -1405,14 +1254,12 @@ Section "${SETUP_NAME}"
       StrCpy $HardwareArguments '$HardwareArguments -WslDistribution "$WslDistribution"'
     ${EndIf}
   ${EndIf}
-  ${If} $InstallTrellis == "1"
-  ${AndIf} $InstallNativeWorkflows == "1"
-  ${AndIf} $NativeWorkflowsSupported == "1"
-  ${AndIf} $AcceptNativeWorkflowLicenses == "1"
-    StrCpy $HardwareArguments "$HardwareArguments -AcceptNativeWorkflowModelLicenses"
-  ${ElseIf} $SkipNativeWorkflows == "1"
-    StrCpy $HardwareArguments "$HardwareArguments -SkipNativeWorkflows"
+  IfSilent profile_review_done
+  StrCpy $HardwareArguments "$HardwareArguments -ReplaceGenerationProfiles"
+  ${If} $AcceptedProfileTerms != ""
+    StrCpy $HardwareArguments '$HardwareArguments -AcceptedProfileTerms "$AcceptedProfileTerms"'
   ${EndIf}
+  profile_review_done:
   ${If} $SkipTopos == "1"
     StrCpy $HardwareArguments "$HardwareArguments -SkipTopos"
   ${EndIf}
@@ -1427,18 +1274,6 @@ Section "${SETUP_NAME}"
     StrCpy $HardwareArguments "$HardwareArguments -SkipStandardAnimations"
   ${EndIf}
   standard_animation_choice_done:
-  ${If} $InstallComfyHi3d == "1"
-  ${AndIf} $AcceptComfyHi3dTerms == "1"
-    StrCpy $HardwareArguments "$HardwareArguments -AcceptComfyHi3dModelLicenses"
-  ${ElseIf} $SkipComfyHi3d == "1"
-    StrCpy $HardwareArguments "$HardwareArguments -SkipComfyHi3d"
-  ${EndIf}
-  ${If} $InstallDirect3d == "1"
-  ${AndIf} $AcceptDirect3dTerms == "1"
-    StrCpy $HardwareArguments "$HardwareArguments -AcceptDirect3dModelLicenses"
-  ${ElseIf} $SkipDirect3d == "1"
-    StrCpy $HardwareArguments "$HardwareArguments -SkipDirect3d"
-  ${EndIf}
   ${If} $InstallMultiviewTexture == "1"
   ${AndIf} $AcceptMultiviewTextureLicenses == "1"
     StrCpy $HardwareArguments "$HardwareArguments -AcceptMultiviewTextureModelLicenses"

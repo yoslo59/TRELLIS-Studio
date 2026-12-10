@@ -49,15 +49,13 @@ then reconciled with any saved partial data. Download completion enters
 Other installation steps, such as dependency setup, have no fabricated progress
 percentage. Download feedback contains no source URL, token or proxy settings.
 
-## Experimental workflows
+## Generation profiles
 
-Required runtimes, local engine checks and component terms remain mandatory.
-A missing full GPU qualification can instead be an informed experimental choice
-by the Desktop owner or Server administrator. **Enable experimental** does not
-run a generation, download anything or create a passed GPU receipt. The choice
-can be disabled and is specific to the workflow, backend, view mode and current
-default recipe. Existing qualified combinations continue to work normally.
-Experimental availability does not guarantee sufficient memory or visual quality.
+Each of the twelve generation profiles has its own entry. Select a profile
+to open the corresponding model and licence review on the Windows host.
+Multiple profiles can share a checkpoint. An existing file or an earlier
+installation attempt does not record acceptance of new terms. A 3.20.0
+collection can still display the settings and outputs of retired profiles.
 
 ## Removing Studio
 
