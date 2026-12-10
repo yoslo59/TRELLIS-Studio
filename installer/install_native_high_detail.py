@@ -61,7 +61,7 @@ def _manifest():
     return spec
 
 
-def _config():
+def _config(dino=DINO):
     def relative(path):
         return '../' + path.as_posix()
 
@@ -69,7 +69,7 @@ def _config():
         'schema': 1,
         'package': relative(PACKAGE),
         'models': relative(WEIGHTS),
-        'dinov3': relative(DINO),
+        'dinov3': relative(dino),
         'u2net': '../models/rembg',
         'python_paths': [relative(TENSOR_PACKAGES), relative(CUDA_PACKAGES)],
         'environment': {
@@ -205,13 +205,13 @@ def _foundation_weights():
     return mask, dino
 
 
-def _install_weights(root, spec):
+def _install_weights(root, spec, dino_directory=DINO):
     mask, dino = _foundation_weights()
     fetch_asset(root, mask, mask['path'])
 
     # The High Detail engine reads Foundation's exact checkpoint in place.
     for entry in dino:
-        verify_asset(safe_path(root, entry['path']), entry)
+        verify_asset(safe_path(root, dino_directory / Path(entry['path']).name), entry)
 
     for entry in spec['assets']:
         fetch_asset(root, entry, entry['path'])
@@ -273,7 +273,7 @@ def verify(root: Path):
     runtime = _runtime(config)
     spec = _manifest()
     _package_receipt(runtime['package'])
-    if json.loads(config.read_text(encoding='utf-8-sig')) == _config():
+    if json.loads(config.read_text(encoding='utf-8-sig')) in (_config(), _config(WEIGHTS / 'Trellis2/dinov3')):
         _verify_cuda_packages(safe_path(root, CUDA_PACKAGES), spec['patches'], require_patched_offsets=True)
         verify_packages(safe_path(root, TENSOR_PACKAGES), LOCK_PATH)
 
@@ -288,13 +288,13 @@ def verify(root: Path):
     return config
 
 
-def install(root: Path):
+def install(root: Path, *, dino_directory=DINO):
     """Install and exercise the native GGUF runtime before making it available."""
     root = Path(root).resolve(strict=True)
     ensure_gguf_canvas(root)
     python = _toolchain(root)
     config = safe_path(root, CONFIG)
-    selected = _config()
+    selected = _config(dino_directory)
     if config.exists() and json.loads(config.read_text(encoding='utf-8-sig')) != selected:
         # An existing administrator configuration owns its paths and dependencies.
         return verify(root)
@@ -302,7 +302,7 @@ def install(root: Path):
     spec = _manifest()
     _install_sources(root, python, spec)
     install_packages(root, python, TENSOR_PACKAGES, LOCK_PATH)
-    _install_weights(root, spec)
+    _install_weights(root, spec, dino_directory)
 
     config.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(mode='w', encoding='utf-8', dir=config.parent, prefix='.native-hd-',

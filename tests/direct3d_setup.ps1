@@ -32,11 +32,11 @@ function Get-SetupPreflight {
     function Install-GuidedVcRuntime([string]$InstallRoot) {}
     function Invoke-GuidedSetupCommand([string]$Executable,[string[]]$Arguments) {
         if ('-WorkshopOnly' -in $Arguments) { $script:workshopReady=$true }
-        if ($Arguments -match 'install_direct3d\.py$') {
+        if ($Arguments -match 'install_generation_profiles\.py$') {
             if (-not $script:workshopReady -or $Executable -ne (Join-Path $fixture '.venv\Scripts\python.exe')) {
                 throw 'Direct3D V3 requires the installed Workshop interpreter in both editions.'
             }
-            if ('--accept-model-terms' -notin $Arguments -or $fixture -notin $Arguments -or $env:CUDA_VISIBLE_DEVICES -ne 'GPU-fixture') {
+            if ('--accept-model-licenses' -notin $Arguments -or $fixture -notin $Arguments -or 'GPU-fixture' -notin $Arguments -or 'direct3d_low_vram' -notin $Arguments) {
                 throw 'Direct3D setup lost its license, host or selected GPU binding.'
             }
             $verify='--verify-only' -in $Arguments
@@ -47,14 +47,15 @@ function Get-SetupPreflight {
         if ($Arguments -match 'install_comfy_hi3d|--animations-only') { throw 'Unexpected additional component.' }
     }
     $receipt=Join-Path $fixture 'config/component-install.json'
-    if ((Invoke-GuidedSetup -InstallRoot $fixture -RequestedComponents direct3d) -ne 3 -or $script:calls.Count) {throw 'Missing terms should defer.'}
-    if ((Invoke-GuidedSetup -InstallRoot $fixture -RequestedComponents direct3d -AcceptDirect3dModelLicenses) -ne 0) {throw 'Fresh optional install failed.'}
+    if ((Invoke-GuidedSetup -InstallRoot $fixture -RequestedComponents direct3d_low_vram) -ne 3 -or $script:calls.Count) {throw 'Missing terms should defer.'}
+    if ((Invoke-GuidedSetup -InstallRoot $fixture -RequestedComponents direct3d_low_vram -AcceptedProfileTerms 'dinov3,flux') -ne 0) {throw 'Fresh optional install failed.'}
     $state=Read-GuidedSetupJson $receipt
+    if (($state.requested -join ',') -ne 'direct3d_low_vram') {throw 'Selecting one profile enrolled another profile.'}
     if ($state.licenses.dinov3 -ceq $state.licenses.ultratex -or $state.licenses.comfy_hi3d) {throw 'Separate model terms were not recorded.'}
     if ((Invoke-GuidedSetup -InstallRoot $fixture -Retry) -ne 0 -or ($script:calls -join ',') -ne 'True,False,True') {throw 'Expected repair to verify before installing.'}
     $script:compute='6.1'
     if ((Invoke-GuidedSetup -InstallRoot $fixture -Retry) -ne 3 -or $script:calls.Count -ne 3) {throw 'Incompatible hardware executed Direct3D.'}
-    if ((Invoke-GuidedSetup -InstallRoot $fixture -Retry -SkipDirect3d) -ne 0 -or 'direct3d' -in (Read-GuidedSetupJson $receipt).requested) {throw 'Deselecting should clear the request.'}
+    if ((Invoke-GuidedSetup -InstallRoot $fixture -RequestedComponents workshop -ReplaceGenerationProfiles) -ne 0 -or 'direct3d_low_vram' -in (Read-GuidedSetupJson $receipt).requested) {throw 'Deselecting should clear the request.'}
     'PASS: Direct3D consent, GPU scope, component-only install, repair and deselection.'
 } finally {
     $checked=(Resolve-Path -LiteralPath $fixture).Path

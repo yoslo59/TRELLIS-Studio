@@ -24,9 +24,9 @@ def runtime(profile, root):
         raise ValueError('Unknown Pixal3D multiview workflow.')
     if profile == GAME:
         from split_comfy import _runtime as game_runtime
-        cfg = game_runtime(root)
+        cfg = game_runtime(root, model_profile=profile)
     else:
-        cfg = _runtime('hi3d_comfy_1024',root/'config/comfy-hi3d-runtime.json')
+        cfg = _runtime('hi3d_comfy_1024',root/'config/comfy-hi3d-runtime.json', model_profile=profile)
     cfg['pixal_weights'] = {}
     for item in load_manifest(root)['weights']:
         category, filename = item['path'].split('/')

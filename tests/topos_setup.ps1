@@ -34,11 +34,11 @@ function Get-SetupPreflight {
 
     $result=Invoke-GuidedSetup -InstallRoot $folder -RequestedComponents 'topos'
     $state=Read-GuidedSetupJson $receiptPath
-    if ($result -ne 0 -or ($state.requested -join ',') -ne 'trellis,topos' -or
+    if ($result -ne 0 -or ($state.requested -join ',') -ne 'workshop-cuda,topos' -or
         $state.components.topos.status -ne 'ready' -or -not (Get-SetupInstallPlan $folder).Topos -or
         $script:toposCommands.Count -ne 2 -or -not $script:toposCommands[0].Verify -or $script:toposCommands[1].Verify -or
         $script:toposCommands[0].Exe -ne (Join-Path $folder '.venv\Scripts\python.exe')) {
-        throw 'Selecting TOPOS must install it after TRELLIS and restore the saved selection.'
+        throw 'Selecting TOPOS must prepare its CUDA packages and restore the saved selection.'
     }
     $result=Invoke-GuidedSetup -InstallRoot $folder -Retry
     if ($result -ne 0 -or $script:toposCommands.Count -ne 3 -or -not $script:toposCommands[2].Verify) {
@@ -49,7 +49,7 @@ function Get-SetupPreflight {
     if ($result -ne 3 -or (Read-GuidedSetupJson $receiptPath).components.topos.status -ne 'deferred' -or
         $script:toposCommands.Count -ne 3) { throw 'A missing CUDA GPU must defer the download.' }
     $script:gpuReady=$true
-    $result=Invoke-GuidedSetup -InstallRoot $folder -RequestedComponents 'trellis' -SkipTopos
+    $result=Invoke-GuidedSetup -InstallRoot $folder -RequestedComponents 'workshop' -SkipTopos
     if ($result -ne 0 -or (Get-SetupInstallPlan $folder).Topos -or $script:toposCommands.Count -ne 3) {
         throw 'Deselecting TOPOS must clear the saved request.'
     }

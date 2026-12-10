@@ -98,6 +98,10 @@ def _install_operators(root, spec):
             _extract_sources(root, entry, stage / entry['filename'])
             _copy_selection(root, stage / entry['filename'], Path(entry['destination']), entry['files'])
 
+    install_recipe(root)
+
+
+def install_recipe(root):
     recipe = safe_path(root, RECIPE)
     recipe.parent.mkdir(parents=True, exist_ok=True)
     source = safe_path(root, 'comfy_workflows/game-asset-character-05.json')
@@ -323,6 +327,15 @@ def verify(root):
     for entry in spec['vision_sources']:
         folder = (root / 'config' / shape['birefnet']).resolve(strict=True)
         verify_asset(safe_path(folder, entry['filename']), entry)
+    env = dict(os.environ, HF_HUB_OFFLINE='1', HF_HUB_DISABLE_TELEMETRY='1', TRANSFORMERS_OFFLINE='1')
+    subprocess.run([python, '-I', '-B', '-c', PROBE, root], cwd=root, env=env, check=True, timeout=180)
+    _verify_surface(root, spec)
+    return dict.fromkeys(ENGINES, True)
+
+
+def _verify_surface(root, spec):
+    python = safe_path(root, RUNTIME_PATH)
+    geometry = safe_path(root, GEOMETRY)
     geometry_settings = json.loads(safe_path(root, GEOMETRY_CONFIG).read_text(encoding='utf-8-sig'))
     source = (geometry / geometry_settings['operator_source']).resolve(strict=True)
     toolkit = (geometry / geometry_settings['toolkit']).resolve(strict=True)
@@ -337,14 +350,36 @@ def verify(root):
     for entry in spec["wtivo_comfy"]:
         verify_asset(runtime.source / Path(entry["destination"]).name, entry)
     env = dict(os.environ, HF_HUB_OFFLINE='1', HF_HUB_DISABLE_TELEMETRY='1', TRANSFORMERS_OFFLINE='1')
-    subprocess.run([python, '-I', '-B', '-c', PROBE, root], cwd=root, env=env, check=True, timeout=180)
     finish_python = (root / geometry_settings['studio_python']).resolve(strict=True)
     subprocess.run([finish_python, '-I', '-B', '-c', FINISH_PROBE, root], cwd=root, env=env, check=True, timeout=120)
     env['WTIVO_SUBPROCESS'] = '1'
     subprocess.run([runtime.python, '-I', '-B', '-c',
                     'import runpy, sys; runpy.run_path(sys.argv[1])', runtime.source / 'wtivo.py'],
                    cwd=root, env=env, check=True, timeout=90)
-    return dict.fromkeys(ENGINES, True)
+
+
+def ensure_surface(root, *, verify_only=False):
+    """Provision the Comfy character surface operators without a native shape or vision model."""
+    spec = _manifest()
+    root = Path(root).resolve(strict=True)
+    config = safe_path(root, GEOMETRY_CONFIG)
+    selected = _configurations()[GEOMETRY_CONFIG]
+    if verify_only:
+        return _verify_surface(root, spec)
+    if config.exists():
+        try:
+            return _verify_surface(root, spec)
+        except (ValueError, OSError, subprocess.SubprocessError):
+            if json.loads(config.read_text(encoding='utf-8-sig')) != selected:
+                raise
+    python = safe_path(root, RUNTIME_PATH)
+    _install_operators(root, spec)
+    _install_wheels(root, python, spec)
+    _install_blender(root, python, spec['blender'])
+    _install_wtivo(root, spec)
+    if not config.exists():
+        write_json(root, GEOMETRY_CONFIG, selected)
+    _verify_surface(root, spec)
 
 
 def install(root: Path):

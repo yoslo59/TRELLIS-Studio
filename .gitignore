@@ -790,3 +790,9 @@
 !/installer/workflow_source_gguf.py
 !/installer/direct3d_linux.py
 !/installer/requirements-direct3d-linux311-overlay.lock.txt
+!/installer/install_generation_profiles.py
+!/installer/install_profile_high_detail.py
+!/installer/generation-profile-options.json
+!/tests/generation_profile_setup.py
+!/tests/profile_high_detail_setup.py
+!/docs/RELEASE_3.21.0.md

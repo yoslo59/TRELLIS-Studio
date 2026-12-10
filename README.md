@@ -11,17 +11,13 @@
 
 Generate textured characters, props and architecture. Refine materials and geometry, rig humanoids and creatures, then export to Blender, Unity or Unreal Engine. TRELLIS Studio is an independent community application built around **Microsoft TRELLIS.2** and **UniRig**. The Studio code is [MIT licensed](LICENSE).
 
-## What’s new in 3.20.0
+## What’s new in 3.21.0
 
-- **Generate dense or low-poly models with Hi3D.** Edit the sampling, UV and texture settings in the workflow graph, then save them as a recipe.
-- **Set a triangle budget on a model you already have.** Reduce Mesh makes a lighter linked copy without rebaking compatible UVs and textures.
-- **Get started without a separate ComfyUI installation.** Windows Setup can provision Studio’s pinned Hi3D engine and dependencies after you accept the model terms.
+- Choose from twelve generation profiles, including four Direct3D V3 workflows, a four-view Pixal3D turnaround and a low-poly Character Part workflow.
+- Open the complete workflow as Studio cards. Inspect the inputs, follow the active stages and see the previews recorded for your model.
+- Select your generation profiles in Windows Setup. Shared weights can be reused across profiles and on upgrades. The English **User guide** includes downloadable colour and clay references.
 
-<p align="center">
-  <img src="docs/screenshots/mara-hi3d-low-poly-pbr.png" width="47%" alt="Mara Low Poly in Studio with textured PBR materials">
-  <img src="docs/screenshots/mara-hi3d-low-poly-wireframe.png" width="47%" alt="The same 11,796-triangle Mara asset in wireframe">
-</p>
-<p align="center"><em>The same 11,796-triangle Hi3D asset, textured and in wireframe.</em> · <a href="docs/RELEASE_3.20.0.md">Read the 3.20.0 release notes</a></p>
+[Detailed release notes](docs/RELEASE_3.21.0.md) · [Choosing a generation profile](docs/NATIVE_PROFILES.md)
 
 <a id="30-second-demo"></a>
 
@@ -35,7 +31,7 @@ See how to choose a generation profile, inspect and refine a model, make a light
 
 1. Download Windows Setup and verify the unsigned executable against `SHA256SUMS.txt`. [Latest release](https://github.com/yoslo59/TRELLIS-Studio/releases/latest)
 2. Choose **Desktop** for one user or **Server** for separate, approved browser accounts. Both include **Workshop** for GLB import, viewing and library management. Standard animation clips and UniRig are optional. [Windows Setup](docs/WINDOWS_SETUP.md) · [Server setup](docs/SERVER.md)
-3. **Try the viewer** by importing a GLB, or **generate from an image** with the recommended **Hi3D generation** component on a compatible NVIDIA system. Use **Check this PC** to check your GPU, driver and disk space, and review the model terms before installing. The **TRELLIS.2 Standard** Setup component supplies Foundation dependencies. Select a current generation profile in Create. Blender is required for Hi3D Low Poly, baked game copies and Blender-dependent imports and exports. [Hardware and optional components](docs/WINDOWS_SETUP.md#standalone-generation-profiles)
+3. **Try the viewer** by importing a GLB, or **generate from an image** with **High Detail · Hi3D 1024** on a compatible NVIDIA system. Use **Check this PC** to check your GPU, driver and disk space, and review the model terms before installing. Select a current generation profile in Create. Blender is required for Hi3D Low Poly, baked game copies and Blender-dependent imports and exports. [Hardware and optional components](docs/WINDOWS_SETUP.md#standalone-generation-profiles)
 
 **Text-to-motion is optional.** Setup offers **Kimodo** on CPU and **UniMate** on compatible NVIDIA CUDA hardware. Both use WSL2. The UniMate checkpoint is licensed for non-commercial use under CC BY-NC 4.0. Check the hardware, storage and model terms before selecting either component. [Motion generation setup](docs/MOTION_GENERATION.md)
 
@@ -49,8 +45,7 @@ The source installers on `main` use Node.js for the viewer. The default local po
 
 ### Linux source install (preview)
 
-The Linux preview is installed from this repository's `main` branch. It is not
-part of the **v3.20.0 Windows Setup** or its tagged source archive.
+The 3.21.0 source archive includes the Linux installer. The downloadable Setup executable is for Windows x64.
 
 For **Workshop + Hi3D**, use Ubuntu 24.04 x86_64, an NVIDIA driver that supports
 CUDA 13.0, Node.js 22+ with npm, and the Linux system tools below. Install
@@ -60,7 +55,7 @@ CUDA 13.0, Node.js 22+ with npm, and the Linux system tools below. Install
 ```bash
 sudo apt update
 sudo apt install git curl python3 build-essential iproute2 libopengl0 libsm6 libice6
-git clone --branch main https://github.com/yoslo59/TRELLIS-Studio.git
+git clone --branch v3.21.0 https://github.com/yoslo59/TRELLIS-Studio.git
 cd TRELLIS-Studio
 bash install-studio.sh --workshop-only --with-hi3d --no-launch
 bash start-studio.sh --no-browser
@@ -78,7 +73,8 @@ the same prerequisites, run
 | --- | --- |
 | Hi3D 1024, Hi3D 1536, Low Poly · Hi3D · 12K tris | Textured GLB export tested on an RTX 4070 Ti 12 GB under Ubuntu 24.04 **WSL2**. Native Ubuntu GPU testing is still pending. |
 | High Detail · 2M and High Detail · Pixal3D Multi-view · 2M | Not yet qualified end to end on Linux. Earlier standalone Pixal3D geometry and UltraTex texturing were exercised separately under WSL2. The current ComfyUI combination awaits Linux qualification. |
-| Game Asset · Pixal3D Multi-view · 12K tris | Not currently supported on Linux or WSL because its finishing requires the Windows-only WTiVo build used by Studio. |
+| Direct3D V3 and High Detail · Pixal3D Four-view turnaround | Source installers are available. End-to-end GPU qualification on native Linux is pending. |
+| Game Asset · Pixal3D Multi-view and Game Asset · Character Part | Not currently supported on Linux or WSL because its finishing requires the Windows-only WTiVo build used by Studio. |
 | Animation | Not covered by the Hi3D preview command above. See the [native Linux guide](INSTALLATION.md#linux-native-nvidia) for the separate TRELLIS.2/CUDA 12.8 and UniRig path. |
 
 See the [Linux installation guide](INSTALLATION.md#linux-native-nvidia) and

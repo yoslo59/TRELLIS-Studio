@@ -131,7 +131,7 @@ def run_game_finishing(full_prompt, *, root, job, work, destination, progress, c
     from split_comfy import run_game_finishing as run_phases
 
     target = full_prompt['335']['inputs']['target_tris']
-    receipt = run_phases(full_prompt, root=root, job=job, work=work, destination=destination,
+    receipt = run_phases(full_prompt, root=root, job=job, work=work, destination=destination, model_profile=PROFILE,
                          progress=progress, cancelled=cancelled)
     finish = dict(target_triangles=target, actual_triangles=receipt['actual_triangles'],
                   normal_map_embedded=receipt['normal_map_embedded'])

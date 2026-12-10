@@ -13,15 +13,13 @@ import re
 from tempfile import NamedTemporaryFile
 
 
+PROFILE_OPTIONS = json.loads((Path(__file__).resolve().parent / 'installer/generation-profile-options.json')
+                            .read_text(encoding='utf-8'))['profiles']
 COMPONENTS = (
     ('workshop', 'Workshop', ()), ('animations', 'Standard animations', ()),
     ('blender', 'Blender', ()),
-    ('comfy-hi3d', 'Hi3D generation', ('comfy_hi3d',)),
-    ('direct3d', 'Direct3D V3', ('dinov3', 'flux')),
-    ('trellis', 'TRELLIS.2 generation', ('dinov3',)),
-    ('topos', 'TOPOS face refinement', ('dinov3',)),
-    ('native-workflows', 'High Detail and Game Asset', ('dinov3', 'flux', 'meshlib')),
-    ('pixal3d', 'PiXal3D', ('dinov3',)),
+    *((key, option['name'], tuple(option['terms'])) for key, option in PROFILE_OPTIONS.items()),
+    ('topos', 'TOPOS face refinement', ()),
     ('hi3d', 'Hi3D refinement', ('hi3d',)),
     ('multiview-texture', 'Multiview texture refinement', ('multiview_texture',)),
     ('ultratex', 'UltraTex six-view preview', ('flux',)),
@@ -29,6 +27,14 @@ COMPONENTS = (
     ('unimate', 'UniMate', ('unimate',)),
 )
 COMPONENT_IDS = tuple(item[0] for item in COMPONENTS)
+# Stored jobs still query the installation history of pre-3.21 components.
+HISTORICAL_COMPONENTS = (
+    ('trellis', 'TRELLIS.2 generation', ('dinov3',)),
+    ('pixal3d', 'PiXal3D', ('dinov3',)),
+    ('native-workflows', 'High Detail and Game Asset', ('dinov3', 'flux', 'meshlib')),
+    ('comfy-hi3d', 'Hi3D generation', ('comfy_hi3d',)),
+    ('direct3d', 'Direct3D V3', ('dinov3', 'flux')),
+)
 _LIMIT = 1024 * 1024
 
 
@@ -147,7 +153,7 @@ def license_state(root, identifiers, receipt=None):
 
 
 def read_component_health(root, component_id, observed_ready=None, observed_reason=''):
-    entry = next((item for item in COMPONENTS if item[0] == component_id), None)
+    entry = next((item for item in (*COMPONENTS, *HISTORICAL_COMPONENTS) if item[0] == component_id), None)
     if entry is None:
         raise ValueError('Unknown installation component.')
     if observed_ready is not None and type(observed_ready) is not bool:

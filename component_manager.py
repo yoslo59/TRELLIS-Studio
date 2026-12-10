@@ -13,18 +13,13 @@ import time
 from urllib.parse import urlsplit
 import component_install_state
 from installer import download_progress
-import native_experimental
 
 COMPONENTS = {
     'workshop': ('Studio workshop', 'Model library, editing and export tools'),
     'animations': ('Animation library', 'Reusable motion clips'),
     'blender': ('Blender', 'Mesh preparation and export'),
-    'comfy-hi3d': ('Hi3D generation', 'Isolated image-to-3D engine'),
-    'direct3d': ('Direct3D V3', 'Max Detail, Multiview, Low Poly and Low VRAM generation with UltraTex'),
-    'trellis': ('TRELLIS.2', 'Image-to-3D generation'),
+    **{key: (option['name'], 'Image-to-3D generation profile') for key, option in component_install_state.PROFILE_OPTIONS.items()},
     'topos': ('TOPOS', 'Optional geometry generation'),
-    'native-workflows': ('High Detail and Game Asset', 'Native generation workflows'),
-    'pixal3d': ('Pixal3D', 'Single-image and multi-view geometry'),
     'hi3d': ('Hi3D', 'Geometry refinement'),
     'multiview-texture': ('Multi-view textures', 'Texture reconstruction'),
     'ultratex': ('UltraTex', 'PBR material generation'),
@@ -129,10 +124,7 @@ class ComponentManager:
             rows.append(row)
         document = {'schema':1,'components':rows}
         document['download'] = download_progress.read_progress(self.root)
-        document['experiments'] = [dict(name=name, **native_experimental.opt_in_status(self.root, backend=backend, view_mode=mode))
-            for name, backend, mode in [('Game Asset · TRELLIS.2', 'trellis2', 'single'),
-                                       ('Game Asset · Pixal3D', 'pixal3d', 'single'),
-                                       ('Game Asset · Multi-view', 'pixal3d', 'multi')]]
+        document['experiments'] = []
         running = bool(self.process is not None and self.process.poll() is None)
         if self.handoff:
             document['handoff'] = {**self.handoff, 'state': 'opened' if running else 'closed'}
@@ -169,23 +161,7 @@ class ComponentManager:
     def experimental(self, payload, *, can_manage):
         if not can_manage:
             raise ComponentError('Administrator access is required to change experimental availability.', 403)
-        expected = {'profile_id', 'backend', 'view_mode', 'enabled'}
-        if not isinstance(payload, dict) or set(payload) != expected or type(payload['enabled']) is not bool:
-            raise ComponentError('Choose an experimental profile, geometry engine, view mode and enabled boolean.')
-        if (payload['profile_id'] != 'game_asset_native' or payload['backend'] not in ('trellis2', 'pixal3d')
-                or payload['view_mode'] not in ('single', 'multi')
-                or payload['view_mode'] == 'multi' and payload['backend'] != 'pixal3d'):
-            raise ComponentError('Only the supported Game Asset combinations can be enabled experimentally.')
-        if self.busy():
-            raise ComponentError('Wait for current Studio operations to finish before changing experimental availability.', 409)
-        try:
-            result = native_experimental.set_opt_in(self.root, payload['profile_id'], payload['enabled'],
-                                backend=payload['backend'], view_mode=payload['view_mode'])
-        except ValueError as error:
-            raise ComponentError('The experimental preferences are invalid and were preserved. Review the host configuration before trying again.',409) from error
-        except OSError as error:
-            raise ComponentError('The experimental preferences could not be saved. Existing settings were preserved; review host permissions.',503) from error
-        return {'updated': True, 'experimental': result}
+        raise ComponentError('The native Game Asset profile has been retired. Choose a current generation profile.', 410)
 
 
 def install_routes(app, root, *, busy=lambda: False, authorize=None, manager=None, observations=None):

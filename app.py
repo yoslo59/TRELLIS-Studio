@@ -427,9 +427,9 @@ def installation_observations():
         except (OSError, ValueError, RuntimeError, KeyError, TypeError, ImportError):
             observations[identifier] = dict(ready=False, reason='The installed component metadata could not be verified.')
 
-    foundation = (ROOT/'models/trellis2/pipeline.json').is_file() and (ROOT/'engine/MODELS/dinov3/model.safetensors').is_file()
-    observations['trellis'] = dict(ready=foundation, reason='' if foundation else 'Install the TRELLIS.2 model weights.')
-    observe('pixal3d', lambda: pixal3d_runtime_status(ROOT), 'ready')
+    from component_install_state import PROFILE_OPTIONS
+    for profile_id in PROFILE_OPTIONS:
+        observe(profile_id, lambda key=profile_id: workflow_capability(key, texture_method='ultratex'), 'available')
     try:
         cached = json.loads((ROOT/'logs/components.json').read_text(encoding='utf-8-sig')).get('unirig', {})
         if type(cached.get('ready')) is bool:
@@ -437,18 +437,7 @@ def installation_observations():
     except (OSError, ValueError, AttributeError):
         pass
 
-    def native_components():
-        from native_high_detail import runtime_status as high_detail_status, ultratex_status
-        from native_game_profile import geometry_status, finishing_status
-        checks = [high_detail_status(), ultratex_status(), geometry_status('pixal3d'), finishing_status()]
-        return next((check for check in checks if not check['available']), dict(available=True, reason=''))
-
-    observe('native-workflows', native_components, 'available')
     observe('hi3d', lambda: hi3d_status(ROOT), 'available')
-    from hi3d_comfy import runtime_status as comfy_hi3d_status
-    observe('comfy-hi3d', lambda: comfy_hi3d_status('hi3d_comfy_1024'), 'available')
-    from direct3d_runtime import runtime_status as direct3d_component_status
-    observe('direct3d', lambda: direct3d_component_status('direct3d_max_detail', root=ROOT), 'available')
     from studio_import import find_blender as component_blender
     observations['blender'] = dict(ready=bool(component_blender()), reason='Configure a compatible Blender executable.')
     observe('multiview-texture', multiview_texture_capability, 'available')

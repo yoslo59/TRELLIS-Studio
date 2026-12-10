@@ -10,27 +10,22 @@ param(
     [switch]$SkipUniMate,
     [switch]$AcceptHi3dModelLicenses,
     [switch]$SkipHi3d,
-    [switch]$AcceptComfyHi3dModelLicenses,
-    [switch]$SkipComfyHi3d,
-    [switch]$AcceptDirect3dModelLicenses,
-    [switch]$SkipDirect3d,
     [switch]$SkipStandardAnimations,
     [switch]$AcceptMultiviewTextureModelLicenses,
     [switch]$SkipMultiviewTexture,
     [switch]$AcceptUltraTexModelLicenses,
     [switch]$SkipUltraTex,
     [switch]$SkipTopos,
-    [switch]$AcceptNativeWorkflowModelLicenses,
-    [switch]$SkipNativeWorkflows,
     [switch]$Guided,
     [switch]$ReviewLicenses,
     [string]$Components='',
+    [string]$AcceptedProfileTerms='',
+    [switch]$ReplaceGenerationProfiles,
     [string]$BlenderPath='',
     [string]$GpuUuid='',
     [string]$WslDistribution=''
 )
 $ErrorActionPreference='Stop'
-$taskInstallFull = $Mode -eq 'Full' -or ($Mode -eq 'ServerSetup' -and $FullStudio)
 $taskRoot=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not (Test-Path -LiteralPath (Join-Path $taskRoot 'bundled-web.json'))) { throw 'Run this launcher from the Windows Setup installation.' }
 $taskPreview=Test-Path -LiteralPath (Join-Path $taskRoot '.trellis-setup-test') -PathType Leaf
@@ -57,19 +52,6 @@ $taskMarker=Join-Path $taskRoot '.studio-workshop-ready'
 $taskPython=Join-Path $taskRoot '.venv\Scripts\python.exe'
 $taskMcpPython=Join-Path $taskRoot '.mcp-venv\Scripts\python.exe'
 
-function Install-Pixal3D {
-    param([switch]$AcceptDinoV3License)
-    if (-not (Test-Path -LiteralPath $taskPython -PathType Leaf) -or
-        -not (Test-Path -LiteralPath (Join-Path $taskRoot 'engine\MODELS\dinov3\model.safetensors') -PathType Leaf)) {
-        throw 'Install TRELLIS generation before adding Pixal3D.'
-    }
-    Write-Host 'Pixal3D downloads about 8.25 GiB before Python packages.'
-    $taskPixalArguments=@('-u',(Join-Path $taskRoot 'pixal3d_setup.py'))
-    if ($AcceptDinoV3License) { $taskPixalArguments+='--accept-dinov3-license' }
-    & $taskPython @taskPixalArguments
-    if ($LASTEXITCODE -ne 0) { throw 'Pixal3D installation stopped. See the diagnostic above. Run the installer again to resume.' }
-}
-
 $taskNeedsWorkshop= -not ((Test-Path -LiteralPath $taskMarker) -and (Test-Path -LiteralPath $taskPython) -and (Test-Path -LiteralPath $taskMcpPython))
 if (-not $taskNeedsWorkshop) {
     try {
@@ -80,7 +62,8 @@ if (-not $taskNeedsWorkshop) {
         }
     } catch { $taskNeedsWorkshop=$true }
 }
-$taskGuided=$Guided -or $Mode -in @('Retry','UniMate') -or $WithUniMate -or ($taskGuidedInstall -and $Mode -in @('PrepareWorkshop','ServerSetup','Generation','Rig','Pixal3D','Kimodo','Full'))
+$taskGuided=$Guided -or $WithUniMate -or $FullStudio -or $Mode -in @('Retry','UniMate','Generation','Rig','Pixal3D','Full') -or
+    ($taskGuidedInstall -and $Mode -in @('PrepareWorkshop','ServerSetup','Kimodo'))
 $taskGuidedStatus=0
 function Wait-ComponentReviewIdle([scriptblock]$Check) {
     while ($true) {
@@ -112,73 +95,31 @@ if ($Mode -ne 'Workshop' -or $taskNeedsWorkshop -or $WithKimodo -or $WithUniMate
             $taskTranscript=$true
             if (-not $Components) {
                 $Components=switch ($Mode) {
-                    'Full' {'trellis,pixal3d,unirig'}
-                    'Generation' {'trellis'}
+                    'Full' {'high_detail_native,unirig'}
+                    'Generation' {'high_detail_native'}
                     'Rig' {'unirig'}
-                    'Pixal3D' {'pixal3d'}
+                    'Pixal3D' {'high_detail_pixal3d_multiview'}
                     'Kimodo' {'kimodo'}
                     'UniMate' {'unimate'}
-                    'ServerSetup' {if ($FullStudio) {'trellis,pixal3d,unirig'}}
+                    'ServerSetup' {if ($FullStudio) {'high_detail_native,unirig'}}
                 }
             }
             . (Join-Path $PSScriptRoot 'Install-Components.ps1')
             $taskOptions=@{
                 InstallRoot=$taskRoot; RequestedComponents=$Components; BlenderPath=$BlenderPath; GpuUuid=$GpuUuid
                 WslDistribution=$WslDistribution; Retry=($Mode -eq 'Retry'); NeedsWorkshop=$taskNeedsWorkshop
+                ReplaceGenerationProfiles=$ReplaceGenerationProfiles; AcceptedProfileTerms=$AcceptedProfileTerms
+                ReviewLicenses=($ReviewLicenses -or $FullStudio -or $Mode -in @('Generation','Pixal3D','Full','Retry'))
                 WithKimodo=$WithKimodo; AcceptKimodoModelLicenses=$AcceptKimodoModelLicenses
                 WithUniMate=$WithUniMate; AcceptUniMateModelLicenses=$AcceptUniMateModelLicenses; SkipUniMate=$SkipUniMate
                 AcceptHi3dModelLicenses=$AcceptHi3dModelLicenses; SkipHi3d=$SkipHi3d
-                AcceptComfyHi3dModelLicenses=$AcceptComfyHi3dModelLicenses; SkipComfyHi3d=$SkipComfyHi3d
-                AcceptDirect3dModelLicenses=$AcceptDirect3dModelLicenses; SkipDirect3d=$SkipDirect3d
                 SkipStandardAnimations=$SkipStandardAnimations
                 AcceptMultiviewTextureModelLicenses=$AcceptMultiviewTextureModelLicenses
                 SkipMultiviewTexture=$SkipMultiviewTexture
                 AcceptUltraTexModelLicenses=$AcceptUltraTexModelLicenses; SkipUltraTex=$SkipUltraTex
                 SkipTopos=$SkipTopos
-                AcceptNativeWorkflowModelLicenses=$AcceptNativeWorkflowModelLicenses
-                SkipNativeWorkflows=$SkipNativeWorkflows; ReviewLicenses=$ReviewLicenses
             }
             $taskGuidedStatus=Invoke-GuidedSetup @taskOptions
-        } elseif ($Mode -eq 'Generation') {
-            Write-Host 'TRELLIS generation downloads about 15 GiB before Python packages. NVIDIA CUDA and Blender are required.'
-            & $taskBootstrap -SkipRig -NoLaunch
-            if ($LASTEXITCODE -ne 0) { throw 'TRELLIS generation installation stopped.' }
-        } elseif ($Mode -eq 'Rig' -or $taskInstallFull) {
-            $taskRigOptions=@{ NoLaunch=$true }
-            if ($taskInstallFull) {
-                $taskLogDirectory=Join-Path $taskRoot 'logs'
-                New-Item -ItemType Directory -Path $taskLogDirectory -Force | Out-Null
-                Start-Transcript -LiteralPath (Join-Path $taskLogDirectory 'full-setup.log') -Append | Out-Null
-                $taskTranscript=$true
-                Write-Host 'Full setup installs TRELLIS generation, UniRig and Pixal3D. About 29 GiB of model downloads plus Python packages.'
-                Write-Host 'Keep about 100 GiB free. NVIDIA CUDA, Blender and a configured WSL2 distribution are required.'
-                $taskLicensePath=Join-Path $taskRoot 'licenses\DINOv3-LICENSE.md'
-                if (-not (Test-Path -LiteralPath $taskLicensePath -PathType Leaf)) { throw 'The DINOv3 license file is missing from this installation.' }
-                Write-Host 'TRELLIS Studio code: MIT. TRELLIS generation and Pixal3D use DINOv3 under its own terms.'
-                Write-Host "Read the license, including its use restrictions: $taskLicensePath"
-                Write-Host 'https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md'
-                if (([string](Read-Host 'Type ACCEPT after reading the DINOv3 license to accept it for both engines')).Trim().ToUpperInvariant() -cne 'ACCEPT') {
-                    throw 'DINOv3 license was declined. Full setup stopped before installing the engines.'
-                }
-                $taskRigOptions.AcceptDinoV3License=$true
-                Write-Host 'Step 1 of 2: TRELLIS generation and UniRig.'
-            }
-            Write-Host 'TRELLIS and UniRig download about 21 GiB before Python packages. Set up Ubuntu 22.04 in WSL first.'
-            $taskRuntimeConfig=Join-Path $taskRoot 'config\runtime.json'
-            if (Test-Path -LiteralPath $taskRuntimeConfig -PathType Leaf) {
-                $taskRuntime=Get-Content -LiteralPath $taskRuntimeConfig -Raw | ConvertFrom-Json
-                if ($taskRuntime.wsl_distribution) { $taskRigOptions.WslDistribution=[string]$taskRuntime.wsl_distribution }
-            }
-            & $taskBootstrap @taskRigOptions
-            if ($LASTEXITCODE -ne 0) { throw 'TRELLIS generation or UniRig installation stopped. Run the installer again to resume.' }
-            if ($taskInstallFull) {
-                Write-Host 'Step 2 of 2: Pixal3D.'
-                Install-Pixal3D -AcceptDinoV3License
-                Write-Host 'Full Studio components are ready.'
-            }
-        } elseif ($Mode -eq 'Pixal3D') {
-            if ($taskNeedsWorkshop) { throw 'Install TRELLIS generation before adding Pixal3D.' }
-            Install-Pixal3D
         } elseif ($taskNeedsWorkshop) {
             Write-Host 'Preparing the local workshop. No generation models will be downloaded.'
             & $taskBootstrap -WorkshopOnly -NoLaunch

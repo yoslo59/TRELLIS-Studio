@@ -217,40 +217,12 @@ function Get-SetupComfyHi3D([psobject]$Gpu) {
     return $result
 }
 
-function Get-SetupComfyTermsHash {
-    $terms=Join-Path $PSScriptRoot 'comfy-hi3d-manifest.json'
-    if (-not (Test-Path -LiteralPath $terms -PathType Leaf)) {
-        $terms=Join-Path (Split-Path -Parent $PSScriptRoot) 'comfy-hi3d-manifest.json'
-    }
-    return (Get-FileHash -LiteralPath $terms -Algorithm SHA256).Hash
-}
-
 function Get-SetupDirect3D([psobject]$Gpu) {
     $supported=$Gpu.Supported -and $Gpu.WindowsRuntime -eq 'torch28-cu128' -and
         $Gpu.Compute -in @('7.5','8.6','8.9','12.0')
     $status=if ($supported) {'Setup checks the selected GPU and the native voxelizer. Large meshes can exceed available VRAM.'}
         else {'Requires a supported Windows x64 NVIDIA GPU and CUDA 12.8 driver for the bundled voxelizer.'}
     return [pscustomobject]@{Supported=[bool]$supported; Status=$status}
-}
-
-function Get-SetupDirectTerms {
-    $file=Join-Path $PSScriptRoot 'comfy-hi3d-manifest.json'
-    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
-        $file=Join-Path (Split-Path -Parent $PSScriptRoot) 'comfy-hi3d-manifest.json'
-    }
-    $rows=(Get-Content -Raw -LiteralPath $file | ConvertFrom-Json).model_terms
-    $terms=@{}
-    foreach ($item in @{'direct3d_dino'='licenses/DINOv3-LICENSE.md';'direct3d_flux'='licenses/FLUX.2-klein-base-9B-LICENSE.md'}.GetEnumerator()) {
-        $row=@($rows | Where-Object path -CEQ $item.Value)
-        if ($row.Count -ne 1 -or $row[0].sha256 -notmatch '^[0-9a-f]{64}$') { throw 'The packaged Direct3D model terms are incomplete.' }
-        $terms[$item.Key]=@{Path=$item.Value; Hash=$row[0].sha256.ToUpperInvariant()}
-    }
-    return $terms
-}
-
-function Test-SetupDirectConsent($Licenses,$Terms) {
-    return ($Terms.direct3d_dino.Hash -ceq $Licenses.dinov3) -and
-        ($Terms.direct3d_flux.Hash -cin @($Licenses.ultratex,$Licenses.native_workflows))
 }
 
 function Get-SetupHi3d([psobject]$Gpu) {
@@ -514,6 +486,84 @@ function Get-SetupNativeWorkflows([psobject]$Gpu) {
     return $result
 }
 
+function Get-SetupProfileOptions {
+    $file=Join-Path $PSScriptRoot 'generation-profile-options.json'
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+        $file=Join-Path (Split-Path -Parent $PSScriptRoot) 'generation-profile-options.json'
+    }
+    return (Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json).profiles
+}
+
+function ConvertTo-SetupCurrentRequests([string[]]$Requested) {
+    # Old bundle choices have a direct successor. A legacy single-image engine
+    # did not select either of the new multi-view workflows.
+    foreach ($id in $Requested) {
+        switch ($id) {
+            'native-workflows' {'high_detail_native'}
+            'comfy-hi3d' {'hi3d_comfy_1024'; 'hi3d_comfy_1536'; 'hi3d_comfy_lowpoly_1024'}
+            'direct3d' {'direct3d_max_detail'; 'direct3d_multiview'; 'direct3d_low_poly'; 'direct3d_low_vram'}
+            'pixal3d' {}
+            'trellis' {}
+            'workshop-cuda' {} # Derived from the selected tools on each run.
+            default {if ($id) {$id}}
+        }
+    }
+}
+
+function Get-SetupProfileTerms {
+    $file=Join-Path $PSScriptRoot 'comfy-hi3d-manifest.json'
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+        $file=Join-Path (Split-Path -Parent $PSScriptRoot) 'comfy-hi3d-manifest.json'
+    }
+    $rows=(Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json).model_terms
+    $terms=@{}
+    foreach ($id in @('dinov3','flux','hi3d')) {
+        $row=@($rows | Where-Object id -CEQ $id)
+        if ($row.Count -ne 1 -or $row[0].sha256 -cnotmatch '^[a-f0-9]{64}$') { throw "Missing or invalid model terms for $id." }
+        $terms[$id]=@{Path=$row[0].path; Revision=$row[0].sha256.ToUpperInvariant(); Key=$id}
+    }
+    $terms.flux.Key='ultratex'
+    $revision=(Read-SetupGpuManifest).native_workflows.meshlib_license_revision
+    if ($revision -cnotmatch '^[a-f0-9]{40}$') { throw 'The packaged MeshLib agreement revision is invalid.' }
+    $terms.meshlib=@{Path="https://github.com/MeshInspector/MeshLib/blob/$revision/LICENSE"; Revision=$revision; Key='meshlib'}
+    return $terms
+}
+
+function Test-SetupProfileConsent($Licenses,[string]$Id,$Term) {
+    if (-not $Licenses) {return $false}
+    $key=$Term.Key
+    return ($Licenses.$key -ceq $Term.Revision) -or
+        ($Id -eq 'flux' -and $Licenses.native_workflows -ceq $Term.Revision)
+}
+
+function Test-SetupProfileHardware($Probe,[string]$Hardware) {
+    if ($Hardware -eq 'ComfyNative') {return ($Probe.ComfyHi3D.Supported -and $Probe.NativeWorkflows.Supported)}
+    return $Probe.$Hardware.Supported -eq $true
+}
+
+function Get-SetupProfilePage([string]$Root,$Probe) {
+    $state=Read-SetupJson -Root $Root -RelativePath 'config\component-install.json'
+    $requested=@(ConvertTo-SetupCurrentRequests $state.requested)
+    $fresh=-not $state.schema -and -not (Read-SetupJson -Root $Root -RelativePath 'bundled-web.json')
+    $page=[ordered]@{}
+    $options=Get-SetupProfileOptions
+    foreach ($entry in $options.PSObject.Properties) {
+        $id=$entry.Name; $profile=$entry.Value
+        $support=Test-SetupProfileHardware $Probe $profile.hardware
+        $page[$id+'_supported']=[bool]$support
+        $page[$id+'_selected']=($id -in $requested -or ($fresh -and $support -and $id -eq 'hi3d_comfy_1024'))
+        $page[$id+'_name']=$profile.name
+        $page[$id+'_hi3d']='hi3d' -in $profile.terms
+        $page[$id+'_meshlib']='meshlib' -in $profile.terms
+    }
+    $terms=Get-SetupProfileTerms
+    foreach ($id in $terms.Keys) {
+        $page[$id+'_accepted']=[bool](Test-SetupProfileConsent $state.licenses $id $terms[$id])
+    }
+    $page.meshlib_url=$terms.meshlib.Path
+    return [pscustomobject]$page
+}
+
 function Get-SetupInstallPlan([string]$Root) {
     $state=Read-SetupJson -Root $Root -RelativePath 'config\component-install.json'
     $saved=$state.schema -eq 1 -and $state.requested -is [array]
@@ -522,11 +572,6 @@ function Get-SetupInstallPlan([string]$Root) {
         $state.requested
     } elseif ($existingInstallation) {
         # Earlier Windows installers did not record their component choices.
-        if ((Test-Path -LiteralPath (Join-Path $Root 'models/trellis2/pipeline.json') -PathType Leaf) -and
-            (Test-Path -LiteralPath (Join-Path $Root 'engine/MODELS/dinov3/model.safetensors') -PathType Leaf)) {
-            'trellis'
-            if (Test-Path -LiteralPath (Join-Path $Root 'models/pixal3d/verified.json') -PathType Leaf) { 'pixal3d' }
-        }
         if ((Test-Path -LiteralPath (Join-Path $Root 'UniRig/models/skeleton.ckpt') -PathType Leaf) -and
             (Test-Path -LiteralPath (Join-Path $Root 'UniRig/models/skin.ckpt') -PathType Leaf)) {
             'unirig'
@@ -544,38 +589,15 @@ function Get-SetupInstallPlan([string]$Root) {
     if ($state.licenses.ultratex) {
         try { $ultraTexAccepted=$state.licenses.ultratex -ceq (Read-SetupGpuManifest).ultratex.license_sha256 } catch { }
     }
-    $nativeWorkflowsAccepted=$false
-    if ($state.licenses.meshlib) {
-        try {
-            $manifest=Read-SetupGpuManifest
-            $nativeWorkflowsAccepted=($ultraTexAccepted -or
-                $state.licenses.native_workflows -ceq $manifest.ultratex.license_sha256) -and
-                $state.licenses.meshlib -ceq $manifest.native_workflows.meshlib_license_revision
-        } catch { }
-    }
     $unimateAccepted=$false
     if ($state.licenses.unimate) {
         try { $unimateAccepted=$state.licenses.unimate -ceq (Get-SetupUniMateManifestHash) } catch { }
     }
     return [pscustomobject][ordered]@{
         Saved=$saved
-        NativeWorkflowsDefault=(-not $saved -and -not $existingInstallation)
-        NativeWorkflows='native-workflows' -in $requested
-        NativeWorkflowsLicenseAccepted=$nativeWorkflowsAccepted
-        Trellis='trellis' -in $requested
         Topos='topos' -in $requested
-        Pixal3D='pixal3d' -in $requested
         UniRig='unirig' -in $requested
         Animations='animations' -in $requested
-        RecommendComfyHi3D=(-not $state.comfy_hi3d_declined -and ((-not $existingInstallation -and -not $saved) -or 'trellis' -in $requested))
-        ComfyHi3D='comfy-hi3d' -in $requested
-        Direct3D='direct3d' -in $requested
-        Direct3DLicenseAccepted=if ($state.licenses) {
-            try { Test-SetupDirectConsent $state.licenses (Get-SetupDirectTerms) } catch { $false }
-        } else { $false }
-        ComfyHi3DLicenseAccepted=if ($state.licenses.comfy_hi3d) {
-            try { $state.licenses.comfy_hi3d -ceq (Get-SetupComfyTermsHash) } catch { $false }
-        } else { $false }
         Hi3D='hi3d' -in $requested
         Hi3DLicenseAccepted=$hi3dAccepted
         MultiviewTexture='multiview-texture' -in $requested
@@ -598,7 +620,7 @@ function Get-SetupPreflight {
     if (-not $WslDistribution) { $WslDistribution=[string]$config.wsl_distribution }
     $blender=if ($PSBoundParameters.ContainsKey('BlenderPath')) { Test-SetupBlender -Path $BlenderPath } else { Find-SetupBlender -SavedPath ([string]$config.blender_path) }
     $gpu=Get-SetupGpu -RequestedUuid $GpuUuid -AllowReselect:$automaticGpu
-    return [pscustomobject][ordered]@{
+    $probe=[pscustomobject][ordered]@{
         GPU=$gpu
         NativeWorkflows=(Get-SetupNativeWorkflows -Gpu $gpu)
         ComfyHi3D=(Get-SetupComfyHi3D -Gpu $gpu)
@@ -612,6 +634,8 @@ function Get-SetupPreflight {
         Disk=(Get-SetupDisk -Root $InstallRoot)
         Plan=(Get-SetupInstallPlan -Root $InstallRoot)
     }
+    $probe | Add-Member -NotePropertyName GenerationProfiles -NotePropertyValue (Get-SetupProfilePage $InstallRoot $probe)
+    return $probe
 }
 
 function Write-SetupIni([string]$Path, [psobject]$Data) {
