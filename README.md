@@ -17,7 +17,7 @@ Generate textured characters, props and architecture. Refine materials and geome
 - Open the complete workflow as Studio cards. Inspect the inputs, follow the active stages and see the previews recorded for your model.
 - Select your generation profiles in Windows Setup. Shared weights can be reused across profiles and on upgrades. The English **User guide** includes downloadable colour and clay references.
 
-[Detailed release notes](docs/RELEASE_3.21.0.md) · [Choosing a generation profile](docs/NATIVE_PROFILES.md)
+[3.21.0 release notes](docs/RELEASE_3.21.0.md) · [Generation profile reference](docs/NATIVE_PROFILES.md) · [User guide in a running Windows Desktop installation](http://127.0.0.1:7870/web/studio-guide.html)
 
 <a id="30-second-demo"></a>
 
@@ -31,7 +31,9 @@ See how to choose a generation profile, inspect and refine a model, make a light
 
 1. Download Windows Setup and verify the unsigned executable against `SHA256SUMS.txt`. [Latest release](https://github.com/yoslo59/TRELLIS-Studio/releases/latest)
 2. Choose **Desktop** for one user or **Server** for separate, approved browser accounts. Both include **Workshop** for GLB import, viewing and library management. Standard animation clips and UniRig are optional. [Windows Setup](docs/WINDOWS_SETUP.md) · [Server setup](docs/SERVER.md)
-3. **Try the viewer** by importing a GLB, or **generate from an image** with **High Detail · Hi3D 1024** on a compatible NVIDIA system. Use **Check this PC** to check your GPU, driver and disk space, and review the model terms before installing. Select a current generation profile in Create. Blender is required for Hi3D Low Poly, baked game copies and Blender-dependent imports and exports. [Hardware and optional components](docs/WINDOWS_SETUP.md#standalone-generation-profiles)
+3. Check your GPU, driver and disk space on **Check this PC**. On **Generation profiles**, leave all twelve unchecked to use Workshop alone, or select the profiles you plan to run. Setup suggests **High Detail · Hi3D 1024** on a new compatible NVIDIA system. Low Poly · Hi3D, Game Asset · Pixal3D Multi-view and Game Asset · Character Part also require Blender. [Hardware and profile requirements](docs/WINDOWS_SETUP.md#standalone-generation-profiles)
+4. Review **Model agreements** before downloading weights. All twelve profiles use DINOv3 and FLUX.2 Klein Base 9B for UltraTex. The FLUX weights have non-commercial terms. The three Hi3D profiles also require the Hi3D agreement. **High Detail** and **High Detail · Pixal3D Multi-view** additionally require the MeshLib agreement. Setup verifies existing files and shares weights across selected profiles. [Model agreements and sources](THIRD_PARTY_NOTICES.md)
+5. Open **Create → Start with a goal** to choose a profile for your images, or import a GLB into Workshop. **User guide** in the sidebar opens the illustrated instructions in either edition.
 
 **Text-to-motion is optional.** Setup offers **Kimodo** on CPU and **UniMate** on compatible NVIDIA CUDA hardware. Both use WSL2. The UniMate checkpoint is licensed for non-commercial use under CC BY-NC 4.0. Check the hardware, storage and model terms before selecting either component. [Motion generation setup](docs/MOTION_GENERATION.md)
 
@@ -72,9 +74,10 @@ the same prerequisites, run
 | Profile or component | Linux preview status |
 | --- | --- |
 | Hi3D 1024, Hi3D 1536, Low Poly · Hi3D · 12K tris | Textured GLB export tested on an RTX 4070 Ti 12 GB under Ubuntu 24.04 **WSL2**. Native Ubuntu GPU testing is still pending. |
-| High Detail · 2M and High Detail · Pixal3D Multi-view · 2M | Not yet qualified end to end on Linux. Earlier standalone Pixal3D geometry and UltraTex texturing were exercised separately under WSL2. The current ComfyUI combination awaits Linux qualification. |
-| Direct3D V3 and High Detail · Pixal3D Four-view turnaround | Source installers are available. End-to-end GPU qualification on native Linux is pending. |
-| Game Asset · Pixal3D Multi-view and Game Asset · Character Part | Not currently supported on Linux or WSL because its finishing requires the Windows-only WTiVo build used by Studio. |
+| High Detail | End-to-end qualification of the native Studio profile on Linux is pending. |
+| Direct3D V3 (all four profiles) | Use `--with-direct3d`. Building the voxelizers requires the CUDA 13.0 toolkit, including `nvcc`. Native Linux GPU qualification is pending. [Direct3D Linux requirements](docs/DIRECT3D_V3.md#linux-component) |
+| High Detail · Pixal3D Four-view turnaround and High Detail · Pixal3D Multi-view | Use `--with-pixal-comfy` for the turnaround or `--with-pixal-comfy-hd` for both. End-to-end Linux qualification is pending. [Pixal3D Linux requirements](docs/NATIVE_PROFILES.md#linux-pixal3d-and-character-part) |
+| Game Asset · Pixal3D Multi-view and Game Asset · Character Part | Both require the Windows WTiVo binaries to finish the mesh. |
 | Animation | Not covered by the Hi3D preview command above. See the [native Linux guide](INSTALLATION.md#linux-native-nvidia) for the separate TRELLIS.2/CUDA 12.8 and UniRig path. |
 
 See the [Linux installation guide](INSTALLATION.md#linux-native-nvidia) and
@@ -159,8 +162,8 @@ Choose a profile in **Create**. The browser remembers an available profile chose
 | --- | --- | --- |
 | High Detail · Hi3D 1024 and High Detail · Hi3D 1536 | One colour image | Dense surface at the selected geometry resolution, with UVs and UltraTex 2K. |
 | Low Poly · Hi3D | One colour image | 12,000-triangle target with a normal bake and UltraTex 2K. Requires Blender and administrator access on Server. |
-| Direct3D V3 · Max Detail and Direct3D V3 · Low VRAM | Front colour image and an aligned clay render | 1024 refinement and an UltraTex 2K base-colour atlas. Low VRAM limits the refinement token budget. |
-| Direct3D V3 · Multiview | Front, left, back and right images at 90° intervals | Four-view geometry with Direct3D refinement and an UltraTex 2K base-colour atlas. |
+| Direct3D V3 · Max Detail and Direct3D V3 · Low VRAM | Front colour image and an aligned clay render | 1024 refinement, a 500,000-triangle target and UltraTex 2K. Low VRAM uses a 75,000-token refinement budget. |
+| Direct3D V3 · Multiview | Front, subject’s left, back and subject’s right at 90° intervals | Four-view refinement up to 1024, a 500,000-triangle target and UltraTex 2K. |
 | Direct3D V3 · Low Poly | Front colour image and an aligned clay render | 20,000-triangle target and an UltraTex 2K base-colour atlas. |
 | High Detail · Pixal3D Multi-view | Front plus one to three side or back images | 1024 geometry, a second detail pass, a two-million-triangle target and UltraTex 2K. |
 | Game Asset · Pixal3D Multi-view | Front plus one to three side or back images | 12,000-triangle target with baked normals and UltraTex 2K. Its WTiVo step requires Windows. |
@@ -168,15 +171,9 @@ Choose a profile in **Create**. The browser remembers an available profile chose
 | Game Asset · Character Part | One isolated head, garment or limb | One textured part for assembly. The head target starts at 4,500 triangles. Its WTiVo step requires Windows. |
 | High Detail | One front image | Native GGUF refinement and a two-million-triangle target, with UltraTex or TRELLIS.2 PBR materials. |
 
-[Hi3D guide](docs/COMFY_HI3D.md) · [Studio generation workflows](docs/NATIVE_PROFILES.md)
+For **Direct3D Max Detail, Low Poly and Low VRAM**, supply both images. The colour image guides the coarse shape and UltraTex. The matte grey clay render guides geometry refinement. Match the camera, pose, scale and framing. For a single colour image, Hi3D 1024 is a starting point. [Example colour image](web/guide-media/reference-colour.webp) · [Matching clay image](web/guide-media/reference-clay.webp) · [Direct3D input guide](docs/DIRECT3D_V3.md#color-and-clay-references)
 
-Edit supported stages in the form or the connected workflow graph. **Save a
-copy** keeps your settings as a personal recipe, and **Reset profile settings**
-restores its defaults. While a job runs, **View generation graph** shows the
-active stage and its elapsed time. Where available, the saved graph shows
-previews of the actual cutout, geometry, UV layout and materials.
-
-Select **Open workflow graph** to see the complete workflow in Studio. The node cards follow the original column order and retain the source groups, ports and connections, including optional branches. Expand a supported card to edit its settings. The same graph shows the active operation and the previews produced by a job.
+**High Detail** is Studio’s native generation profile. The other eleven run PixelArtistry workflow operators in Studio’s embedded ComfyUI engine. **Open workflow graph** displays the source nodes, groups, ports and connections as Studio cards, including optional branches. Expand a supported card to edit its settings. **Save a copy** keeps your edits as a personal recipe. During or after a job, **View generation graph** shows the stages and available cutout, geometry, UV and material previews. [Hi3D guide](docs/COMFY_HI3D.md) · [Character Part guide](docs/SPLIT_CHARACTER.md) · [Profile reference](docs/NATIVE_PROFILES.md)
 
 <a id="texture-methods"></a>
 <a id="optional-pixal3d-generation"></a>
@@ -343,6 +340,8 @@ To update a Unity asset, extract the new package **outside** `Assets`, select th
 The header's **API & MCP** icon opens the developer workspace. Desktop uses
 loopback for the API and Streamable HTTP bridge.
 
+For image generation, list available profiles with `GET /api/v1/profiles` (REST) or `list_profiles` (MCP). Pass the chosen `profile_id` to the REST generation endpoint, or `recipe.profile_id` to the MCP generation tool. For paired Direct3D inputs, upload the colour and clay images separately and supply `upload_id` and `clay_upload_id`. [Generation endpoints and reference roles](docs/API.md#generation-profiles-and-reference-uploads) · [MCP guide](docs/MCP.md)
+
 | Service | Windows Setup default | Source installation default |
 | --- | --- | --- |
 | Studio | `http://127.0.0.1:7870/` | `http://127.0.0.1:7860/` |
@@ -371,7 +370,7 @@ For remote access, use the authenticated **Server** edition with your configured
 | `.venv/`, `.mcp-venv/`, `.tools/`, `.downloads/`, `node_modules/` | Private environments, tools and caches |
 
 These locations are excluded from Git. This repository contains application code, necessary runtime adapters/patches, install manifests, public documentation, license notices and demonstration screenshots. It contains no personal models.
-Back up your collection before upgrading. For an existing packaged installation, stop Studio or Server and rerun Setup in the same installation folder. Source installations have a separate update procedure. Keep the application at its installed path because moving Python virtual environments requires recreating them. [Windows update guide](docs/WINDOWS_SETUP.md) · [Source update guide](INSTALLATION.md#updating-and-uninstalling)
+Back up your collection before upgrading. For an existing Windows installation, let active jobs finish, close Studio from the tray and rerun Setup in the same installation folder. Review the selected profiles. Setup keeps your collection, saved recipes and installed weights, including weights for deselected profiles. Keep the application at its installed path because moving Python virtual environments requires recreating them. [Windows update guide](docs/WINDOWS_SETUP.md) · [Source update guide](INSTALLATION.md#updating-and-uninstalling)
 
 ## Credits and licenses
 
