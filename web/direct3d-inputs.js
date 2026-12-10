@@ -11,7 +11,7 @@ export function direct3dRoles(workflow) {
 }
 
 export function savedDirect3dReferences(settings) {
-  if (!['direct3d_max_detail', 'direct3d_low_poly', 'direct3d_multiview'].includes(settings.workflow_id)) return null;
+  if (!['direct3d_max_detail', 'direct3d_low_poly', 'direct3d_low_vram', 'direct3d_multiview'].includes(settings.workflow_id)) return null;
   const roles = settings.workflow_id === 'direct3d_multiview' ? four : pair;
   const saved = settings.direct3d_inputs;
   if (!saved || typeof saved !== 'object' || Object.keys(saved).length !== roles.length

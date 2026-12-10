@@ -13,9 +13,11 @@ PROFILES = {
     "direct3d_max_detail": "Direct3D V3 · Max Detail",
     "direct3d_multiview": "Direct3D V3 · Multiview",
     "direct3d_low_poly": "Direct3D V3 · Low Poly",
+    "direct3d_low_vram": "Direct3D V3 · Low VRAM",
 }
 MULTIVIEW = "direct3d_multiview"
 LOW_POLY = "direct3d_low_poly"
+LOW_VRAM = "direct3d_low_vram"
 PHASES = ("coarse", "refine", "uv", "prompts", "materials")
 PHASE_TITLES = (
     "Coarse geometry",
@@ -55,7 +57,7 @@ def _data():
     )
     if (
         hashlib.sha256(encoded).hexdigest()
-        != "5bd62cf94aa56d7fd3f900019532a068b1d0447858c3867985d147b8777ecee0"
+        != "41d9a88d4d2bf37f1a616e650c47eadad4a6038d16a56c30bf9203144d63f532"
     ):
         raise ValueError("The installed Direct3D V3 recipes differ from the pinned workflows.")
     return graphs
@@ -91,10 +93,12 @@ def controls(kind, name, default):
     common = dict(name=name, label=label, default=default)
     if kind.startswith("Direct3DRefine"):
         if name == "resolution":
+            # The pinned source remains reproducible; Studio's supported graph ends at 1024.
+            common["default"] = min(default, 1024)
             return dict(
                 **common,
                 kind="choice",
-                choices=[dict(value=n, label=str(n)) for n in (512, 1024, 1536)],
+                choices=[dict(value=n, label=str(n)) for n in (512, 1024)],
             )
         if name == "max_tokens":
             return dict(**common, kind="integer", min=1000, max=170000, step=1000)
@@ -281,6 +285,7 @@ def candidate_profiles():
             "direct3d_max_detail": "VecShape and clay-guided single-stage refinement, with 16 steps and FDG 9.",
             MULTIVIEW: "VecShape from the front reference and a Direct3D cascade conditioned on four labeled views.",
             LOW_POLY: "VecShape and clay-guided cascade refinement, followed by two reductions to 500,000 and 20,000 triangles.",
+            LOW_VRAM: "VecShape and clay-guided cascade refinement with a 75,000-token budget. The texture mesh targets 500,000 triangles.",
         }[
             profile
         ] + " UltraTex uses the front color reference to generate ten albedo views and a 2K atlas."
@@ -324,6 +329,7 @@ def preview_slots(profile):
         ),
         (one(graph, "VecShapeDecode"), "workflow-geometry.png", "Coarse surface"),
         (refiner(graph), "workflow-refined-surface.png", "Direct3D refined surface"),
+        (ids(graph, "DecimateMesh")[-1], "workflow-game-reduced.png", "Reduced surface"),
         (one(graph, "UTXUnwrapMeshUVV25"), "workflow-uv-checker.png", "UV checker"),
         (
             one(graph, "UTXPrepareTextureV25"),

@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import os
+import re
 from pathlib import Path
 import runpy
 import shutil
@@ -14,7 +16,7 @@ from uuid import uuid4
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from direct3d_candidates import PHASES, PHASE_TITLES, PROFILES, input_roles, prompt, recipe
+from direct3d_candidates import PHASES, PHASE_TITLES, PROFILES, input_roles, prompt, recipe, refiner
 from direct3d_phases import build_phase
 from direct3d_setup import SOURCE, check, model_paths
 
@@ -27,6 +29,43 @@ def runtime_status(profile_id, *, root=None):
     except (OSError, ValueError) as error:
         return dict(available=False, reason=str(error))
     return dict(available=True, reason="")
+
+
+class RefinerSteps:
+    """Track only the stage list and completed steps emitted by the pinned Direct3D worker."""
+
+    def __init__(self):
+        self.stages = ()
+        self.completed = 0
+
+    def read(self, line):
+        if b"[Direct3D-V3] " not in line:
+            return None
+        stage_list = re.search(rb"INFO Stages=\[([0-9, ]+)\]", line)
+        if stage_list:
+            self.stages = tuple(int(value) for value in stage_list[1].split(b","))
+        # tqdm can prefix PROGRESS with the previous step's elapsed-time display.
+        match = re.search(rb"\bPROGRESS (\d+) (\d+) (\d+)\b", line)
+        if not match:
+            return None
+        stage, value, total = map(int, match.groups())
+        if stage not in self.stages or not 0 < value <= total:
+            return None
+        completed = self.stages.index(stage) * total + value
+        if completed <= self.completed:
+            return None
+        self.completed = completed
+        return completed, len(self.stages) * total
+
+
+def complete_lines(stream):
+    while True:
+        offset = stream.tell()
+        line = stream.readline()
+        if not line.endswith(b"\n"):
+            stream.seek(offset)
+            return
+        yield line
 
 
 def _launch(task, work, runtime, job, cancelled, progress):
@@ -47,7 +86,7 @@ def _launch(task, work, runtime, job, cancelled, progress):
         str(Path(__file__).resolve()),
         str(task_file),
     ]
-    env = _environment(work)
+    env = {k: v for k, v in _environment(work).items() if not k.startswith("DIRECT3D_V3_")}
     env.update(
         PYTHONDONTWRITEBYTECODE="1",
         HF_HUB_OFFLINE="1",
@@ -55,7 +94,10 @@ def _launch(task, work, runtime, job, cancelled, progress):
         NUMBA_CACHE_DIR=str(work / "scratch/numba"),
     )
     floor = 2 * 1024**3
-    with (job / ("direct3d-" + phase + ".log")).open("wb") as log:
+    log_path = job / ("direct3d-" + phase + ".log")
+    ref = refiner(task["prompt"]) if phase == "refine" else None
+    refiner_steps = RefinerSteps()
+    with log_path.open("wb") as log, log_path.open("rb") as native_log:
         limits = dict(
             memory_limit_bytes=min(24 * 1024**3, int(psutil.virtual_memory().total * 0.75)),
             cores=4,
@@ -82,9 +124,15 @@ def _launch(task, work, runtime, job, cancelled, progress):
                             if not line.endswith(b"\n"):
                                 break
                             offset += len(line)
-                            key = line.decode("ascii").strip()
-                            if key in task["prompt"]:
-                                progress(key, task["prompt"][key]["class_type"])
+                            fields = line.decode("ascii").split()
+                            if fields and fields[0] in task["prompt"]:
+                                if len(fields) == 1 or fields[0] != ref:
+                                    progress(fields[0], fields[1:])
+                if ref:
+                    for line in complete_lines(native_log):
+                        counts = refiner_steps.read(line)
+                        if counts:
+                            progress(ref, counts)
                 try:
                     proc.wait(timeout=0.5)
                 except subprocess.TimeoutExpired:
@@ -204,7 +252,7 @@ def run_profile(
         raise ValueError("Direct3D needs a new GLB destination inside its job folder.")
     job.mkdir(parents=True, exist_ok=True)
     progress("Checking Direct3D V3 and UltraTex dependencies", 2)
-    runtime = check(root, full=True, cancelled=cancelled)
+    runtime = check(root, full=True, reuse_verified_weights=True, cancelled=cancelled)
     started = monotonic()
     stage_starts = (4, 27, 60, 70, 78)
     with TemporaryDirectory(prefix="d3-", dir=job, ignore_cleanup_errors=True) as scratch:
@@ -236,12 +284,13 @@ def run_profile(
             for name in ("result.json", "active-nodes.log"):
                 (scratch / name).unlink(missing_ok=True)
 
-            def progress_node(key, _operator):
+            def progress_node(key, counts):
                 if key in stage_labels:
-                    progress(f"Direct3D · {key} · {stage_labels[key]}", stage_starts[index])
+                    suffix = f" ({counts[0]}/{counts[1]})" if len(counts) == 2 else ""
+                    progress(f"Direct3D · {key} · {stage_labels[key]}{suffix}", stage_starts[index])
 
             phase_started = monotonic()
-            _launch(
+            result = _launch(
                 task,
                 scratch,
                 runtime,
@@ -253,6 +302,7 @@ def run_profile(
             if validate_only:
                 continue
             if phase == "refine":
+                report["refiner_memory_policy"] = result["refiner_memory_policy"]
                 outputs = list((scratch / "output" / "Direct3D-V3").glob("*.glb"))
                 if len(outputs) != 1:
                     raise RuntimeError(
@@ -260,6 +310,9 @@ def run_profile(
                     )
                 _validate_glb(outputs[0])
                 outputs[0].replace(scratch / "refined.glb")
+                from direct3d_preview import capture_refined_surface
+
+                capture_refined_surface(job, scratch / "refined.glb")
         if not validate_only:
             outputs = list((scratch / "output" / "UltraTex").glob("direct3d_textured*.glb"))
             if len(outputs) != 1:
@@ -277,6 +330,31 @@ def run_profile(
         phase_seconds=phase_seconds,
         **report,
     )
+
+
+def progress_record(event, data, graph):
+    """Forward only an executing node or the integer counts reported by its Comfy ProgressBar."""
+    if event not in ("executing", "progress") or not isinstance(data, dict):
+        return None
+    key = str(data.get("node"))
+    if key not in graph:
+        return None
+    fields = [key]
+    if event == "progress":
+        value, total = data.get("value"), data.get("max")
+        if type(value) is not int or type(total) is not int or not (0 <= value <= total and total > 0):
+            return None
+        fields.extend((str(value), str(total)))
+    return (" ".join(fields) + "\n").encode("ascii")
+
+
+def refiner_memory_policy(graph, device_bytes):
+    # The upstream worker selects block streaming automatically up to 9 GiB.
+    # A 12 GiB WDDM run with the full token cap spilled over 6 GiB into system memory.
+    budget = graph[refiner(graph)]["inputs"]["max_tokens"]
+    if 9 * 1024**3 < device_bytes <= 12 * 1024**3 and budget > 80_000:
+        return "request_block_streaming"
+    return "upstream_auto"
 
 
 def child(task_file):
@@ -326,6 +404,8 @@ def child(task_file):
         str(host / "main.py"), run_name="studio_direct3d", init_globals={"cuda_malloc": cuda_malloc}
     )
     loop, server, _ = main["start_comfyui"]()
+    # Comfy replaces stdout on startup. Flush each nested worker progress line to the job log.
+    sys.stdout.reconfigure(line_buffering=True)
     try:
         from hi3d_phases import register_nodes
         from direct3d_phases import register_captures
@@ -334,12 +414,22 @@ def child(task_file):
         register_nodes(nodes, work)
         register_captures(nodes, Path(task["job"]), task["profile"])
         graph = task["prompt"]
+        metrics = {}
+        if task["phase"] == "refine" and not task["validate_only"]:
+            import torch
+
+            policy = refiner_memory_policy(graph, torch.cuda.get_device_properties(0).total_memory)
+            metrics["refiner_memory_policy"] = policy
+            if policy == "request_block_streaming":
+                os.environ["DIRECT3D_V3_STREAM_BLOCKS"] = "1"
+            print("Studio Direct3D refiner memory policy:", policy, flush=True)
         key = str(uuid4())
 
         def announce(event, data, sid=None):
-            if event == "executing" and data.get("node") in graph:
+            record = progress_record(event, data, graph)
+            if record:
                 with (work / "active-nodes.log").open("ab") as stream:
-                    stream.write(data["node"].encode("ascii") + b"\n")
+                    stream.write(record)
 
         server.send_sync = announce
         ok, error, outputs, issues = loop.run_until_complete(
@@ -356,7 +446,7 @@ def child(task_file):
             history = _run_inline_prompt(main["execution"], loop, server, graph, key, outputs)
             if history["status"]["status_str"] != "success":
                 raise RuntimeError(_execution_failure(history).replace("Hi3D", "Direct3D"))
-        return dict(success=True, nodes=len(graph))
+        return dict(success=True, nodes=len(graph), **metrics)
     finally:
         server.asset_manager.shutdown()
         loop.close()

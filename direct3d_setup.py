@@ -44,7 +44,7 @@ def shared_assets(root):
             yield model_asset_path(root, "ultratex", path), entry
 
 
-def check(root, *, full=False, cancelled=lambda: False):
+def check(root, *, full=False, reuse_verified_weights=False, cancelled=lambda: False):
     if sys.platform != "win32":
         raise ValueError("Direct3D V3 requires the Windows CUDA component.")
     root = Path(root)
@@ -77,10 +77,27 @@ def check(root, *, full=False, cancelled=lambda: False):
     if not (encoder / "model.safetensors").is_file():
         raise ValueError("Install the Meta DINOv3 ViT-H+ encoder for Direct3D V3.")
     files.extend((encoder / item["name"], item) for item in encoder_manifest["files"])
+    stamps = []
     for path, entry in files:
         if cancelled():
             raise InterruptedError("Direct3D generation cancelled.")
-        verified(path, entry, full)
+        verified(path, entry, full and not reuse_verified_weights)
+        if full and reuse_verified_weights:
+            stamps.append((str(path), entry["bytes"], path.stat().st_mtime_ns, entry["sha256"]))
+    if stamps:
+        from hi3d_comfy import verify_models
+
+        # Share the Hi3D size/timestamp/hash policy across separate Studio workers.
+        try:
+            verify_models(
+                {
+                    "verification_cache": str(runtime / "verified-models.json"),
+                    "verified_weights": stamps,
+                },
+                cancelled,
+            )
+        except ValueError as error:
+            raise ValueError(str(error).replace("Hi3D", "Direct3D")) from error
     return runtime
 
 

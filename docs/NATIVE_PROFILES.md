@@ -8,6 +8,10 @@ Select **High Detail** or **Game Asset** in **Create → Generation profile**. B
 
 Create starts with **High Detail · Hi3D 1024** when it is available. If Hi3D is unavailable, the form uses the server's available startup profile. **Use at startup** saves a browser-specific choice. The API default is `game_d`.
 
+**Direct3D V3** offers Max Detail, Low Poly and Low VRAM for a colored front image and an aligned clay render, plus Multiview for four references. Low Poly targets 20,000 output triangles. Low VRAM uses a 75,000-token refinement budget for smaller GPUs. These profiles use a VecShape coarse mesh, Direct3D refinement and an UltraTex base-color atlas. [Direct3D inputs, graphs and installation](DIRECT3D_V3.md)
+
+**Game Asset · Character Part** generates one low-poly piece from an isolated image, with baked normals and UltraTex materials. Its editable target starts at 4,500 triangles. Export the pieces individually for assembly in Blender. [Character Part workflow and example](SPLIT_CHARACTER.md)
+
 **High Detail · Pixal3D Multi-view** is an additional built-in profile for every workspace in Desktop and Server. Selecting it opens multi-view input: supply a front image and at least one matching side or back image, with up to four views in total. Its 1024 Pixal3D geometry is followed by the native High Detail refinement and a 2K UltraTex material pass, targeting 2,000,000 triangles. The additional images guide the initial geometry; native refinement and UltraTex use the front reference. The default profile and startup selection remain unchanged. **Save a copy** creates an editable personal multi-view recipe.
 
 **Pixal3D · Four-view turnaround** is an experimental four-view profile. Supply front, left, back and right images of the same subject at 90-degree intervals. Studio accepts a four-panel horizontal sheet or individual images. Check the four previews before starting. The sheet importer expects one subject per panel. Swap the sides if the source uses the opposite convention.

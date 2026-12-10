@@ -824,7 +824,7 @@ Function OpenDirect3dFluxTerms
 FunctionEnd
 
 Function ShowDirect3dOptions
-  !insertmacro MUI_HEADER_TEXT "Optional Direct3D V3 generation" "Max Detail, four-view reconstruction and Low Poly with UltraTex."
+  !insertmacro MUI_HEADER_TEXT "Optional Direct3D V3 generation" "Max Detail, Multiview, Low Poly and Low VRAM with UltraTex."
   nsDialogs::Create 1018
   Pop $0
   ${If} $0 == error
@@ -833,7 +833,7 @@ Function ShowDirect3dOptions
   ${NSD_CreateCheckbox} 0 2u 100% 14u "Install Direct3D V3"
   Pop $Direct3dCheckbox
   ${NSD_OnClick} $Direct3dCheckbox Direct3dChoiceChanged
-  ${NSD_CreateLabel} 13u 19u -13u 31u "Setup prepares a separate CUDA 12.8 runtime, downloads missing weights into Studio models, and reuses matching installed weights. The profiles use DINOv3 for geometry and FLUX.2 Klein for UltraTex."
+  ${NSD_CreateLabel} 13u 19u -13u 32u "Setup prepares a separate CUDA 12.8 runtime and reuses matching weights in Studio models. Low VRAM uses 75,000 refinement tokens. Low Poly targets 20,000 triangles."
   Pop $0
   ReadINIStr $Direct3dSupported "$PLUGINSDIR\preflight.ini" "Direct3D" "Supported"
   ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "Direct3D" "Status"

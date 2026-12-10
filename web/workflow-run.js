@@ -7,7 +7,7 @@ import {generationSupportDownload} from './diagnostics.js?v=hd-generation-suppor
 import {hi3dWorkflows, isHi3dWorkflow, hi3dRunningNode} from './hi3d-workflow.js?v=hi3d-previews-1';
 
 const nativeProfiles = ['game_asset_native', 'high_detail_native', 'direct3d_max_detail', 'direct3d_multiview',
-  'direct3d_low_poly', ...hi3dWorkflows];
+  'direct3d_low_poly', 'direct3d_low_vram', ...hi3dWorkflows];
 // Retired recipes remain valid for saved jobs and API requests, including the
 // historical API default. Their graphs use the same standard worker stages.
 const standardProfiles = ['game_d', 'high_detail', 'figure_master', 'humanoid_experimental',

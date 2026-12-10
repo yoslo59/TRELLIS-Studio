@@ -730,6 +730,7 @@
 !/direct3d_candidates.py
 !/direct3d_inputs.py
 !/direct3d_phases.py
+!/direct3d_preview.py
 !/direct3d_runtime.py
 !/direct3d_setup.py
 !/installer/install_direct3d.py
@@ -749,6 +750,7 @@
 !/tests/pixelartistry_profiles.py
 !/tests/pixelartistry_visuals.mjs
 !/tests/direct3d_profiles.py
+!/tests/direct3d_preview.py
 !/tests/direct3d_setup.ps1
 !/docs/DIRECT3D_V3.md
 !/licenses/PIXELARTISTRY_DIRECT3D_LICENSE.txt

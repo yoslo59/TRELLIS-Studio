@@ -1081,6 +1081,330 @@
           }
         }
       }
+    },
+    "direct3d_low_vram": {
+      "file": "PixelArtistry_Direct3D_05_Low_VRAM.json",
+      "sha256": "a41c513f4a238d14d073cecbea17c8b9e16a6f259298bc0e1204509445ee5f84",
+      "output": "454",
+      "switches": {
+        "435": {
+          "enabled": true,
+          "port": "on_true",
+          "source": 432
+        },
+        "248": {
+          "enabled": true,
+          "port": "on_true",
+          "source": 192
+        }
+      },
+      "prompt": {
+        "430": {
+          "class_type": "VecShapeModelLoader",
+          "inputs": {
+            "model": "VecShape_int8",
+            "dit_attention": "auto",
+            "decoder_attention": "sage",
+            "dit_matmul": "fp16_accum",
+            "decoder_matmul": "fp16_accum",
+            "dinov2": "facebook/dinov2-large"
+          }
+        },
+        "122": {
+          "class_type": "LoadImage",
+          "inputs": {
+            "image": "front"
+          }
+        },
+        "193": {
+          "class_type": "LoadBackgroundRemovalModel",
+          "inputs": {
+            "bg_removal_name": "birefnet.safetensors"
+          }
+        },
+        "192": {
+          "class_type": "RemoveBackground",
+          "inputs": {
+            "bg_removal_model": [
+              "193",
+              0
+            ],
+            "image": [
+              "122",
+              0
+            ]
+          }
+        },
+        "431": {
+          "class_type": "VecShapeSampler",
+          "inputs": {
+            "seed": 42,
+            "steps": 50,
+            "guidance_scale": 5.0,
+            "num_latents": 4096,
+            "mask_mode": "foreground is white (RemoveBackground)",
+            "keep_on_gpu": false,
+            "vecshape_model": [
+              "430",
+              0
+            ],
+            "image": [
+              "122",
+              0
+            ],
+            "mask": [
+              "192",
+              0
+            ]
+          }
+        },
+        "432": {
+          "class_type": "VecShapeDecode",
+          "inputs": {
+            "resolution": 512,
+            "chunk_size": 32768,
+            "band_width": 0.95,
+            "marching_cubes": "auto",
+            "keep_on_gpu": false,
+            "vecshape_model": [
+              "430",
+              0
+            ],
+            "latents": [
+              "431",
+              0
+            ]
+          }
+        },
+        "439": {
+          "class_type": "LoadImage",
+          "inputs": {
+            "image": "clay"
+          }
+        },
+        "440": {
+          "class_type": "RemoveBackground",
+          "inputs": {
+            "bg_removal_model": [
+              "193",
+              0
+            ],
+            "image": [
+              "439",
+              0
+            ]
+          }
+        },
+        "407": {
+          "class_type": "Direct3DRefineConnectedClean",
+          "inputs": {
+            "resolution": 1536,
+            "steps": 16,
+            "guidance": 4,
+            "max_tokens": 75000,
+            "token_fit": "shrink_to_fit",
+            "seed": 42,
+            "model": "wushuang98/Direct3D-V3",
+            "dtype": "fp16",
+            "offline": false,
+            "use_alpha": true,
+            "output_prefix": "refined_lowvram",
+            "file_format": "glb",
+            "stage_mode": "cascade",
+            "attention_backend": "cudnn_fp16",
+            "accel_mode": "lossless",
+            "start_resolution": "auto",
+            "guidance_mode": "cfg",
+            "apg_eta": 0,
+            "apg_norm_threshold": 0,
+            "fdg_high_scale": 6,
+            "cfg_skip_last_steps": 0,
+            "surface_extraction": "marching_cubes",
+            "coarse_mesh": [
+              "432",
+              0
+            ],
+            "image": [
+              "439",
+              0
+            ],
+            "foreground_mask": [
+              "440",
+              0
+            ]
+          }
+        },
+        "442": {
+          "class_type": "UTXLoadMeshV2",
+          "inputs": {
+            "mesh_file": "(enter a custom path)",
+            "file_path": [
+              "407",
+              1
+            ],
+            "copy_uvs": false,
+            "blender_path": ""
+          }
+        },
+        "443": {
+          "class_type": "DecimateMesh",
+          "inputs": {
+            "target_face_count": 500000,
+            "placement_mode": "qem",
+            "placement_mode.line_quadric_weight": 0,
+            "placement_mode.feature_edge_quadric_weight": 0,
+            "placement_mode.feature_edge_min_dihedral_deg": 30,
+            "placement_mode.clamp_v_to_edge": true,
+            "mesh": [
+              "442",
+              0
+            ]
+          }
+        },
+        "444": {
+          "class_type": "UTXUnwrapMeshUVV25",
+          "inputs": {
+            "atlas_size": 4096,
+            "uv_mode": "comfy_gpu",
+            "padding": 4,
+            "mesh": [
+              "443",
+              0
+            ]
+          }
+        },
+        "445": {
+          "class_type": "UTXPrepareTextureV25",
+          "inputs": {
+            "alignment": "front",
+            "mask_polarity": "foreground",
+            "normal_mode": "auto_smooth",
+            "normal_view_resolution": 1024,
+            "camera_fit": "native_mesh_fit",
+            "image_margin_percent": 2,
+            "image_padding_pixels": 8,
+            "reference_zoom": 1,
+            "mesh": [
+              "444",
+              0
+            ],
+            "reference": [
+              "122",
+              0
+            ],
+            "mask": [
+              "192",
+              0
+            ]
+          }
+        },
+        "447": {
+          "class_type": "UnetLoaderGGUF",
+          "inputs": {
+            "unet_name": "flux-2-klein-base-9b-Q4_0.gguf"
+          }
+        },
+        "449": {
+          "class_type": "VAELoader",
+          "inputs": {
+            "vae_name": "flux2-vae.safetensors"
+          }
+        },
+        "448": {
+          "class_type": "CLIPLoaderGGUF",
+          "inputs": {
+            "clip_name": "Qwen3-8B-Q6_K.gguf",
+            "type": "flux2"
+          }
+        },
+        "450": {
+          "class_type": "UTXTextEncode",
+          "inputs": {
+            "text": "",
+            "clip": [
+              "448",
+              0
+            ]
+          }
+        },
+        "451": {
+          "class_type": "UTXTextEncode",
+          "inputs": {
+            "text": "",
+            "clip": [
+              "448",
+              0
+            ]
+          }
+        },
+        "452": {
+          "class_type": "UTXGenerateTextureViewsV23",
+          "inputs": {
+            "lora_name": "ultratex_flux2.safetensors",
+            "lora_strength": 1,
+            "decoder_name": "ultratex_flux2_decoder.pt",
+            "task": "albedo",
+            "view_resolution": 1024,
+            "view_count": 10,
+            "seed": 0,
+            "steps": 25,
+            "guidance": 4,
+            "denoise": 1,
+            "sparse_retention": 0.2,
+            "extra_angle_mode": "guided",
+            "extra_denoise": 0.55,
+            "extra_steps": 16,
+            "tiled_decode": true,
+            "source": [
+              "445",
+              0
+            ],
+            "model": [
+              "447",
+              0
+            ],
+            "vae": [
+              "449",
+              0
+            ],
+            "positive": [
+              "450",
+              0
+            ],
+            "negative": [
+              "451",
+              0
+            ]
+          }
+        },
+        "453": {
+          "class_type": "UTXFastSurfaceTextureBaker",
+          "inputs": {
+            "texture_size": 2048,
+            "completion": "surface_fill",
+            "upscale_mode": "fast_detail",
+            "device": "auto",
+            "albedo_setup": [
+              "452",
+              3
+            ],
+            "albedo_views": [
+              "452",
+              0
+            ]
+          }
+        },
+        "454": {
+          "class_type": "SaveGLB",
+          "inputs": {
+            "filename_prefix": "UltraTex/direct3d_textured",
+            "mesh": [
+              "453",
+              0
+            ]
+          }
+        }
+      }
     }
   }
 }

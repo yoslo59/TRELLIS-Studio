@@ -76,13 +76,13 @@ def build_phase(profile, full, phase, scratch, model_root, files):
     elif phase == "uv":
         graph[load]["inputs"]["file_path"] = str(scratch / "refined.glb")
         graph["910"] = node("StudioHi3DSaveMesh", mesh=[uv, 0], folder=paths["uv"])
-        graph["912"] = node(
-            "StudioDirectCaptureMesh", mesh=[load, 0], name="workflow-refined-surface.png", uv=False
+        graph["10"] = node(
+            "StudioDirectCaptureMesh", mesh=graph[uv]["inputs"]["mesh"], name="workflow-game-reduced.png", uv=False
         )
         graph["913"] = node(
             "StudioDirectCaptureMesh", mesh=[uv, 0], name="workflow-uv-checker.png", uv=True
         )
-        outputs = ["910", "912", "913"]
+        outputs = ["10", "910", "913"]
     elif phase == "prompts":
         graph["910"] = node(
             "StudioHi3DSaveConditioning",
@@ -113,18 +113,18 @@ def build_phase(profile, full, phase, scratch, model_root, files):
             mesh=["910", 0], reference=["911", 0], mask=["911", 1], runtime=["916", 0]
         )
         clip.update(positive=["912", 0], negative=["912", 1])
-        graph["913"] = node(
+        graph["10"] = node(
             "StudioDirectCaptureImage",
             image=[prep, 3],
             name="workflow-ultratex-reference-conditioning.png",
         )
-        graph["914"] = node(
+        graph["11"] = node(
             "StudioDirectCaptureImage", image=[gen, 2], name="workflow-direct3d-albedo-views.png"
         )
         graph["915"] = node(
             "StudioDirectCaptureImage", image=[bake, 2], name="workflow-base-color.png"
         )
-        outputs = [one(graph, "SaveGLB"), "913", "914", "915"]
+        outputs = ["10", "11", one(graph, "SaveGLB"), "915"]
     else:
         raise ValueError("Unknown Direct3D processing phase.")
     return upstream(graph, outputs)

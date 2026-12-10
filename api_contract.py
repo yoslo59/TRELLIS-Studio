@@ -77,7 +77,7 @@ class ReferencePreviewResult(Contract):
 
 class Generation(Contract):
     upload_id:Identifier
-    clay_upload_id:Identifier | None = Field(default=None, description='Original clay reference for Direct3D Max Detail or Low Poly.')
+    clay_upload_id:Identifier | None = Field(default=None, description='Aligned clay reference for Direct3D Max Detail, Low Poly or Low VRAM.')
     name:str=Field(default='New model',min_length=1,max_length=80)
     profile_id:str=Field(default='game_d',max_length=80,description='Built-in or custom profile ID from GET /profiles.')
     height_m:float=Field(default=1,ge=.01,le=100)

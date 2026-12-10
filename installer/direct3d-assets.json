@@ -31,18 +31,6 @@
       "sha256": "8e1964ca007565122dab83b1468d35556735d52954ed933d66dd16d031d5afdd"
     },
     {
-      "path": "models/direct3d-v3/shape_transformers_1536/config.json",
-      "url": "https://huggingface.co/MostAadTech/Direct3D-V3-INT8/resolve/4a6ebe991f0ef6370630cf7977763b20a84d39d8/shape_transformers_1536/config.json",
-      "bytes": 542,
-      "sha256": "5a2cab966069922b71ea0f9573f4b93fd1dc7584b8d6afc17a0d1d6a7df0ab46"
-    },
-    {
-      "path": "models/direct3d-v3/shape_transformers_1536/model.safetensors",
-      "url": "https://huggingface.co/MostAadTech/Direct3D-V3-INT8/resolve/4a6ebe991f0ef6370630cf7977763b20a84d39d8/shape_transformers_1536/model.safetensors",
-      "bytes": 1403608874,
-      "sha256": "0dc7e6e594160880e53e40fd2c22f9413d5095afef0ecc6a48697aad88ee0837"
-    },
-    {
       "path": "models/direct3d-v3/shape_transformers_512/config.json",
       "url": "https://huggingface.co/MostAadTech/Direct3D-V3-INT8/resolve/4a6ebe991f0ef6370630cf7977763b20a84d39d8/shape_transformers_512/config.json",
       "bytes": 540,

@@ -162,7 +162,7 @@ async def upload_source(file_path:str)->dict[str,Any]:
 
 @tool()
 async def queue_generation(recipe:Generation)->dict[str,Any]:
-    """Queue an uploaded image with TRELLIS.2, engine='pixal3d_single' or an available standalone profile. Direct3D Max Detail and Low Poly require an aligned clay_upload_id alongside the colored front upload_id. Standard profiles accept trellis, multiview or ultratex for texture_method. UltraTex requires its component and 2K on standard profiles. Use master_finishing='none' for decoded geometry. Standalone profiles accept stage settings under overrides.workflow_options. Check profiles and poll get_model."""
+    """Queue an uploaded image with TRELLIS.2, engine='pixal3d_single' or an available standalone profile. Direct3D Max Detail, Low Poly and Low VRAM require an aligned clay_upload_id alongside the colored front upload_id. Standard profiles accept trellis, multiview or ultratex for texture_method. UltraTex requires its component and 2K on standard profiles. Use master_finishing='none' for decoded geometry. Standalone profiles accept stage settings under overrides.workflow_options. Check profiles and poll get_model."""
     return await api('POST','/generations',recipe.model_dump(exclude_unset=True))
 
 @tool()

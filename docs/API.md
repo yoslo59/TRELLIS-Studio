@@ -84,7 +84,7 @@ for local availability and editable workflow settings. Each row uses UltraTex.
 
 | Profile ID | Route | Reference uploads |
 | --- | --- | --- |
-| `direct3d_max_detail`, `direct3d_low_poly` | `POST /generations` | `upload_id` for the colored front view and `clay_upload_id` for the aligned clay render |
+| `direct3d_max_detail`, `direct3d_low_poly`, `direct3d_low_vram` | `POST /generations` | `upload_id` for the colored front view and `clay_upload_id` for the aligned clay render |
 | `direct3d_multiview`, `high_detail_pixal3d_turnaround` | `POST /generations/multiview` | `upload_id`, `left_upload_id`, `back_upload_id` and `right_upload_id` for four views at 90° |
 | `game_asset_character_part` | `POST /generations` | `upload_id` for one isolated part |
 

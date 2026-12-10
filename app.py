@@ -223,6 +223,8 @@ def job_record(folder):
         data['generation_support'] = dict(available=support_available(folder),
                                           url=f'/api/jobs/{folder.name}/support')
         if settings.get('workflow_id') in direct3d.PROFILES:
+            if not settings.get('direct3d_nodes'):
+                settings['direct3d_nodes'] = direct3d.visual_nodes(settings['workflow_id'])
             data['workflow_previews'] = direct3d.available_previews(folder, settings['workflow_id'])
         elif settings.get('workflow_id') in HI3D_COMFY_PROFILES:
             data['workflow_previews'] = hi3d_available_previews(folder, settings['workflow_id'])

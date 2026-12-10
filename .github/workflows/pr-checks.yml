@@ -70,6 +70,7 @@ jobs:
           python -B tests/hi3d_stage_previews.py
           python -B tests/cpu_raster.py
           python -B tests/workflow_previews.py
+          python -B tests/direct3d_preview.py
           python -B tests/native_generation_capture.py
           python -B tests/generation_support.py
           TRELLIS_MULTIVIEW_UNIT_ONLY=1 python -B tests/game_asset_multiview.py

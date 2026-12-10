@@ -25,6 +25,7 @@ test('restoring a Direct3D job requires every original role, even for custom pro
   assert.deepEqual(savedDirect3dReferences(saved), [
     {role:'front',file:'workflow-input.jpg'}, {role:'clay',file:'workflow-clay.webp'},
   ]);
+  assert.deepEqual(savedDirect3dReferences({...saved,workflow_id:'direct3d_low_vram'}), savedDirect3dReferences(saved));
   const files = {front:'workflow-input.png',left:'workflow-left.png',back:'workflow-back.png',right:'workflow-right.png'};
   assert.equal(savedDirect3dReferences({workflow_id:'direct3d_multiview',direct3d_inputs:files}).length, 4);
   assert.throws(() => savedDirect3dReferences({...saved,workflow_id:'direct3d_multiview'}));

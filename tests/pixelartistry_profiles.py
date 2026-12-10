@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from _support import isolated_workspace
 from builtin_multiview_profile import request
-from direct3d_candidates import MULTIVIEW, PROFILES, visual_nodes
+from direct3d_candidates import LOW_VRAM, MULTIVIEW, PROFILES, visual_nodes
 from server_runtime import PrivateStudio
 from studio_workspace import read, write
 
@@ -61,6 +61,22 @@ class PixelArtistryAdmission(unittest.TestCase):
                         original = folder / saved['direct3d_inputs'][role]
                         self.assertIn(original, sources)
                         self.assertEqual(original.read_bytes(), uploads[role][1])
+                    if profile == LOW_VRAM:
+                        self.assertEqual(saved['workflow_options'][geometry]['max_tokens'], 75000)
+                        recipe = {'preset': profile, 'workflow_options': {geometry: {'steps': 11}}}
+                        code, copied = await request(module, 'POST', '/api/profiles',
+                            {'name': 'Low VRAM copy', 'settings': recipe}, server=server)
+                        self.assertEqual(code, 201, copied)
+                        self.assertEqual(copied['workflow']['direct3d_inputs'], ['front', 'clay'])
+                        self.assertEqual(copied['workflow']['resolution'], 1024)
+                        code, response = await request(module, 'POST', endpoint,
+                            {'profile_id': copied['id'], 'upload_id': uploads['front'][0],
+                             'clay_upload_id': uploads['clay'][0]}, server=server)
+                        self.assertEqual(code, 202, response)
+                        restored = read(module.OUTPUT / response['id'] / 'settings.json')
+                        self.assertEqual(restored['profile']['id'], copied['id'])
+                        self.assertEqual(restored['workflow_options'][geometry]['steps'], 11)
+                        self.assertEqual(restored['workflow_options'][geometry]['max_tokens'], 75000)
 
         with isolated_workspace('pixelartistry') as root:
             import app
