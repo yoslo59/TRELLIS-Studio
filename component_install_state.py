@@ -17,6 +17,7 @@ COMPONENTS = (
     ('workshop', 'Workshop', ()), ('animations', 'Standard animations', ()),
     ('blender', 'Blender', ()),
     ('comfy-hi3d', 'Hi3D generation', ('comfy_hi3d',)),
+    ('direct3d', 'Direct3D V3', ('dinov3', 'flux')),
     ('trellis', 'TRELLIS.2 generation', ('dinov3',)),
     ('topos', 'TOPOS face refinement', ('dinov3',)),
     ('native-workflows', 'High Detail and Game Asset', ('dinov3', 'flux', 'meshlib')),

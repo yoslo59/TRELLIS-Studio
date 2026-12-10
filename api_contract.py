@@ -77,6 +77,7 @@ class ReferencePreviewResult(Contract):
 
 class Generation(Contract):
     upload_id:Identifier
+    clay_upload_id:Identifier | None = Field(default=None, description='Original clay reference for Direct3D Max Detail or Low Poly.')
     name:str=Field(default='New model',min_length=1,max_length=80)
     profile_id:str=Field(default='game_d',max_length=80,description='Built-in or custom profile ID from GET /profiles.')
     height_m:float=Field(default=1,ge=.01,le=100)
@@ -95,7 +96,8 @@ class Generation(Contract):
 class MultiViewGeneration(ReferenceUploads):
     profile_id: str = Field(default='character_pixal', max_length=80,
                             description='Built-in or custom profile ID. character_pixal is supported for existing callers.')
-    side_angle: Literal[40, 90] = 40
+    side_angle: Literal[40, 90] | None = Field(default=None,
+        description='Defaults to 90° for Turnaround and 40° for other multi-view profiles.')
     name: str = Field(default='Character', min_length=1, max_length=80)
     height_m: float = Field(default=1.7, ge=.01, le=100)
     seed: int = Field(default=42, ge=0, le=2147483647)
@@ -116,7 +118,7 @@ class MultiViewGeneration(ReferenceUploads):
     @field_validator('profile_id')
     @classmethod
     def validate_profile_id(cls, value):
-        if value != 'character_pixal' and value not in NATIVE_MULTIVIEW_PROFILES and value not in GENERATION_PRESETS and not value.startswith('user_'):
+        if value not in ('character_pixal', 'direct3d_multiview') and value not in NATIVE_MULTIVIEW_PROFILES and value not in GENERATION_PRESETS and not value.startswith('user_'):
             raise ValueError('Choose a built-in or custom generation profile ID.')
         return value
 

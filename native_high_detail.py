@@ -535,8 +535,13 @@ def _generate_pixal_multiview(work, settings, progress, *, start=8, span=33):
                     process.terminate()
         with np.load(output, allow_pickle=False) as arrays:
             mesh = arrays['vertices'], arrays['faces']
-    return mesh, dict(views=views, seed=settings['seed'], sampling={key: sampling[key] for key in (
+    receipt = dict(views=views, seed=settings['seed'], sampling={key: sampling[key] for key in (
         'structure', 'shape_low', 'shape_high')}, raw_triangles=len(mesh[1]))
+    if 'pixal3d_recipe' in settings:
+        from pixal3d_runtime import turnaround_resolution
+        receipt.update(pixal3d_recipe=settings['pixal3d_recipe'],
+                       geometry_resolution=turnaround_resolution(settings['pixal3d_recipe']))
+    return mesh, receipt
 
 
 def _pixal_mesh_in_trellis_frame(torch, result):

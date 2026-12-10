@@ -1,0 +1,189 @@
+{
+  "models": [
+    {
+      "path": "models/direct3d-v3/README.md",
+      "url": "https://huggingface.co/MostAadTech/Direct3D-V3-INT8/resolve/4a6ebe991f0ef6370630cf7977763b20a84d39d8/README.md",
+      "bytes": 5436,
+      "sha256": "0fbf2840037b637a41266bf3ff41ffd563e3baf14d775aa15770b2b5a5bb6b23"
+    },
+    {
+      "path": "models/direct3d-v3/config.json",
+      "url": "https://huggingface.co/MostAadTech/Direct3D-V3-INT8/resolve/4a6ebe991f0ef6370630cf7977763b20a84d39d8/config.json",
+      "bytes": 40,
+      "sha256": "b1a5b5d1e10a321c414ce6fc080323e65f4b5cb57e8856cf7cd1c930f6e16809"
+    },
+    {
+      "path": "models/direct3d-v3/model_index.json",
+      "url": "https://huggingface.co/MostAadTech/Direct3D-V3-INT8/resolve/4a6ebe991f0ef6370630cf7977763b20a84d39d8/model_index.json",
+      "bytes": 253,
+      "sha256": "8fb279b44bd1fd3de61bb25d50c5cc3765169f8e008b7f12fb7b7b6e2ffd0001"
+    },
+    {
+      "path": "models/direct3d-v3/shape_transformers_1024/config.json",
+      "url": "https://huggingface.co/MostAadTech/Direct3D-V3-INT8/resolve/4a6ebe991f0ef6370630cf7977763b20a84d39d8/shape_transformers_1024/config.json",
+      "bytes": 542,
+      "sha256": "a0bd7f2825f7696fad6772b8cf48bd2779b6d8749cc45eb47a238bc5a20f4aca"
+    },
+    {
+      "path": "models/direct3d-v3/shape_transformers_1024/model.safetensors",
+      "url": "https://huggingface.co/MostAadTech/Direct3D-V3-INT8/resolve/4a6ebe991f0ef6370630cf7977763b20a84d39d8/shape_transformers_1024/model.safetensors",
+      "bytes": 1403608874,
+      "sha256": "8e1964ca007565122dab83b1468d35556735d52954ed933d66dd16d031d5afdd"
+    },
+    {
+      "path": "models/direct3d-v3/shape_transformers_1536/config.json",
+      "url": "https://huggingface.co/MostAadTech/Direct3D-V3-INT8/resolve/4a6ebe991f0ef6370630cf7977763b20a84d39d8/shape_transformers_1536/config.json",
+      "bytes": 542,
+      "sha256": "5a2cab966069922b71ea0f9573f4b93fd1dc7584b8d6afc17a0d1d6a7df0ab46"
+    },
+    {
+      "path": "models/direct3d-v3/shape_transformers_1536/model.safetensors",
+      "url": "https://huggingface.co/MostAadTech/Direct3D-V3-INT8/resolve/4a6ebe991f0ef6370630cf7977763b20a84d39d8/shape_transformers_1536/model.safetensors",
+      "bytes": 1403608874,
+      "sha256": "0dc7e6e594160880e53e40fd2c22f9413d5095afef0ecc6a48697aad88ee0837"
+    },
+    {
+      "path": "models/direct3d-v3/shape_transformers_512/config.json",
+      "url": "https://huggingface.co/MostAadTech/Direct3D-V3-INT8/resolve/4a6ebe991f0ef6370630cf7977763b20a84d39d8/shape_transformers_512/config.json",
+      "bytes": 540,
+      "sha256": "8a5406931c1be76f4d6da3aa39823b80c157d732778223ea68de124d91be90ba"
+    },
+    {
+      "path": "models/direct3d-v3/shape_transformers_512/model.safetensors",
+      "url": "https://huggingface.co/MostAadTech/Direct3D-V3-INT8/resolve/4a6ebe991f0ef6370630cf7977763b20a84d39d8/shape_transformers_512/model.safetensors",
+      "bytes": 1403608874,
+      "sha256": "1c93e246a96b68e764956bfe8284ff439b75a1f82879a4b1ef97f3bc98c87457"
+    },
+    {
+      "path": "models/direct3d-vecshape-source/LICENSE",
+      "url": "https://huggingface.co/wushuang98/VecShape/resolve/91ce3b055dd3564e5db9f519e5a63195ce640050/LICENSE",
+      "bytes": 1078,
+      "sha256": "348c7bf68137381be36ac3876daf2db55a8cd51a393fef0c8e5558962481f3d2"
+    },
+    {
+      "path": "models/direct3d-vecshape-source/config.json",
+      "url": "https://huggingface.co/wushuang98/VecShape/resolve/91ce3b055dd3564e5db9f519e5a63195ce640050/config.json",
+      "bytes": 40,
+      "sha256": "b1a5b5d1e10a321c414ce6fc080323e65f4b5cb57e8856cf7cd1c930f6e16809"
+    },
+    {
+      "path": "models/direct3d-vecshape-source/dit/config.json",
+      "url": "https://huggingface.co/wushuang98/VecShape/resolve/91ce3b055dd3564e5db9f519e5a63195ce640050/dit/config.json",
+      "bytes": 113,
+      "sha256": "8438768b6fb2989292e73d51f147c9f896e890541a0b50d823839d47f51405f8"
+    },
+    {
+      "path": "models/direct3d-vecshape-source/dit/model.safetensors",
+      "url": "https://huggingface.co/wushuang98/VecShape/resolve/91ce3b055dd3564e5db9f519e5a63195ce640050/dit/model.safetensors",
+      "bytes": 15055389024,
+      "sha256": "771b2267d7612ab94a4ef5add30ba6108c649334312f2f563e5735a000bcc7f6"
+    },
+    {
+      "path": "models/direct3d-vecshape-source/model_index.json",
+      "url": "https://huggingface.co/wushuang98/VecShape/resolve/91ce3b055dd3564e5db9f519e5a63195ce640050/model_index.json",
+      "bytes": 294,
+      "sha256": "a3d71341282319ac7159f1a17f9d9c26938ddf24747ca2c0135cc9182f74eae8"
+    },
+    {
+      "path": "models/direct3d-vecshape-source/vea/config.json",
+      "url": "https://huggingface.co/wushuang98/VecShape/resolve/91ce3b055dd3564e5db9f519e5a63195ce640050/vae_decoder/config.json",
+      "bytes": 498,
+      "sha256": "34f6d1da1ae072371d4240d2b4af54cdba4b196adeb55ccd19e57c19cf8a1fd2"
+    },
+    {
+      "path": "models/direct3d-vecshape-source/vea/model.safetensors",
+      "url": "https://huggingface.co/wushuang98/VecShape/resolve/91ce3b055dd3564e5db9f519e5a63195ce640050/vae_decoder/model.safetensors",
+      "bytes": 2380264316,
+      "sha256": "4d80fd3c9aeaa65641b2de51aaea55e986a85ed584a43d9f03527cb649df17dd"
+    }
+  ],
+  "sources": [
+    {
+      "name": "ComfyUI",
+      "repository": "Comfy-Org/ComfyUI",
+      "revision": "2aa4d535a76e4b6acf6a94f263bc482430c396dd",
+      "url": "https://codeload.github.com/Comfy-Org/ComfyUI/zip/2aa4d535a76e4b6acf6a94f263bc482430c396dd",
+      "bytes": 13715707,
+      "sha256": "160f08f79ea1129c549f8f2149035d12b775d6d81a86e6091987988b34f96ee5",
+      "tree_sha256": "9d5a565f440087a6a3d7fd2edcffe862989e4c1ac225ba3f8d2791ac4f98c4ff"
+    },
+    {
+      "name": "ComfyUI-Direct3D-V3",
+      "repository": "Mstafa-awad/Direct3D-V3_Comfyui_Nodes",
+      "revision": "bb4cdc9ef50b00e5278b9755cb777c4a46a017ad",
+      "url": "https://raw.githubusercontent.com/Mstafa-awad/Direct3D-V3_Comfyui_Nodes/bb4cdc9ef50b00e5278b9755cb777c4a46a017ad/ComfyUI-Direct3D-V3-Windows-cu128_int8_v2.zip",
+      "bytes": 1309091,
+      "sha256": "d377591ad4414ed6a3999abe4ae96f24e28f8134cc8202e753a017f52a9c06d6",
+      "tree_sha256": "c48d79f96087743d64658910d5d7e168484574b2b4542034d0643c6633c75cd3"
+    },
+    {
+      "name": "VecShape-ComfyUI-nodes",
+      "repository": "Mstafa-awad/VecShape-ComfyUI-nodes",
+      "revision": "3afe2c5b9dfb72bb77a5b35ee727d23457c8b9a8",
+      "url": "https://codeload.github.com/Mstafa-awad/VecShape-ComfyUI-nodes/zip/3afe2c5b9dfb72bb77a5b35ee727d23457c8b9a8",
+      "bytes": 85976,
+      "sha256": "538c6b4c4cb336eedbde9057244f24b77fb6f21e513a6ac830a4a1bc2f5ff205",
+      "tree_sha256": "e96dbe182fa2dc5bbc5314ccbbb9aecb57eae226dcb030851d7abedddb737cbd"
+    },
+    {
+      "name": "comfyui_ultratex_modular",
+      "repository": "Mstafa-awad/UltraTex-ComfyUI-nodes",
+      "revision": "4dea3ff0c61e0ec0aa82808ffe2299f14089db92",
+      "url": "https://codeload.github.com/Mstafa-awad/UltraTex-ComfyUI-nodes/zip/4dea3ff0c61e0ec0aa82808ffe2299f14089db92",
+      "bytes": 1145626,
+      "sha256": "795b9fd5644098565a256835332056e6a39c598583750e9b42d2c61ee9a4de9a",
+      "tree_sha256": "e3b89f8329c912f76c8762408325ac2aef5c720b9ef39eebab7767c2ad460c71"
+    },
+    {
+      "name": "ComfyUI-GGUF",
+      "repository": "city96/ComfyUI-GGUF",
+      "revision": "4dfc025e4be06ba9c210bd1189546f7af67f445d",
+      "url": "https://codeload.github.com/city96/ComfyUI-GGUF/zip/4dfc025e4be06ba9c210bd1189546f7af67f445d",
+      "bytes": 42093,
+      "sha256": "5b549a094dff9db0aa8d0a0aaf20d632ee1e2d7192309d10527a25c59d286355",
+      "tree_sha256": "327300fcebc386a3ca97254ff48b1f87f8a4de9fed1aa72efa9cdbc67ec3227f"
+    }
+  ],
+  "converted": [
+    {
+      "path": "models/VecShape_int8/config.json",
+      "sha256": "b1a5b5d1e10a321c414ce6fc080323e65f4b5cb57e8856cf7cd1c930f6e16809",
+      "bytes": 40
+    },
+    {
+      "path": "models/VecShape_int8/dit/config.json",
+      "sha256": "8438768b6fb2989292e73d51f147c9f896e890541a0b50d823839d47f51405f8",
+      "bytes": 113
+    },
+    {
+      "path": "models/VecShape_int8/dit/model.safetensors",
+      "sha256": "85b998bafffb728308ab6fc5a2e9ed7126356f893366844eea97b9df1540dcda",
+      "bytes": 3772747600
+    },
+    {
+      "path": "models/VecShape_int8/LICENSE",
+      "sha256": "348c7bf68137381be36ac3876daf2db55a8cd51a393fef0c8e5558962481f3d2",
+      "bytes": 1078
+    },
+    {
+      "path": "models/VecShape_int8/model_index.json",
+      "sha256": "a3d71341282319ac7159f1a17f9d9c26938ddf24747ca2c0135cc9182f74eae8",
+      "bytes": 294
+    },
+    {
+      "path": "models/VecShape_int8/quantization.json",
+      "sha256": "b3a7795ad9b94a7f6eff4b6a208b3928f5363d0635ae7527560e9e513b61e3aa",
+      "bytes": 177
+    },
+    {
+      "path": "models/VecShape_int8/vea/config.json",
+      "sha256": "34f6d1da1ae072371d4240d2b4af54cdba4b196adeb55ccd19e57c19cf8a1fd2",
+      "bytes": 498
+    },
+    {
+      "path": "models/VecShape_int8/vea/model.safetensors",
+      "sha256": "dc47f1fef2af60aa058cdddca4273f63b73132af0c88a81b5ec722c47196bfd0",
+      "bytes": 1191178916
+    }
+  ]
+}

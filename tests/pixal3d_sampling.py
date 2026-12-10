@@ -17,9 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from generation_options import DEFAULT_GENERATION, DEFAULT_PROFILE, normalize_options, options_for_job
-from pixal3d_runtime import SINGLE_IMAGE_MARKER, runtime_status, single_image_marker, source_path
+from native_recovery import binding
+from pixal3d_runtime import (SINGLE_IMAGE_MARKER, TURNAROUND_RECIPE, runtime_status, single_image_marker,
+                            source_path, validate_turnaround_views)
 from pixal3d_worker import (GEOMETRY_CHECKPOINT_MARKER, NafFeatureViews, PixalTiming, generate_source,
-                            prepared_single_view, prepared_views, sampling_options, save_geometry_checkpoint)
+                            multiview_geometry_recipe, prepared_single_view, prepared_views, sampling_options,
+                            save_geometry_checkpoint)
 from reference_preparation import frame_pixal_single
 from workflow_previews import SIZE, baked_color_atlas
 
@@ -54,6 +57,24 @@ assert {k: v for k, v in current.items() if k != 'shape_high'} == {
     k: v for k, v in legacy.items() if k != 'shape_high'
 }
 assert options == original
+orbit = [dict(role=role, azimuth=angle) for role, angle in
+         [('front', 0), ('left', 90), ('back', 180), ('right', -90)]]
+test_settings = dict(views=orbit, seed=42, settings_version=4)
+candidate_settings = dict(test_settings, pixal3d_recipe=TURNAROUND_RECIPE)
+assert binding(candidate_settings) != binding(test_settings)
+_, old_options, old_sampling = multiview_geometry_recipe(test_settings)
+_, new_options, new_sampling = multiview_geometry_recipe(candidate_settings)
+assert 'pixal3d_recipe' not in old_options and new_options['pixal3d_recipe'] == TURNAROUND_RECIPE
+assert old_sampling['shape_high'] == dict(steps=20, seed=42)
+assert [new_sampling[key] for key in ('structure', 'shape_low', 'shape_high')] == [
+    dict(steps=12, seed=60), dict(steps=20, seed=47), dict(steps=12, seed=44)]
+for invalid in [orbit[:2], [orbit[0], dict(role='left', azimuth=40), *orbit[2:]]]:
+    try:
+        validate_turnaround_views(invalid)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('An uncalibrated turnaround was accepted')
 custom = sampling_options({**options, 'shape_steps': 28, 'texture_seed': 100}, 2**31 - 1, 3)
 assert custom['shape_high']['steps'] == custom['shape_low']['steps'] == 28
 assert custom['structure']['seed'] == 13

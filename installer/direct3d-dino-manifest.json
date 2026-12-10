@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "upstream": "facebook/dinov3-vith16plus-pretrain-lvd1689m",
+  "upstream_revision": "c807c9eeea853df70aec4069e6f56b28ddc82acc",
+  "repository": "Yoslo59/TRELLIS-Studio-models",
+  "revision": "e50e0f28e22768a56abb5369a2d3265483297172",
+  "directory": "direct3d-v3/image_encoder",
+  "files": [
+    {"name": "LICENSE.md", "bytes": 7503, "sha256": "25d122eb8f5b880fd23c736fb6ea8018ee45c12237e00b8a86d14c653904999e"},
+    {"name": "config.json", "bytes": 744, "sha256": "35770e98e425c9383534bcbfa7f3b7a3cb1d943f6d26a37d7d19fea0735eab57"},
+    {"name": "preprocessor_config.json", "bytes": 585, "sha256": "960c41d1f3a7778b936365769a2d90550b318a6c0a53a0296957adacfe5e0dd7"},
+    {"name": "model.safetensors", "bytes": 3362432800, "sha256": "3e1d4d18b9bfa9f28fad8e9de6a783f1313532d3460efa4cd0b12521d81d1a4d"}
+  ]
+}

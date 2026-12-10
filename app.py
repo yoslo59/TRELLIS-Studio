@@ -33,13 +33,18 @@ from studio_import import FORMATS, MAX_BYTES, find_blender, validate_glb, copy_v
 from animation_edits import recover as recover_animation
 from glb_data import media as model_media
 from library_actions import validate_metadata,validate_ids
-from pixal3d_runtime import VIEW_FILES, runtime_status as pixal3d_runtime_status
+from pixal3d_runtime import (VIEW_FILES, runtime_status as pixal3d_runtime_status, turnaround_description, turnaround_resolution,
+                             validate_turnaround_profile, validate_turnaround_views)
 from reference_preparation import (BackgroundRemovalError, PREPARED_VIEWS, parse_reference_edits,
                                    prepare_references, premultiplied_rgb)
 from rig_refinement_api import KIND as RIG_REFINEMENT
 from wtivo_runtime import wtivo_capability
 from hi3d_runtime import hi3d_status
 from workflow_previews import FILES as WORKFLOW_PREVIEW_FILES, available_previews, hi3d_available_previews
+from workflow_previews import game_available_previews
+from split_character import PROFILE_ID as CHARACTER_PART_PROFILE
+import direct3d_candidates as direct3d
+from direct3d_inputs import REFERENCE_FILES as DIRECT3D_FILES
 
 ROOT = Path(__file__).resolve().parent
 PIXAL_CHARACTER_PROFILE = dict(id='character_pixal', name='Character · Pixal3D',
@@ -217,7 +222,9 @@ def job_record(folder):
         data['geometry_stages'] = read_stages(folder)
         data['generation_support'] = dict(available=support_available(folder),
                                           url=f'/api/jobs/{folder.name}/support')
-        if settings.get('workflow_id') in HI3D_COMFY_PROFILES:
+        if settings.get('workflow_id') in direct3d.PROFILES:
+            data['workflow_previews'] = direct3d.available_previews(folder, settings['workflow_id'])
+        elif settings.get('workflow_id') in HI3D_COMFY_PROFILES:
             data['workflow_previews'] = hi3d_available_previews(folder, settings['workflow_id'])
         elif settings.get('engine') == 'pixal3d':
             data['workflow_previews'] = [preview for preview in available_previews(folder)
@@ -227,6 +234,8 @@ def job_record(folder):
             stages['texture'] = 'hd-ultratex' if settings.get('texture_method') == 'ultratex' else '25'
             if settings.get('view_mode') == 'multi':
                 stages['pixal3d'] = 'pixal'
+            if settings.get('pixal3d_recipe'):
+                stages.update({'17': 'pixal', 'reference': '12'})
             data['workflow_previews'] = []
             for preview in available_previews(folder):
                 source_stage = preview['stage']
@@ -235,9 +244,8 @@ def job_record(folder):
                     if source_stage == 'texture':
                         entry['group'] = 'Baked atlas'
                     data['workflow_previews'].append(entry)
-        elif settings.get('workflow_id') == 'game_asset_native' and settings.get('view_mode') == 'multi':
-            data['workflow_previews'] = [dict(preview, stage='pixal') for preview in available_previews(folder)
-                                         if preview['stage'] == 'pixal3d']
+        elif settings.get('workflow_id') == 'game_asset_native':
+            data['workflow_previews'] = game_available_previews(folder, settings.get('view_mode'))
         data['media'] = (model_media(folder/'model.glb') if not finalizing and prepared_output_ready(settings, data)
                          else dict(available=False, animated=False, clips=0, bones=0))
         if data['state'] == 'done' and data['media'].get('available'):
@@ -444,6 +452,8 @@ def installation_observations():
     observe('hi3d', lambda: hi3d_status(ROOT), 'available')
     from hi3d_comfy import runtime_status as comfy_hi3d_status
     observe('comfy-hi3d', lambda: comfy_hi3d_status('hi3d_comfy_1024'), 'available')
+    from direct3d_runtime import runtime_status as direct3d_component_status
+    observe('direct3d', lambda: direct3d_component_status('direct3d_max_detail', root=ROOT), 'available')
     from studio_import import find_blender as component_blender
     observations['blender'] = dict(ready=bool(component_blender()), reason='Configure a compatible Blender executable.')
     observe('multiview-texture', multiview_texture_capability, 'available')
@@ -1049,6 +1059,20 @@ def profiles_list():
 def profile_response(profile, descriptions, availability):
     settings = profile['settings']
     preset = settings['preset']
+    if preset in direct3d.PROFILES:
+        if preset not in descriptions:
+            graph = direct3d.schema(preset)
+            descriptions[preset] = dict(advanced=graph['stages'], topology=graph['topology'],
+                                        **workflow_capability(preset))
+        options = direct3d.settings(preset, saved=settings.get('workflow_options'))
+        summary = direct3d.summary(preset, options)
+        multi = preset == direct3d.MULTIVIEW
+        descriptor = dict(**descriptions[preset], label=direct3d.PROFILES[preset], experimental=True,
+                          direct3d_inputs=list(direct3d.input_roles(preset)), multiview_only=multi, custom_profiles=True,
+                          direct3d_nodes=direct3d.visual_nodes(preset), resolution=summary['resolution'],
+                          texture_size=summary['texture_size'], target_faces=summary['triangles'])
+        return {**profile, 'workflow': descriptor, 'settings': {**settings, **summary,
+                'multiview_only': multi, 'workflow_options': options}}
     if preset in HI3D_COMFY_PROFILES:
         if preset not in availability:
             availability[preset] = workflow_capability(preset)
@@ -1091,21 +1115,29 @@ def profile_response(profile, descriptions, availability):
                 mask_capability = texture_mask_status()
                 if not mask_capability['available']:
                     workflow.update(mask_capability)
-        if profile['id'] == CHARACTERS_PROFILE:
+        if profile['id'] in (CHARACTERS_PROFILE, CHARACTER_PART_PROFILE):
             from copy import deepcopy
             workflow['advanced'] = deepcopy(workflow['advanced'])
             for stage in workflow['advanced']:
                 for field in stage['fields']:
                     field['default'] = options[stage['id']][field['name']]
         if settings.get('multiview_only'):
-            settings['geometry_resolution'] = settings['resolution'] = workflow['resolution'] = 1024
+            variant = settings.get('pixal3d_recipe')
+            settings['geometry_resolution'] = settings['resolution'] = workflow['resolution'] = turnaround_resolution(variant)
+            if variant:
+                workflow.update(pixal3d_recipe=variant, experimental=True,
+                                label=f"Pixal3D {settings['resolution']} · UltraTex {settings['texture_size'] // 1024}K")
             workflow['multiview_only'] = True
             from copy import deepcopy
             workflow['advanced'] = deepcopy(workflow['advanced'])
             for stage in workflow['advanced']:
+                if variant and stage['id'] == '44':
+                    stage['pixal3d_recipe'] = variant
                 for field in stage['fields']:
                     if profile['builtin']:
                         field['default'] = options[stage['id']][field['name']]
+                    if variant and stage['id'] == '25' and field['name'] == 'texture_method':
+                        field.update(default='ultratex', locked=True)
                     if stage['id'] == '44' and field['name'] == 'geometry_backend':
                         field['default'] = 'pixal3d'
                         field['locked'] = True
@@ -1128,7 +1160,9 @@ def profile_response(profile, descriptions, availability):
         settings.update(texture_method=defaults['texture_method'], texture_size=size)
         workflow['texture_size'] = size
     description = profile.get('description', STANDALONE_PROFILES[preset]['description'])
-    if preset == 'game_asset_native' and settings.get('multiview_only'):
+    if settings.get('pixal3d_recipe'):
+        description = turnaround_description(settings['resolution'], settings['triangles'], settings['texture_size'])
+    elif preset == 'game_asset_native' and settings.get('multiview_only'):
         description = ('Experimental: 2–4 views guide Pixal3D geometry at 1024. '
                        f"QuadDC {options['325']['resolution']}, WTiVo {options['327']['input_res']}/{options['327']['final_res']}, "
                        f"UltraTex color/metal-roughness views {options['358']['view_resolution']}/{options['364']['view_resolution']} px, "
@@ -1142,6 +1176,9 @@ def low_poly_allowed():
 
 
 def workflow_capability(profile_id, backend=None, texture_method=None, *, view_mode='single'):
+    if profile_id in direct3d.PROFILES:
+        from direct3d_runtime import runtime_status
+        return runtime_status(profile_id)
     if profile_id == 'hi3d_comfy_lowpoly_1024' and not low_poly_allowed():
         return dict(available=False, reason='The Low Poly prototype is available to the Studio administrator only.')
     if profile_id in HI3D_COMFY_PROFILES:
@@ -1190,6 +1227,12 @@ def workflow_advanced_capabilities(profile_id, stages):
 
 
 def require_workflow_options(profile_id, options, *, view_mode='single'):
+    if profile_id in direct3d.PROFILES:
+        direct3d.settings(profile_id, options)
+        capability = workflow_capability(profile_id)
+        if not capability['available']:
+            raise HTTPException(503, capability['reason'])
+        return
     if profile_id in HI3D_COMFY_PROFILES:
         try:
             hi3d_workflow_settings(profile_id, options)
@@ -1229,6 +1272,8 @@ def require_workflow_options(profile_id, options, *, view_mode='single'):
 
 def new_workflow_options(profile_id, overrides, *, saved=None, view_mode='single'):
     """Use local defaults for new submissions and saved settings for named recipes."""
+    if profile_id in direct3d.PROFILES:
+        return direct3d.settings(profile_id, overrides, saved=saved)
     if profile_id in HI3D_COMFY_PROFILES:
         if view_mode != 'single':
             raise ValueError('This Hi3D workflow uses one reference image.')
@@ -1244,7 +1289,7 @@ def new_workflow_options(profile_id, overrides, *, saved=None, view_mode='single
 
 
 async def save_profile(request, identifier=None):
-    if identifier in GENERATION_PRESETS or identifier in WORKFLOW_PROFILES or identifier in (DETAIL_STUDY, CHARACTERS_PROFILE) or identifier in NATIVE_MULTIVIEW_PROFILES:
+    if identifier in GENERATION_PRESETS or identifier in WORKFLOW_PROFILES or identifier in (DETAIL_STUDY, CHARACTERS_PROFILE, CHARACTER_PART_PROFILE) or identifier in NATIVE_MULTIVIEW_PROFILES:
         raise HTTPException(403, 'This built-in profile is protected. Save a custom copy instead.')
     async with LOCK:
         try:
@@ -1264,7 +1309,7 @@ async def update_profile(identifier: str, request: Request):
 
 @app.delete('/api/profiles/{identifier}')
 async def delete_profile(identifier: str):
-    if identifier in GENERATION_PRESETS or identifier in WORKFLOW_PROFILES or identifier in (DETAIL_STUDY, CHARACTERS_PROFILE) or identifier in NATIVE_MULTIVIEW_PROFILES:
+    if identifier in GENERATION_PRESETS or identifier in WORKFLOW_PROFILES or identifier in (DETAIL_STUDY, CHARACTERS_PROFILE, CHARACTER_PART_PROFILE) or identifier in NATIVE_MULTIVIEW_PROFILES:
         raise HTTPException(403, 'This built-in profile is protected.')
     async with LOCK:
         try:
@@ -1737,7 +1782,7 @@ async def generate_multiview(
     left_image: Annotated[UploadFile | None, File()] = None,
     back_image: Annotated[UploadFile | None, File()] = None,
     right_image: Annotated[UploadFile | None, File()] = None,
-    side_angle: Annotated[int, Form()] = 40,
+    side_angle: Annotated[int | None, Form()] = None,
     profile_id: Annotated[str, Form()] = 'character_pixal',
     name: Annotated[str, Form()] = 'Character',
     height_m: Annotated[float, Form()] = 1.7,
@@ -1767,6 +1812,23 @@ async def generate_multiview(
         if saved_profile is None:
             raise HTTPException(400, 'Unknown generation profile. Choose a profile advertised by Studio.')
         saved_recipe = saved_profile['settings']
+        if saved_recipe['preset'] in direct3d.PROFILES:
+            workflow_id = saved_recipe['preset']
+            if workflow_id != direct3d.MULTIVIEW or side_angle not in (None, 90) or preset not in ('', workflow_id):
+                raise HTTPException(400, 'Direct3D Multiview needs four orthogonal references.')
+            if (triangles or texture_size or texture_method is not None or keep_finishing_source is not None or
+                    any((repair_surface, hd_reconstruction, reproject_face, master_finishing, reference_edits))):
+                raise HTTPException(400, 'Use the Direct3D graph to set generation parameters.')
+            try:
+                if len(workflow_options) > 24000:
+                    raise ValueError('Workflow settings are too large.')
+                options = direct3d.settings(workflow_id, json.loads(workflow_options or '{}'), saved=saved_recipe['workflow_options'])
+            except (TypeError, ValueError, OverflowError) as error:
+                raise HTTPException(400, str(error)) from error
+            return await generate_workflow(image, workflow_id, options=options, name=name, height_m=height_m,
+                asset_type=asset_type, reference_prompt=reference_prompt, parent_id=parent_id, queue_only=True,
+                queue_priority=queue_priority, queue_hold=False, profile=saved_profile,
+                direct_uploads=dict(left=left_image, back=back_image, right=right_image))
         if saved_recipe['preset'] in WORKFLOW_PROFILES:
             workflow_id = saved_recipe['preset']
             if (workflow_id not in STANDALONE_PROFILES
@@ -1776,6 +1838,8 @@ async def generate_multiview(
                     or keep_finishing_source is not None or any((repair_surface, hd_reconstruction, reproject_face,
                                                                 master_finishing))):
                 raise HTTPException(400, 'Use the saved workflow settings for the selected native copy.')
+            if side_angle is None:
+                side_angle = 90 if saved_recipe.get('pixal3d_recipe') else 40
             if side_angle not in (40, 90) or not 0 <= seed <= 2147483647:
                 raise HTTPException(400, 'Invalid Pixal3D Multi-view settings.')
             if not any((left_image, back_image, right_image)):
@@ -1799,6 +1863,8 @@ async def generate_multiview(
         profile.pop('retexture_after_refinement', None)
     if workflow_options:
         raise HTTPException(400, 'Choose a native multi-view profile for workflow settings.')
+    if side_angle is None:
+        side_angle = 40
     preset = preset or profile.get('preset', profile['id'])
     if preset == FIGURE_MASTER:
         raise HTTPException(400, 'Figure Master uses TRELLIS.2 Single image. Choose another profile for Pixal3D.')
@@ -1908,13 +1974,26 @@ async def generate_multiview(
 
 async def generate_workflow(image, workflow_id, *, options, name, height_m, asset_type, reference_prompt,
                             parent_id, queue_only, queue_priority, queue_hold, profile=None, extra_views=(),
-                            side_angle=40, seed=42, reference_edits=''):
-    if profile and profile.get('settings', {}).get('multiview_only') and not any(extra_views):
+                            side_angle=40, seed=42, reference_edits='', direct_uploads=None):
+    direct = workflow_id in direct3d.PROFILES
+    if direct:
+        expected = set(direct3d.input_roles(workflow_id)) - {'front'}
+        if expected != {role for role, upload in (direct_uploads or {}).items() if upload}:
+            raise HTTPException(400, 'Required Direct3D references: ' + ', '.join(direct3d.input_roles(workflow_id)) + '.')
+    if not direct and profile and profile.get('settings', {}).get('multiview_only') and not any(extra_views):
         raise HTTPException(400, 'This profile needs a front image and at least one side or back image. Use Multi-view.')
     if (not 0.01 <= height_m <= 100 or asset_type not in ASSET_TYPES or len(name) > 80
             or len(reference_prompt) > 6000 or not -2 <= queue_priority <= 2):
         raise HTTPException(400, 'Invalid generation settings.')
     if extra_views:
+        variant = profile['settings'].get('pixal3d_recipe') if profile else None
+        try:
+            validate_turnaround_profile(variant, workflow_id, options, True)
+            if variant:
+                roles = ['front'] + [role for role, upload in zip(('left', 'back', 'right'), extra_views) if upload]
+                validate_turnaround_views(multiview_cameras(roles, side_angle))
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
         require_workflow_options(workflow_id, options, view_mode='multi')
     else:
         require_workflow_options(workflow_id, options)
@@ -1929,14 +2008,29 @@ async def generate_workflow(image, workflow_id, *, options, name, height_m, asse
                     pipeline_type=workflow_id, height_m=height_m, asset_type=asset_type,
                     workflow_options=options,
                     settings_version=4, created=time.time(),
-                    **(hi3d_workflow_summary(workflow_id, options) if workflow_id in HI3D_COMFY_PROFILES else
+                    **(direct3d.summary(workflow_id, options) if direct else
+                       hi3d_workflow_summary(workflow_id, options) if workflow_id in HI3D_COMFY_PROFILES else
                        workflow_summary(workflow_id, options, view_mode='multi' if extra_views else 'single')))
+    originals = {}
+    if direct:
+        names = {'front': filename}
+        for role, upload in direct_uploads.items():
+            decoded, payload, suffix = await read_generation_image(upload, restrict_formats=True, preserve_original=True)
+            if decoded.getchannel('A').getextrema()[1] == 0:
+                raise HTTPException(400, 'The ' + role + ' reference is fully transparent.')
+            names[role] = 'workflow-' + role + suffix
+            originals[names[role]] = payload
+        settings.update(direct3d_inputs=names, direct3d_nodes=direct3d.visual_nodes(workflow_id),
+                        experimental=True, view_mode='multi' if workflow_id == direct3d.MULTIVIEW else 'single')
     sources = {'front': source}
     frames = {}
     if extra_views:
         sources.update(await reference_sources((None, *extra_views), 'pixal3d'))
+        resolution = turnaround_resolution(variant)
         settings.update(view_mode='multi', views=multiview_cameras(sources, side_angle), side_angle=side_angle,
-                        seed=seed, resolution=1024, geometry_resolution=1024, generation_options=dict(PIXAL_CHARACTER_OPTIONS))
+                        seed=seed, resolution=resolution, geometry_resolution=resolution, generation_options=dict(PIXAL_CHARACTER_OPTIONS))
+        if variant:
+            settings.update(pixal3d_recipe=variant, experimental=True)
         if workflow_id == 'game_asset_native':
             settings['experimental'] = True
         if reference_edits:
@@ -1954,6 +2048,8 @@ async def generate_workflow(image, workflow_id, *, options, name, height_m, asse
         with TemporaryDirectory(prefix='.workflow-generation-', dir=OUTPUT) as staging:
             staged = Path(staging)
             (staged / filename).write_bytes(content)
+            for other_name, payload in originals.items():
+                (staged / other_name).write_bytes(payload)
             for role, reference in sources.items():
                 reference.save(staged / VIEW_FILES[role])
             for role, frame in frames.items():
@@ -1991,19 +2087,38 @@ async def generate(image: UploadFile = File(...), name: str = Form('Object'), pr
                    retexture_after_refinement: Annotated[bool, Form()] = False,
                    multiview_texture_refinement: Annotated[bool | None, Form()] = None,
                    texture_method: Annotated[str | None, Form()] = None,
-                   workflow_options: Annotated[str, Form()] = ''):
+                   workflow_options: Annotated[str, Form()] = '',
+                   clay_image: Annotated[UploadFile | None, File()] = None):
     if WORKSPACE_CONFIG:
         queue_only = True
     profile = None
-    if profile_id.startswith('user_') or profile_id in NATIVE_MULTIVIEW_PROFILES or profile_id == CHARACTERS_PROFILE:
+    if profile_id.startswith('user_') or profile_id in NATIVE_MULTIVIEW_PROFILES or profile_id in (CHARACTERS_PROFILE, CHARACTER_PART_PROFILE):
         try: profile = next((p for p in PROFILES.list() if p['id'] == profile_id), None)
         except ValueError as error: raise HTTPException(422, str(error)) from error
         if profile is None: raise HTTPException(400, 'Profile not found; reload profiles.')
     workflow_id = profile_id if profile_id in WORKFLOW_PROFILES else preset if preset in WORKFLOW_PROFILES else None
-    custom_workflow = profile is not None and (profile['settings']['preset'] in STANDALONE_PROFILES
-                                              or profile['settings']['preset'] in HI3D_COMFY_PROFILES)
+    custom_workflow = profile is not None and profile['settings']['preset'] in WORKFLOW_PROFILES
     if custom_workflow:
         workflow_id = profile['settings']['preset']
+    if clay_image is not None and workflow_id not in direct3d.PROFILES:
+        raise HTTPException(400, 'A clay reference requires a Direct3D profile.')
+    if workflow_id in direct3d.PROFILES:
+        if (workflow_id == direct3d.MULTIVIEW or reference_edits or advanced_settings not in ('', '{}')
+                or seed is not None or triangles or texture_size or resolution is not None or texture_method is not None
+                or not remove_bg or engine != 'trellis2' or master_finishing or keep_finishing_source
+                or any((repair_surface, hd_reconstruction, reproject_face, retexture_after_refinement, multiview_texture_refinement))
+                or preset not in (DEFAULT_PROFILE, workflow_id) or (profile_id and not custom_workflow and profile_id != workflow_id)):
+            raise HTTPException(400, 'Choose the Direct3D input mode and use its graph settings.')
+        try:
+            if len(workflow_options) > 24000:
+                raise ValueError('Workflow settings are too large.')
+            options = direct3d.settings(workflow_id, json.loads(workflow_options or '{}'),
+                                       saved=profile['settings'].get('workflow_options') if profile else None)
+        except (ValueError, TypeError, OverflowError) as error:
+            raise HTTPException(400, str(error)) from error
+        return await generate_workflow(image, workflow_id, options=options, name=name, height_m=height_m,
+            asset_type=asset_type, reference_prompt=reference_prompt, parent_id=parent_id, queue_only=queue_only,
+            queue_priority=queue_priority, queue_hold=queue_hold, profile=profile, direct_uploads=dict(clay=clay_image))
     if workflow_id:
         if workflow_id in COMFY_PROFILES and workflow_id not in HI3D_COMFY_PROFILES:
             raise HTTPException(409, 'Choose a current generation profile in Studio.')
@@ -2324,11 +2439,14 @@ async def files(identifier: str, filename: str):
         name=json.loads((folder/'settings.json').read_text(encoding='utf-8'))['name']
         return FileResponse(folder/'Blender.zip',filename='TRELLIS-'+name+'-Blender.zip',media_type='application/zip',
                             background=BackgroundTask(EXPORTING.discard,identifier))
-    if filename not in (*REFERENCE_FILES,*PREPARED_VIEWS.values(),*COMFY_INPUT_FILES,*WORKFLOW_PREVIEW_FILES,'geometry-stages.json','reference-preparation.json','conditioning.png','model.glb','model.stl','print-report.json','Unity.zip','Blender.zip','settings.json','result.json','heightmap.png','heightmap.raw','original.glb','original.fbx','original.obj','original.stl','original.ply') or not (folder / filename).exists():
+    if filename not in (*REFERENCE_FILES,*PREPARED_VIEWS.values(),*COMFY_INPUT_FILES,*DIRECT3D_FILES,*WORKFLOW_PREVIEW_FILES,'geometry-stages.json','reference-preparation.json','conditioning.png','model.glb','model.stl','print-report.json','Unity.zip','Blender.zip','settings.json','result.json','heightmap.png','heightmap.raw','original.glb','original.fbx','original.obj','original.stl','original.ply') or not (folder / filename).exists():
         raise HTTPException(404)
     if filename in (*WORKFLOW_PREVIEW_FILES, 'geometry-stages.json', 'reference-preparation.json') and (folder / filename).is_symlink():
         raise HTTPException(404)
     settings = json.loads((folder/'settings.json').read_text(encoding='utf-8'))
+    if filename in DIRECT3D_FILES and (settings.get('workflow_id') not in direct3d.PROFILES
+            or filename not in settings.get('direct3d_inputs', {}).values() or (folder / filename).is_symlink()):
+        raise HTTPException(404)
     if filename in COMFY_INPUT_FILES and (settings.get('workflow_id') not in WORKFLOW_PROFILES
             or settings.get('workflow_input') != filename or (folder / filename).is_symlink()):
         raise HTTPException(404)

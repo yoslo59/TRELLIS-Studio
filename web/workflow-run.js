@@ -6,7 +6,8 @@ import {icon} from './card-menu.js';
 import {generationSupportDownload} from './diagnostics.js?v=hd-generation-support';
 import {hi3dWorkflows, isHi3dWorkflow, hi3dRunningNode} from './hi3d-workflow.js?v=hi3d-previews-1';
 
-const nativeProfiles = ['game_asset_native', 'high_detail_native', ...hi3dWorkflows];
+const nativeProfiles = ['game_asset_native', 'high_detail_native', 'direct3d_max_detail', 'direct3d_multiview',
+  'direct3d_low_poly', ...hi3dWorkflows];
 // Retired recipes remain valid for saved jobs and API requests, including the
 // historical API default. Their graphs use the same standard worker stages.
 const standardProfiles = ['game_d', 'high_detail', 'figure_master', 'humanoid_experimental',
@@ -85,7 +86,21 @@ const highDetailPixalStages = [
   [/^(Loading native (structure_model|img2shape)|Loading Pixal3D model|Sampling the (sparse structure|first shape latent|high-resolution shape)|Decoding the (sparse structure|high-resolution surface)|Subdividing the shape latent|Building Pixal3D volume|Reconstructing Pixal3D geometry|Saving decoded Pixal3D geometry|Pixal3D multi-view geometry ready)/, 'pixal'],
 ];
 
+const turnaroundStages = [
+  [/^(Preparing (the )?Pixal3D reference|Encoding Pixal3D reference)/, 'turn-cameras'],
+  [/^Loading Pixal3D model$/, 'turn-checkpoint'],
+  [/^(Sampling Pixal3D turnaround structure|Building Pixal3D volume)$/, 'turn-structure'],
+  [/^Sampling Pixal3D turnaround shape at 512$/, 'turn-low'],
+  [/^Upsampling Pixal3D turnaround shape to 1536$/, 'turn-upsample'],
+  [/^Sampling Pixal3D turnaround shape at 1536$/, 'turn-high'],
+  [/^(Decoding Pixal3D turnaround surface|Saving decoded Pixal3D geometry|Pixal3D multi-view geometry ready)$/, 'pixal'],
+];
+
 function reportNode(settings, {stage = '', progress}) {
+  if (settings.direct3d_nodes) {
+    if (/^(Writing the Studio GLB|Finalizing model)/.test(stage)) return settings.direct3d_nodes.output;
+    return /^Direct3D · (\d+) · /.exec(stage)?.[1] ?? null;
+  }
   if (isHi3dWorkflow(workflowId(settings))) return hi3dRunningNode(stage);
   if (/^(Finalizing model|Writing the Studio GLB)/.test(stage)) return 'export';
   if (settings.workflow_id === 'game_asset_native') {
@@ -119,6 +134,7 @@ function reportNode(settings, {stage = '', progress}) {
       'Baking TRELLIS.2 vertex materials'].includes(stage)) return '25';
     if (stage === 'Packaging the mesh and its UV atlas') return textureMethod(settings) === 'ultratex' ? '25' : 'export';
     if (/UltraTex|^(Preparing (mr|albedo) at|mr |albedo )/.test(stage)) return 'hd-ultratex';
+    if (settings.pixal3d_recipe === 'turnaround_1536_v1') return match(turnaroundStages, stage);
     if (geometryBackend(settings) === 'pixal3d' || settings.view_mode === 'multi') return match(highDetailPixalStages, stage);
     return null;
   }

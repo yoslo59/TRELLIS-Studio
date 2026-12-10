@@ -68,8 +68,18 @@
   <button id="cropReference" type="button" class="reference-crop-entry" aria-label="Crop reference" title="Crop reference" hidden disabled><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v15h15M3 6h15v15M10 14 21 3"/></svg></button>
   <button type="button" class="reference-slot-remove" aria-label="Remove main reference" title="Remove main reference" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#close"/></svg></button>
 </div>
+<fieldset id="directClayField" class="mode-fields" hidden disabled>
+  <legend class="sr-only">Clay geometry reference</legend>
+  <div class="reference-slot reference-slot-extra" data-reference-slot="clay">
+    <label class="reference-slot-picker"><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Add clay geometry reference"><img alt="Clay geometry reference" hidden><span class="reference-slot-placeholder" data-slot-prompt><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#camera"/></svg></span><strong>Clay reference</strong></label>
+    <button type="button" class="reference-slot-remove" aria-label="Remove clay reference" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#close"/></svg></button>
+  </div>
+</fieldset>
+<p id="directInputHint" class="hint" aria-live="polite" hidden></p>
 <fieldset id="supplementalViews" class="mode-fields" hidden disabled>
     <legend class="sr-only">Additional references</legend>
+    <button id="pickTurnaroundSheet" type="button" class="secondary">Import four-view sheet</button>
+    <input id="turnaroundSheetFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
     <div class="multiview-slots">
       <div class="reference-slot reference-slot-extra" data-reference-slot="left">
         <label class="reference-slot-picker"><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Add left reference"><img alt="Left reference preview" hidden><span class="reference-slot-placeholder" data-slot-prompt><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#camera"/></svg></span><strong>Left</strong></label>

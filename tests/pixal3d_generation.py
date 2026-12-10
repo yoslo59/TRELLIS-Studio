@@ -296,6 +296,25 @@ app.SERVER.run()
             assert builtin_settings['view_mode'] == 'multi' and len(builtin_settings['views']) == 4
             assert builtin_settings['workflow_options']['22']['target_face_num'] == 1750000
             assert builtin_settings['texture_method'] == 'ultratex' and builtin_settings['texture_size'] == 2048
+            turnaround_id = 'high_detail_pixal3d_turnaround'
+            turnaround = next(p for p in catalogue['profiles'] if p['id'] == turnaround_id)
+            assert turnaround['workflow']['resolution'] == 1536 and turnaround['workflow']['experimental']
+            assert turnaround['settings']['texture_size'] == 4096
+            assert turnaround['workflow']['pixal3d_recipe'] == 'turnaround_1536_v1'
+            assert next(stage for stage in turnaround['workflow']['advanced'] if stage['id'] == '44')['pixal3d_recipe'] == 'turnaround_1536_v1'
+            assert all('pixal3d_recipe' not in stage for stage in builtin_multi['workflow']['advanced'])
+            turnaround_request = dict(native_refs, profile_id=turnaround_id)
+            job_id = request('POST', multiview_route, 202, json=turnaround_request).json()['id']
+            recorded = request('GET', '/api/jobs/' + job_id).json()['settings']
+            assert recorded['geometry_resolution'] == 1536 and recorded['texture_size'] == 4096
+            assert recorded['pixal3d_recipe'] == 'turnaround_1536_v1' and recorded['side_angle'] == 90
+            assert [v['azimuth'] for v in recorded['views']] == [0, 90, 180, -90]
+            assert 'pixal3d_recipe' not in builtin_settings
+            request('POST', multiview_route, 400, json={**turnaround_request, 'side_angle': 40})
+            request('POST', multiview_route, 400, json={k: v for k, v in turnaround_request.items()
+                                                        if k != 'right_upload_id'})
+            request('POST', multiview_route, 400, json=dict(turnaround_request,
+                    workflow_options={'25': {'texture_method': 'trellis'}}))
             request('POST', '/api/jobs/' + builtin_job + '/cancel')
             request('POST', multiview_route, 400, json={
                 **native_recipe, 'profile_id': builtin_id,

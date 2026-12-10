@@ -91,6 +91,12 @@ Var ComfyHi3dCheckbox
 Var ComfyHi3dTermsCheckbox
 Var AcceptComfyHi3dTerms
 Var SkipComfyHi3d
+Var InstallDirect3d
+Var Direct3dCheckbox
+Var Direct3dTermsCheckbox
+Var Direct3dSupported
+Var AcceptDirect3dTerms
+Var SkipDirect3d
 Var Hi3dSupported
 Var SkipHi3d
 Var Hi3dCheckbox
@@ -138,6 +144,7 @@ Page custom ShowHardware SaveHardware
 Page custom ShowComponentMode SaveComponentMode
 Page custom ShowNativeWorkflowOptions SaveNativeWorkflowOptions
 Page custom ShowComfyHi3dOptions SaveComfyHi3dOptions
+Page custom ShowDirect3dOptions SaveDirect3dOptions
 Page custom ShowHi3dOptions SaveHi3dOptions
 Page custom ShowMultiviewTextureOptions SaveMultiviewTextureOptions
 Page custom ShowUltraTexOptions SaveUltraTexOptions
@@ -239,6 +246,9 @@ Function .onInit
   StrCpy $InstallStandardAnimations "0"
   StrCpy $AcceptComfyHi3dTerms "0"
   StrCpy $SkipComfyHi3d "0"
+  StrCpy $InstallDirect3d "0"
+  StrCpy $AcceptDirect3dTerms "0"
+  StrCpy $SkipDirect3d "0"
   StrCpy $SkipHi3d "0"
   StrCpy $AcceptHi3dLicenses "0"
   StrCpy $InstallMultiviewTexture "0"
@@ -369,6 +379,8 @@ Function ShowHardware
     ReadINIStr $InstallStandardAnimations "$PLUGINSDIR\preflight.ini" "Plan" "Animations"
     ReadINIStr $InstallComfyHi3d "$PLUGINSDIR\preflight.ini" "Plan" "ComfyHi3D"
     ReadINIStr $AcceptComfyHi3dTerms "$PLUGINSDIR\preflight.ini" "Plan" "ComfyHi3DLicenseAccepted"
+    ReadINIStr $InstallDirect3d "$PLUGINSDIR\preflight.ini" "Plan" "Direct3D"
+    ReadINIStr $AcceptDirect3dTerms "$PLUGINSDIR\preflight.ini" "Plan" "Direct3DLicenseAccepted"
     ReadINIStr $InstallHi3d "$PLUGINSDIR\preflight.ini" "Plan" "Hi3D"
     ReadINIStr $AcceptHi3dLicenses "$PLUGINSDIR\preflight.ini" "Plan" "Hi3DLicenseAccepted"
     ReadINIStr $InstallMultiviewTexture "$PLUGINSDIR\preflight.ini" "Plan" "MultiviewTexture"
@@ -794,6 +806,68 @@ Function SaveComfyHi3dOptions
   ${If} $InstallComfyHi3d == "1"
   ${AndIf} $AcceptComfyHi3dTerms != "1"
     MessageBox MB_ICONEXCLAMATION "Accept the model terms, or clear the optional Hi3D selection." /SD IDOK
+    Abort
+  ${EndIf}
+FunctionEnd
+
+Function Direct3dChoiceChanged
+  ${NSD_GetState} $Direct3dCheckbox $InstallDirect3d
+  EnableWindow $Direct3dTermsCheckbox $InstallDirect3d
+FunctionEnd
+
+Function OpenDirect3dDinoTerms
+  ExecShell "open" "https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md"
+FunctionEnd
+
+Function OpenDirect3dFluxTerms
+  ExecShell "open" "https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B/blob/8e4154e4c94c6eb08644d0761d404e1c28d325c2/LICENSE.md"
+FunctionEnd
+
+Function ShowDirect3dOptions
+  !insertmacro MUI_HEADER_TEXT "Optional Direct3D V3 generation" "Max Detail, four-view reconstruction and Low Poly with UltraTex."
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+  ${NSD_CreateCheckbox} 0 2u 100% 14u "Install Direct3D V3"
+  Pop $Direct3dCheckbox
+  ${NSD_OnClick} $Direct3dCheckbox Direct3dChoiceChanged
+  ${NSD_CreateLabel} 13u 19u -13u 31u "Setup prepares a separate CUDA 12.8 runtime, downloads missing weights into Studio models, and reuses matching installed weights. The profiles use DINOv3 for geometry and FLUX.2 Klein for UltraTex."
+  Pop $0
+  ReadINIStr $Direct3dSupported "$PLUGINSDIR\preflight.ini" "Direct3D" "Supported"
+  ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "Direct3D" "Status"
+  ${NSD_CreateLabel} 13u 53u -13u 25u "$1"
+  Pop $0
+  ${NSD_CreateLink} 13u 81u -13u 12u "Read the DINOv3 model agreement"
+  Pop $0
+  ${NSD_OnClick} $0 OpenDirect3dDinoTerms
+  ${NSD_CreateLink} 13u 95u -13u 12u "Read the FLUX.2 Klein 9B non-commercial terms"
+  Pop $0
+  ${NSD_OnClick} $0 OpenDirect3dFluxTerms
+  ${NSD_CreateCheckbox} 0 111u 100% 22u "I have read and accept the DINOv3 and FLUX.2 Klein 9B model terms."
+  Pop $Direct3dTermsCheckbox
+  ${If} $Direct3dSupported != "1"
+    StrCpy $InstallDirect3d "0"
+    EnableWindow $Direct3dCheckbox 0
+  ${EndIf}
+  ${NSD_SetState} $Direct3dCheckbox $InstallDirect3d
+  ${NSD_SetState} $Direct3dTermsCheckbox $AcceptDirect3dTerms
+  EnableWindow $Direct3dTermsCheckbox $InstallDirect3d
+  nsDialogs::Show
+FunctionEnd
+
+Function SaveDirect3dOptions
+  ${NSD_GetState} $Direct3dCheckbox $InstallDirect3d
+  ${NSD_GetState} $Direct3dTermsCheckbox $AcceptDirect3dTerms
+  StrCpy $SkipDirect3d "0"
+  ${If} $Direct3dSupported == "1"
+  ${AndIf} $InstallDirect3d == "0"
+    StrCpy $SkipDirect3d "1"
+  ${EndIf}
+  ${If} $InstallDirect3d == "1"
+  ${AndIf} $AcceptDirect3dTerms != "1"
+    MessageBox MB_ICONEXCLAMATION "Accept both model agreements or clear the optional Direct3D selection." /SD IDOK
     Abort
   ${EndIf}
 FunctionEnd
@@ -1318,6 +1392,9 @@ Section "${SETUP_NAME}"
   ${If} $InstallComfyHi3d == "1"
     StrCpy $ComponentsArgument "$ComponentsArgument,comfy-hi3d"
   ${EndIf}
+  ${If} $InstallDirect3d == "1"
+    StrCpy $ComponentsArgument "$ComponentsArgument,direct3d"
+  ${EndIf}
   ${If} $ComponentsArgument != ""
     StrCpy $HardwareArguments '-Components "$ComponentsArgument"'
     ${If} $GpuUuid != ""
@@ -1355,6 +1432,12 @@ Section "${SETUP_NAME}"
     StrCpy $HardwareArguments "$HardwareArguments -AcceptComfyHi3dModelLicenses"
   ${ElseIf} $SkipComfyHi3d == "1"
     StrCpy $HardwareArguments "$HardwareArguments -SkipComfyHi3d"
+  ${EndIf}
+  ${If} $InstallDirect3d == "1"
+  ${AndIf} $AcceptDirect3dTerms == "1"
+    StrCpy $HardwareArguments "$HardwareArguments -AcceptDirect3dModelLicenses"
+  ${ElseIf} $SkipDirect3d == "1"
+    StrCpy $HardwareArguments "$HardwareArguments -SkipDirect3d"
   ${EndIf}
   ${If} $InstallMultiviewTexture == "1"
   ${AndIf} $AcceptMultiviewTextureLicenses == "1"

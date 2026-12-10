@@ -51,13 +51,27 @@ HI3D_PREVIEWS = (
       for task, group in ULTRATEX_GROUPS.items() for index, label in ULTRATEX_VIEWS.items()),
     dict(stage='377', file=BASE_COLOR_FILE, label='Baked base color atlas', group='Baked atlas'),
 )
-FILES = tuple(dict.fromkeys(preview['file'] for preview in (*PREVIEWS, *HI3D_PREVIEWS)))
+GAME_PREVIEWS = (
+    dict(stage='decode', file=GEOMETRY_FILE, label='Decoded surface', group='Geometry'),
+    dict(stage='335', file='workflow-game-reduced.png', label='Reduced surface', group='Geometry'),
+    dict(stage='337', file='workflow-game-uv.png', label='Unwrapped surface', group='UV checker'),
+    dict(stage='341', file='workflow-game-normal.png', label='Baked normal map', group='Baked normals'),
+    *(item for item in HI3D_PREVIEWS if item['stage'] in {'375', '358', '364', '377'}),
+)
+FILES = tuple(dict.fromkeys(preview['file'] for preview in (*PREVIEWS, *HI3D_PREVIEWS, *GAME_PREVIEWS))) + (
+    'workflow-direct3d-albedo-views.png',)
 SIZE = 384
 
 
 def available_previews(folder):
     return [preview for preview in PREVIEWS
             if (path := folder / preview['file']).is_file() and not path.is_symlink()]
+
+
+def game_available_previews(folder, view_mode):
+    return [dict(item, stage='pixal') if view_mode == 'multi' and item['stage'] == 'decode' else item
+            for item in GAME_PREVIEWS
+            if (path := folder / item['file']).is_file() and not path.is_symlink()]
 
 
 def hi3d_available_previews(folder, workflow_id):

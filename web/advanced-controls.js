@@ -169,7 +169,7 @@ function mirrorWorkflowField(control, peer) {
   }
 }
 
-export function createWorkflowFields(container, stages, values = {}, {workspace, profileName, topology} = {}) {
+export function createWorkflowFields(container, stages, values = {}, {workspace, profileName, topology, inputNodes} = {}) {
   const id = ++workflowEditorId;
   const controls = new Map();
   const sections = new Map();
@@ -242,7 +242,7 @@ export function createWorkflowFields(container, stages, values = {}, {workspace,
   }
   for (const group of groups) for (const stage of group.stages) groupsByStage.get(stage.id).append(sections.get(stage.id));
   const referenceStage = topology && stages.some(stage => stage.id === '1') ? '1' : 'reference';
-  const media = workspace && createWorkflowVisuals([referenceStage]);
+  const media = workspace && createWorkflowVisuals(inputNodes ? Object.values(inputNodes) : [referenceStage]);
   const graph = workspace && createWorkflowGraph(workspace, groups, profileName, stage => {
     const grid = element('div', 'option-grid workflow-graph-fields');
     if(stage.id==='44'&&stage.fields.some(field=>field.name==='model_format'&&field.locked))grid.append(element('p','hint workflow-model-notice','High Detail uses the pinned TRELLIS.2 GGUF Q4_K_M runtime. More VRAM does not automatically support another model architecture or weight format.'));
@@ -304,7 +304,10 @@ export function createWorkflowFields(container, stages, values = {}, {workspace,
   synchronize();
   return {
     closeGraph() { graph?.close(false); },
-    setReferencePreviews(previews) { media?.update({[referenceStage]: referenceVisuals(previews)}); },
+    setReferencePreviews(previews) {
+      media?.update(inputNodes ? Object.fromEntries(Object.entries(inputNodes).map(([role, node]) =>
+        [node, referenceVisuals(previews.filter(view => view.role === role))])) : {[referenceStage]: referenceVisuals(previews)});
+    },
     read() {
       return Object.fromEntries([...controls].map(([id, entries]) => [id, Object.fromEntries([...entries].map(([field, {control}]) => {
         if (sections.get(id).hidden) return [field.name, field.default];

@@ -181,6 +181,30 @@ def install(app,g):
 
     @router.post('/generations',tags=['Generation'],status_code=202,response_model=JobAccepted,summary='Queue a generation from an uploaded image')
     async def generate(data:Generation):
+        if data.clay_upload_id:
+            import direct3d_candidates as direct3d
+            profile = next((p for p in g['PROFILES'].list() if p['id'] == data.profile_id), None)
+            workflow = profile['settings']['preset'] if profile else None
+            if workflow not in direct3d.PROFILES or workflow == direct3d.MULTIVIEW:
+                raise HTTPException(400, 'A clay reference requires Direct3D Max Detail or Low Poly.')
+            if data.model_fields_set - {'upload_id', 'clay_upload_id', 'profile_id', 'name', 'height_m', 'priority', 'overrides'} or set(data.overrides) - {'workflow_options', 'asset_type', 'reference_prompt', 'parent_id'}:
+                raise HTTPException(400, 'Use the Direct3D graph to set generation parameters.')
+            try:
+                options = direct3d.settings(workflow, data.overrides.get('workflow_options'), saved=profile['settings']['workflow_options'])
+            except (TypeError, ValueError) as error:
+                raise HTTPException(400, str(error)) from error
+            args = {key: data.overrides.get(key, default) for key, default in
+                    (('asset_type', 'object'), ('reference_prompt', ''), ('parent_id', ''))}
+            if any(not isinstance(v, str) for v in args.values()):
+                raise HTTPException(400, 'Invalid generation metadata.')
+            with ExitStack() as stack:
+                files = {}
+                for role, identifier in [('front', data.upload_id), ('clay', data.clay_upload_id)]:
+                    path, entry = upload(identifier, 'image')
+                    files[role] = UploadFile(file=stack.enter_context(path.open('rb')), filename=entry['name'])
+                return accepted(await g['generate_workflow'](files['front'], workflow, options=options, name=data.name,
+                    height_m=data.height_m, profile=profile, queue_priority=data.priority, queue_only=True, queue_hold=False,
+                    direct_uploads={'clay': files['clay']}, **args))
         if set(data.overrides)-{'triangles','texture_size','resolution','remove_bg','advanced_settings','asset_type','reference_prompt','parent_id','keep_finishing_source','repair_surface','hd_reconstruction','workflow_options'}:raise HTTPException(400,'Unsupported recipe override.')
         source,entry=upload(data.upload_id,'image');spec=dict(name=data.name,profile_id=data.profile_id,height_m=data.height_m,priority=data.priority,**data.overrides)
         if 'seed' in data.model_fields_set:
@@ -193,7 +217,7 @@ def install(app,g):
         return accepted(dict(id=result['ids'][0]))
 
     @router.post('/generations/multiview', tags=['Generation'], status_code=202,
-                 response_model=JobAccepted, summary='Queue a multi-view Pixal3D generation')
+                 response_model=JobAccepted, summary='Queue a multi-view Pixal3D or Direct3D generation')
     async def generate_multiview(data: MultiViewGeneration):
         recipe = data.model_dump(exclude={'upload_id', 'left_upload_id', 'back_upload_id',
                                           'right_upload_id', 'priority'}, exclude_none=True)

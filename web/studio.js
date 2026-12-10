@@ -622,10 +622,10 @@ function updateButtons(){
   const resolutions=multiview.usesPixal?[1024]:availableResolutions;
   for(const option of $('textureSize').options)option.disabled=Number(option.value)!==0&&!textures.includes(Number(option.value));
   multiview.sync(budget?.texture_size);
-  const supported=workflow?workflow.available===true&&(!multiview.active||multiview.ready):multiview.ready&&advancedControls.ready&&profileControls?.ready&&profileControls.finishingReady
+  const supported=workflow?workflow.available===true&&(!(multiview.active||multiview.direct3d)||multiview.ready):multiview.ready&&advancedControls.ready&&profileControls?.ready&&profileControls.finishingReady
     && resolutions.includes(budget?.resolution)&&textures.includes(budget?.texture_size);
   $('generate').disabled=!multiview.hasFront||!supported||shutDown||submittingGeneration||restoringReferences;
-  const hideReferencePreview=!!workflow&&!multiview.active;
+  const hideReferencePreview=!!workflow&&(!multiview.active||multiview.direct3d);
   referencePreview.sync(hideReferencePreview||shutDown||submittingGeneration||restoringReferences);
   $('openReferencePreview').hidden=hideReferencePreview;
   if(hideReferencePreview){$('cropReference').hidden=true;$('referenceEditSummary').hidden=true;}
@@ -641,7 +641,10 @@ $('copyReferencePrompt').onclick=async()=>{
   const views=multiview.active
     ? `Create separate front, left, back and right images. Use a straight-on front view, side views ${$('sideAngle').value}° from the front, and a straight-on back view. Keep the same subject, pose, scale, framing, camera height, distance and lighting in every image. Move the camera around the subject on a horizontal arc. Deliver one view per image file.`
     : 'Create one straight-on front view.';
-  const brief=pixal
+  const directBrief=multiview.active
+    ? 'Create four separate matching color references: front, left profile, back and right profile. Keep pose, scale, camera height, framing and lighting consistent.'
+    : 'Create a colored front reference and a matching neutral clay render. Keep exactly the same geometry, pose, scale, camera and framing in both images.';
+  const brief=multiview.direct3d?directBrief:pixal
     ? `${views} Keep the camera level, looking horizontally, with no upward or downward tilt or roll. Centre the complete subject on a plain neutral grey background with space around it. If the subject stands or rests, keep all feet visible and show the intended contact points on a flat surface. Keep thin parts readable. Use soft diffuse light, minimal shadow and readable materials. No surrounding scene, text, logo or multi-view sheet.`
     : 'One complete object fully visible and centred, isolated on a plain neutral grey background, single three-quarter view. Credible construction, readable detail and carefully worked materials. Soft diffuse light and minimal shadow. No surrounding scene, text, logo or multi-view sheet. Keep thin parts readable and show the whole subject without cropping. The grey background is not part of the object.';
   const prompt=`${subject}\n${brief}`;
@@ -671,7 +674,9 @@ $('form').onsubmit=async event=>{
         if(current.has(field))form.set(field,current.get(field));
       }
       if(!profileControls.appendWorkflow(form))return;
-      if(multiview.active){
+      if(multiview.direct3d){
+        multiview.appendRequest(form);
+      }else if(multiview.active){
         if(current.has('seed'))form.set('seed',current.get('seed'));
         multiview.appendRequest(form);
         referencePreview.append(form);
@@ -728,7 +733,7 @@ async function reuseJob(j){
   updateButtons();
   try{
     await multiview.restore(j);
-    referencePreview.restore(s.reference_edits,s.remove_bg);
+    referencePreview.restore(multiview.direct3d?undefined:s.reference_edits,s.remove_bg);
     setMode(false);
     $('parentId').value=j.id;
     $('name').value=(nameOf(j)+' version').slice(0,80);
@@ -736,7 +741,7 @@ async function reuseJob(j){
     $('assetType').value=s.asset_type||'object';
     $('referencePrompt').value=j.metadata?.reference_prompt||'';
     if(profileControls.restoreWorkflow(s)){
-      if(s.view_mode==='multi')$('seed').value=String(s.seed??42);
+      if(s.view_mode==='multi'&&!multiview.direct3d)$('seed').value=String(s.seed??42);
       detailControls.hint();
       $('notice').textContent='Reference and workflow settings restored.';
       return;

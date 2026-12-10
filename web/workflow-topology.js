@@ -60,16 +60,51 @@ const gameMulti = {
     ['reference','375','image']],
 };
 
+const turnaround = {
+  columns: [
+    ['reference','12','44'], ['turn-cameras','turn-checkpoint','turn-structure'],
+    ['turn-low','turn-upsample','turn-high','pixal'], ['41','11','14'], ['20','42','22','23'],
+    ['25','hd-ultratex','export'],
+  ],
+  stages: {
+    'turn-cameras': {title: '4 views · 90° orbit · 20° FOV', type: 'reference'},
+    'turn-checkpoint': {title: 'Pixal3D multiview · INT8', type: 'geometry'},
+    'turn-structure': {title: 'Sparse structure · 12 Euler steps', type: 'geometry'},
+    'turn-low': {title: 'Shape at 512 · 20 Euler steps', type: 'geometry'},
+    'turn-upsample': {title: 'Upsample shape · 512 → 1536', type: 'geometry'},
+    'turn-high': {title: 'Shape at 1536 · 12 Euler steps', type: 'geometry'},
+    pixal: {title: 'Decode 1536 surface', type: 'mesh'},
+    'hd-ultratex': detail.stages['hd-ultratex'],
+  },
+  links: [
+    ['reference','12','image'], ['reference','turn-cameras','image'], ['turn-cameras','turn-structure','condition'],
+    ['turn-checkpoint','turn-structure','model'], ['turn-checkpoint','turn-low','model'], ['turn-checkpoint','turn-high','model'],
+    ['turn-structure','turn-low','latent'], ['turn-low','turn-upsample','latent'],
+    ['turn-upsample','turn-high','latent'], ['turn-high','pixal','latent'], ['pixal','41','mesh'],
+    ...detail.links.filter(([from,to]) => !['reference','pixal','17'].includes(from) && !['pixal','17'].includes(to)
+      && !(from === '25' && to === 'export')),
+    ['reference','hd-ultratex','image'],
+  ],
+};
+
 const endpoints = {
   reference: {title: 'Reference image', type: 'reference'},
   export: {title: 'Model GLB', type: 'output'},
 };
 
-export function workflowTopology(stages, recipe = stages.some(stage => stage.id === '316' && stage.multiview_only) ? gameMulti : stages.some(stage => stage.id === '316') ? game : detail) {
+export function workflowTopology(stages, recipe) {
+  if (!recipe) {
+    const gameSwitch = stages.find(stage => stage.id === '316');
+    const pixalRecipe = stages.find(stage => stage.id === '44')?.pixal3d_recipe;
+    recipe = pixalRecipe === 'turnaround_1536_v1' ? turnaround : gameSwitch?.multiview_only ? gameMulti : gameSwitch ? game : detail;
+  }
   const placed = new Set(recipe.columns.flat());
   const nodes = new Map(Object.entries({...Object.fromEntries(Object.entries(endpoints).filter(([id]) => placed.has(id))),
     ...recipe.stages}).map(([id, node]) => [id, {id, ...node}]));
-  for (const stage of stages) nodes.set(stage.id, stage);
+  for (const stage of stages) {
+    if (recipe === turnaround && stage.id === '17') continue;
+    nodes.set(stage.id, stage);
+  }
   const columns = recipe.columns.map(column => column.filter(id => nodes.has(id)));
   const remainder = [...nodes.keys()].filter(id => !placed.has(id));
   if (remainder.length) columns.push(remainder);

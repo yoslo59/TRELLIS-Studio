@@ -8,6 +8,9 @@ from generation_options import (DENSE_MASTER, DENSE_MASTER_NAME, FIGURE_MASTER, 
                                 resolve_texture_method, validate_create_master_finishing,
                                 validate_post_refinement_texturing, validate_texture_method)
 from native_workflow_options import schema as workflow_schema, settings as workflow_settings
+from split_character import PROFILE_ID as CHARACTER_PART_PROFILE, builtin_profile as character_part_profile
+from pixal3d_runtime import TURNAROUND_RECIPE, turnaround_description
+import direct3d_candidates as direct3d
 
 DENSE_MASTER_DESCRIPTION = ('Keeps the complete decoded geometry and materials before finishing. '
                             'Adapts the working copy to the surface, with a default ceiling of 1.2 million triangles.')
@@ -17,7 +20,9 @@ STARTUP_PROFILE = 'high_detail_native'
 CHARACTERS_PROFILE = 'high_detail_characters'
 PIXAL_MULTIVIEW_PROFILE = 'high_detail_pixal3d_multiview'
 GAME_MULTIVIEW_PROFILE = 'game_asset_pixal3d_multiview'
-NATIVE_MULTIVIEW_PROFILES = {PIXAL_MULTIVIEW_PROFILE: 'high_detail_native', GAME_MULTIVIEW_PROFILE: 'game_asset_native'}
+TURNAROUND_PROFILE = 'high_detail_pixal3d_turnaround'
+NATIVE_MULTIVIEW_PROFILES = {PIXAL_MULTIVIEW_PROFILE: 'high_detail_native', GAME_MULTIVIEW_PROFILE: 'game_asset_native',
+                            TURNAROUND_PROFILE: 'high_detail_native'}
 PIXAL_MULTIVIEW_SAMPLING_FIELDS = {
     'structure_steps', 'shape_steps', 'texture_steps',
     'structure_guidance', 'shape_guidance', 'texture_guidance',
@@ -58,7 +63,8 @@ STANDALONE_PROFILES = {
         description='Two geometry passes with QuadDC and MeshLib. Uses UltraTex materials when available.',
         resolution=1024, target_faces=2_000_000, texture_size=4096, seed=12345, texture_method='trellis'),
 }
-WORKFLOW_PROFILES = {**COMFY_PROFILES, **STANDALONE_PROFILES}
+WORKFLOW_PROFILES = {**COMFY_PROFILES, **STANDALONE_PROFILES,
+                     **{key: {'name': name} for key, name in direct3d.PROFILES.items()}}
 
 
 def hi3d_workflow_settings(profile_id, overrides=None, *, saved=None):
@@ -183,6 +189,15 @@ def builtin_profiles():
                                        multiview_texture_refinement=False, workflow_options=options, multiview_only=True),
                          description='Pixal3D geometry from matching views, High Detail refinement and UltraTex 2K materials.',
                          workflow=workflow_descriptor('high_detail_native')))
+    from copy import deepcopy
+    turnaround = deepcopy(profiles[-1])
+    turnaround.update(id=TURNAROUND_PROFILE, name='Pixal3D · Four-view turnaround', experimental=True,
+                      description=turnaround_description(1536, turnaround['settings']['triangles'], 4096))
+    turnaround['settings'].update(resolution=1536, geometry_resolution=1536, texture_size=4096,
+                                 pixal3d_recipe=TURNAROUND_RECIPE)
+    turnaround['settings']['workflow_options']['25']['ultratex_size'] = 4096
+    turnaround['workflow'].update(resolution=1536, texture_size=4096)
+    profiles.extend([turnaround, character_part_profile(workflow_descriptor)])
     options = workflow_settings('game_asset_native', {'316': {'value': False}}, view_mode='multi')
     for stage in options.values():
         stage.pop('seed', None)
@@ -192,7 +207,7 @@ def builtin_profiles():
                                        multiview_texture_refinement=False, workflow_options=options, multiview_only=True),
                          description='Experimental: Pixal3D geometry at 1024 from 2–4 views, QuadDC at 1024, WTiVo at 768 with 4 million proxy points, relative dense-donor voxels of 0.0015 and 768 px UltraTex views baked to 2K. Smaller grids and views, fewer proxy samples and coarser donor voxels may soften detail. Materials use the front image. Review the exported result.',
                          workflow=workflow_descriptor('game_asset_native', view_mode='multi')))
-    return profiles
+    return profiles + direct3d.candidate_profiles()
 
 
 def validate_recipe(data):
@@ -205,13 +220,22 @@ def validate_recipe(data):
     if not isinstance(s, dict):
         raise ValueError('Incomplete or unknown profile settings.')
     preset = s.get('preset')
+    if isinstance(preset, str) and preset in direct3d.PROFILES:
+        if set(s) - {'preset', 'workflow_options', 'multiview_only'} or not isinstance(s.get('workflow_options'), dict):
+            raise ValueError('Choose the parameters from the Direct3D workflow graph.')
+        if 'multiview_only' in s and s['multiview_only'] is not (preset == direct3d.MULTIVIEW):
+            raise ValueError('The Direct3D recipe determines the required views.')
+        recipe = dict(preset=preset, workflow_options=direct3d.settings(preset, s['workflow_options']))
+        if preset == direct3d.MULTIVIEW:
+            recipe['multiview_only'] = True
+        return dict(name=name.strip(), settings=recipe)
     if isinstance(preset, str) and preset in HI3D_COMFY_PROFILES:
         if set(s) != {'preset', 'workflow_options'} or not isinstance(s['workflow_options'], dict):
             raise ValueError('Choose only the settings from the Hi3D workflow graph.')
         return dict(name=name.strip(), settings=dict(preset=preset,
                     workflow_options=hi3d_workflow_settings(preset, s['workflow_options'])))
     if isinstance(preset, str) and preset in STANDALONE_PROFILES:
-        if not {'preset', 'workflow_options'} <= set(s) <= {'preset', 'workflow_options', 'multiview_only'} or not isinstance(s['workflow_options'], dict):
+        if not {'preset', 'workflow_options'} <= set(s) <= {'preset', 'workflow_options', 'multiview_only', 'pixal3d_recipe'} or not isinstance(s['workflow_options'], dict):
             raise ValueError('Choose only the settings from the workflow graph.')
         multiview_only = s.get('multiview_only', False)
         if type(multiview_only) is not bool:
@@ -224,6 +248,12 @@ def validate_recipe(data):
         for stage in options.values():
             stage.pop('seed', None)
         recipe = dict(preset=preset, workflow_options=options)
+        if 'pixal3d_recipe' in s:
+            from pixal3d_runtime import validate_turnaround_profile
+            if s['pixal3d_recipe'] != TURNAROUND_RECIPE:
+                raise ValueError('Unknown Pixal3D multi-view recipe.')
+            validate_turnaround_profile(TURNAROUND_RECIPE, preset, options, multiview_only)
+            recipe['pixal3d_recipe'] = TURNAROUND_RECIPE
         if multiview_only:
             recipe['multiview_only'] = True
         return dict(name=name.strip(), settings=recipe)

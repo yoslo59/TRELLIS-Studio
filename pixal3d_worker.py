@@ -16,7 +16,7 @@ from weakref import WeakSet
 
 from pixal3d_runtime import (
     CAMERA_FOV, VIEW_FILES, SINGLE_IMAGE_SETUP_HINT, camera_matrix, load_manifest, runtime_root, runtime_status,
-    source_path, validate_views, weight_path,
+    source_path, validate_views, weight_path, TURNAROUND_RECIPE, turnaround_resolution, validate_turnaround_views,
 )
 from gpu_runtime import configure_attention, configure_interactive_process, probe, select_gpu
 from studio_workspace import write as write_workspace_json
@@ -170,7 +170,16 @@ def multiview_geometry_recipe(settings):
         raise ValueError('Invalid Pixal3D geometry settings.')
     defaults = dict(GAME_D_ADVANCED, structure_steps=12, shape_steps=20, texture_steps=12, texture_guidance=1.0)
     options = normalize_options(defaults | overrides, base_steps=20)
-    return views, options, sampling_options(options, seed, version)
+    sampling = sampling_options(options, seed, version)
+    recipe = settings.get('pixal3d_recipe')
+    if recipe is not None:
+        turnaround_resolution(recipe)
+        validate_turnaround_views(views)
+        options['pixal3d_recipe'] = recipe
+        # At Studio seed 42 these are the graph's recorded seeds (60, 47, 44).
+        for stage, steps, offset in (('structure', 12, 18), ('shape_low', 20, 5), ('shape_high', 12, 2)):
+            sampling[stage] = dict(steps=steps, seed=(seed + offset) % (2**31))
+    return views, options, sampling
 
 
 class NafFeatureViews:
@@ -360,30 +369,46 @@ def _generate_source(torch, job, views, options, sampling, status, reviewed, sin
         timing.watch_diffusion(model.model.diffusion_model)
     shape_vae = vae('trellis_2_shape_vae_bf16.safetensors')
 
-    status('running', 'Building Pixal3D volume', 28)
-    structure = ModelSamplingSD3().patch(model, options['structure_rescale_t'])[0]
-    structure = RescaleCFG().patch(structure, options['structure_rescale'])[0]
-    structure = CFGOverride.execute(structure, 1., .667, 1.).result[0]
+    turnaround = options.get('pixal3d_recipe') == TURNAROUND_RECIPE
+    status('running', 'Sampling Pixal3D turnaround structure' if turnaround else 'Building Pixal3D volume', 28)
+    if turnaround:
+        structure = CFGOverride.execute(model, 1., .667, 1.).result[0]
+        structure = RescaleCFG().patch(structure, .7)[0]
+        structure = ModelSamplingSD3().patch(structure, 5)[0]
+    else:
+        structure = ModelSamplingSD3().patch(model, options['structure_rescale_t'])[0]
+        structure = RescaleCFG().patch(structure, options['structure_rescale'])[0]
+        structure = CFGOverride.execute(structure, 1., .667, 1.).result[0]
     latent = EmptyTrellis2LatentStructure.execute(1).result[0]
     initial = sample(structure, positive, negative, latent, 'structure', options['structure_guidance'])
     voxel = VaeDecodeStructureTrellis2.execute(initial, shape_vae, 32).result[0]
     del structure, latent, initial
 
-    status('running', 'Reconstructing Pixal3D geometry', 44)
-    shape = ModelSamplingSD3().patch(model, options['shape_rescale_t'])[0]
-    shape = RescaleCFG().patch(shape, options['shape_rescale'])[0]
-    shape = CFGOverride.execute(shape, 1., .769, 1.).result[0]
+    status('running', 'Sampling Pixal3D turnaround shape at 512' if turnaround else 'Reconstructing Pixal3D geometry', 44)
+    if turnaround:
+        shape = CFGOverride.execute(model, 1., .769, 1.).result[0]
+        shape = RescaleCFG().patch(shape, .5)[0]
+    else:
+        shape = ModelSamplingSD3().patch(model, options['shape_rescale_t'])[0]
+        shape = RescaleCFG().patch(shape, options['shape_rescale'])[0]
+        shape = CFGOverride.execute(shape, 1., .769, 1.).result[0]
     positive_low, negative_low, latent_low = Trellis2ShapeStage.execute(positive, negative, voxel).result
     del positive, negative, voxel
     low = sample(shape, positive_low, negative_low, latent_low, 'shape_low', options['shape_guidance'])
+    if turnaround:
+        status('running', 'Upsampling Pixal3D turnaround shape to 1536', 56)
     positive_high, negative_high, latent_high = Trellis2UpsampleStage.execute(
-        positive_low, negative_low, low, shape_vae, 1024,
+        positive_low, negative_low, low, shape_vae, turnaround_resolution(options.get('pixal3d_recipe')),
     ).result
     del positive_low, negative_low, latent_low, low
     if single_image and int(latent_high['coord_counts'].max()) > SINGLE_MAX_TOKENS:
         raise ValueError('The single-image 1024 cascade exceeded its token budget. Try a less detailed reference.')
+    if turnaround:
+        status('running', 'Sampling Pixal3D turnaround shape at 1536', 62)
     high = sample(shape, positive_high, negative_high, latent_high, 'shape_high',
                   options['shape_guidance'], 'simple')
+    if turnaround:
+        status('running', 'Decoding Pixal3D turnaround surface', 84)
     mesh, subdivisions = VaeDecodeShapeTrellis.execute(high, shape_vae).result
     vertices = mesh.vertices[0].float().cpu().contiguous()
     faces = mesh.faces[0].int().cpu().contiguous()

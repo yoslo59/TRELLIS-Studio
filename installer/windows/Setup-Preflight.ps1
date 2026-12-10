@@ -225,6 +225,34 @@ function Get-SetupComfyTermsHash {
     return (Get-FileHash -LiteralPath $terms -Algorithm SHA256).Hash
 }
 
+function Get-SetupDirect3D([psobject]$Gpu) {
+    $supported=$Gpu.Supported -and $Gpu.WindowsRuntime -eq 'torch28-cu128' -and
+        $Gpu.Compute -in @('7.5','8.6','8.9','12.0')
+    $status=if ($supported) {'Setup checks the selected GPU and the native voxelizer. Large meshes can exceed available VRAM.'}
+        else {'Requires a supported Windows x64 NVIDIA GPU and CUDA 12.8 driver for the bundled voxelizer.'}
+    return [pscustomobject]@{Supported=[bool]$supported; Status=$status}
+}
+
+function Get-SetupDirectTerms {
+    $file=Join-Path $PSScriptRoot 'comfy-hi3d-manifest.json'
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+        $file=Join-Path (Split-Path -Parent $PSScriptRoot) 'comfy-hi3d-manifest.json'
+    }
+    $rows=(Get-Content -Raw -LiteralPath $file | ConvertFrom-Json).model_terms
+    $terms=@{}
+    foreach ($item in @{'direct3d_dino'='licenses/DINOv3-LICENSE.md';'direct3d_flux'='licenses/FLUX.2-klein-base-9B-LICENSE.md'}.GetEnumerator()) {
+        $row=@($rows | Where-Object path -CEQ $item.Value)
+        if ($row.Count -ne 1 -or $row[0].sha256 -notmatch '^[0-9a-f]{64}$') { throw 'The packaged Direct3D model terms are incomplete.' }
+        $terms[$item.Key]=@{Path=$item.Value; Hash=$row[0].sha256.ToUpperInvariant()}
+    }
+    return $terms
+}
+
+function Test-SetupDirectConsent($Licenses,$Terms) {
+    return ($Terms.direct3d_dino.Hash -ceq $Licenses.dinov3) -and
+        ($Terms.direct3d_flux.Hash -cin @($Licenses.ultratex,$Licenses.native_workflows))
+}
+
 function Get-SetupHi3d([psobject]$Gpu) {
     $result=[pscustomobject][ordered]@{Supported=$false; Status=''; VramNotice=''}
     if (-not $Gpu.Supported) {
@@ -541,6 +569,10 @@ function Get-SetupInstallPlan([string]$Root) {
         Animations='animations' -in $requested
         RecommendComfyHi3D=(-not $state.comfy_hi3d_declined -and ((-not $existingInstallation -and -not $saved) -or 'trellis' -in $requested))
         ComfyHi3D='comfy-hi3d' -in $requested
+        Direct3D='direct3d' -in $requested
+        Direct3DLicenseAccepted=if ($state.licenses) {
+            try { Test-SetupDirectConsent $state.licenses (Get-SetupDirectTerms) } catch { $false }
+        } else { $false }
         ComfyHi3DLicenseAccepted=if ($state.licenses.comfy_hi3d) {
             try { $state.licenses.comfy_hi3d -ceq (Get-SetupComfyTermsHash) } catch { $false }
         } else { $false }
@@ -570,6 +602,7 @@ function Get-SetupPreflight {
         GPU=$gpu
         NativeWorkflows=(Get-SetupNativeWorkflows -Gpu $gpu)
         ComfyHi3D=(Get-SetupComfyHi3D -Gpu $gpu)
+        Direct3D=(Get-SetupDirect3D -Gpu $gpu)
         Hi3D=(Get-SetupHi3d -Gpu $gpu)
         MultiviewTexture=(Get-SetupMultiviewTexture -Gpu $gpu)
         UltraTex=(Get-SetupUltraTex -Gpu $gpu)

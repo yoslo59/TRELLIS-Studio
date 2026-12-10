@@ -22,6 +22,7 @@ async function graphFor(settings) {
   }
   const file = new URL(`../native_workflows/${settings.workflow_id}.json`, import.meta.url);
   const definition = JSON.parse(await readFile(file, 'utf8'));
+  if(settings.pixal3d_recipe) definition.stages.find(stage => stage.id === '44').pixal3d_recipe = settings.pixal3d_recipe;
   return workflowTopology(definition.stages, definition.topology);
 }
 
@@ -81,6 +82,25 @@ test('native built-in, multiview alias and saved copies use the recorded workflo
       ['Baking the 2048px UltraTex albedo and material maps', 84, '377'],
     ]);
   }
+});
+
+test('four-view turnaround follows its calibrated geometry stages and native finishing', async () => {
+  const settings = nativeRecipe('high_detail_pixal3d_turnaround', highDetail, {view_mode:'multi',
+    pixal3d_recipe:'turnaround_1536_v1', geometry_backend:'pixal3d', texture_method:'ultratex'});
+  const graph = await graphFor(settings);
+  assert.ok(!graph.nodes.has('17'));
+  assert.match(graph.nodes.get('turn-cameras').title,/4 views.*90°.*20°/);
+  assert.match(graph.nodes.get('turn-low').title,/512.*20/);
+  assert.match(graph.nodes.get('turn-high').title,/1536.*12/);
+  assert.ok(graph.links.some(([from,to])=>from==='turn-high' && to==='pixal'));
+  assert.ok(graph.links.some(([from,to])=>from==='pixal' && to==='41'));
+  await assertTracked(settings, [
+    ['Encoding Pixal3D reference views', 11, 'turn-cameras'], ['Loading Pixal3D model',15,'turn-checkpoint'],
+    ['Sampling Pixal3D turnaround structure',17,'turn-structure'], ['Sampling Pixal3D turnaround shape at 512',22,'turn-low'],
+    ['Upsampling Pixal3D turnaround shape to 1536',26,'turn-upsample'], ['Sampling Pixal3D turnaround shape at 1536',28,'turn-high'],
+    ['Decoding Pixal3D turnaround surface',35,'pixal'], ['Refining the TRELLIS.2 mesh',56,'20'],
+    ['Baking the 4096px UltraTex albedo and material maps',95,'hd-ultratex'],
+  ]);
 });
 
 test('queued and historical generations have graphs without a live highlight', () => {

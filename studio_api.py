@@ -20,6 +20,8 @@ from generation_profiles import (STANDALONE_PROFILES, COMFY_INPUT_FILES, HI3D_CO
                                  hi3d_workflow_settings, hi3d_workflow_summary)
 from native_workflow_options import settings as workflow_settings, summary as workflow_summary
 from pixal3d_runtime import validate_views
+import direct3d_candidates as direct3d
+from direct3d_inputs import original_files as direct3d_original_files
 from reference_preparation import PREPARED_VIEWS
 from rig_refinement_api import KIND as RIG_REFINEMENT, SCRIPT as RIG_REFINEMENT_WORKER
 from wtivo_runtime import validate_wtivo_recipe, wtivo_capability
@@ -561,7 +563,7 @@ class StudioServices:
         if not isinstance(changes, dict) or set(changes) - RETRY_FIELDS:
             raise ValueError('Choose only editable queue settings.')
         if workflow_id := saved.get('workflow_id'):
-            if workflow_id not in STANDALONE_PROFILES and workflow_id not in HI3D_COMFY_PROFILES:
+            if workflow_id not in STANDALONE_PROFILES and workflow_id not in HI3D_COMFY_PROFILES and workflow_id not in direct3d.PROFILES:
                 raise HTTPException(409, 'Choose a current generation profile to run a new job.')
             if set(changes) - {'height_m', 'priority', 'workflow_options'}:
                 raise ValueError('Use the workflow advanced settings to adjust this recipe.')
@@ -576,7 +578,13 @@ class StudioServices:
                 raise HTTPException(409, 'Restore the original workflow image before retrying.')
             sources = [folder / 'input.png', folder / filename]
             multiview = saved.get('view_mode') == 'multi'
-            if multiview:
+            direct = workflow_id in direct3d.PROFILES
+            if direct:
+                originals = direct3d_original_files(workflow_id, saved.get('direct3d_inputs'))
+                if originals['front'] != filename or multiview != (workflow_id == direct3d.MULTIVIEW):
+                    raise ValueError('The references do not match the saved Direct3D workflow.')
+                sources.extend(folder / name for role, name in originals.items() if role != 'front')
+            elif multiview:
                 views = validate_views(saved.get('views'))
                 sources = [folder / filename, *(folder / view['file'] for view in views)]
                 if 'reference_edits' in saved:
@@ -585,7 +593,9 @@ class StudioServices:
                 raise HTTPException(409, 'Restore the original workflow images before retrying.' if multiview
                                     else 'Restore the original workflow image before retrying.')
             mode = 'multi' if multiview else 'single'
-            if workflow_id in HI3D_COMFY_PROFILES:
+            if direct:
+                options = direct3d.settings(workflow_id, changes.get('workflow_options'), saved=saved.get('workflow_options'))
+            elif workflow_id in HI3D_COMFY_PROFILES:
                 if multiview:
                     raise ValueError('This Hi3D workflow uses one reference image.')
                 options = hi3d_workflow_settings(workflow_id, changes.get('workflow_options'),
@@ -593,16 +603,19 @@ class StudioServices:
             else:
                 options = workflow_settings(workflow_id, changes.get('workflow_options'), saved=saved.get('workflow_options'),
                                             view_mode=mode)
-            if multiview:
+            if multiview and not direct:
+                from pixal3d_runtime import validate_turnaround_profile
+                validate_turnaround_profile(saved.get('pixal3d_recipe'), workflow_id, options, True)
                 self.g['require_workflow_options'](workflow_id, options, view_mode='multi')
             else:
                 self.g['require_workflow_options'](workflow_id, options)
             revised = dict(saved, created=time.time(), parent_id=folder.name, retry_of=folder.name,
                            height_m=height, workflow_options=options)
             revised.pop('native_resume', None)
-            revised.update(hi3d_workflow_summary(workflow_id, options) if workflow_id in HI3D_COMFY_PROFILES else
+            revised.update(direct3d.summary(workflow_id, options) if direct else
+                           hi3d_workflow_summary(workflow_id, options) if workflow_id in HI3D_COMFY_PROFILES else
                            workflow_summary(workflow_id, options, view_mode=mode))
-            if multiview:
+            if multiview and not direct:
                 revised.update(seed=saved['seed'], resolution=saved['geometry_resolution'], geometry_resolution=saved['geometry_resolution'])
             return revised, priority, sources
         if 'workflow_options' in changes:
@@ -993,6 +1006,8 @@ class StudioServices:
                     profile=profiles.get(spec.get('profile_id','game_d'))
                     if not profile:raise HTTPException(400,'Profile not found.')
                     s = profile['settings']
+                    if s['preset'] in direct3d.PROFILES:
+                        raise HTTPException(400, 'Supply all Direct3D references through the generation endpoint for this profile.')
                     standalone = s['preset'] in STANDALONE_PROFILES or s['preset'] in HI3D_COMFY_PROFILES
                     base = (dict(seed=None, remove_bg=True, triangles=0, texture_size=0,
                                  resolution=None, advanced_settings={}, texture_method=None) if standalone else

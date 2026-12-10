@@ -262,7 +262,10 @@ and result.
 `create_master_finishing` methods installed on this host.
 `queue_generation` accepts `engine: "pixal3d_single"` for one reference image,
 with automatic MoGe-2 framing. It defaults to TRELLIS.2.
-`queue_multiview_generation` uses Pixal3D with the front and additional views.
+`queue_multiview_generation` supports Pixal3D and Direct3D Multiview.
+Direct3D Multiview and Pixal3D Four-view turnaround require front, left, back and
+right uploads. For Direct3D Max Detail or Low Poly, use `queue_generation` with
+the colored front in `upload_id` and an aligned clay render in `clay_upload_id`.
 Both tools accept `profile_id: "dense_master"` and
 `master_finishing: "studio_768"` (Balanced Reconstruction) or `"wtivo_1024"`
 (Surface Closure) to publish one finished master. The generation profile

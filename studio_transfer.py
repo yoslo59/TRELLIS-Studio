@@ -4,7 +4,8 @@ import hashlib,json,re,shutil,stat,uuid,zipfile
 from studio_workspace import read,write,ID
 from studio_import import validate_glb
 from studio_version import VERSION
-from generation_profiles import MAX_CUSTOM_PROFILES, STANDALONE_PROFILES, builtin_profiles, validate_recipe
+from generation_profiles import HI3D_COMFY_PROFILES, MAX_CUSTOM_PROFILES, STANDALONE_PROFILES, builtin_profiles, validate_recipe
+from direct3d_candidates import PROFILES as DIRECT3D_PROFILES
 
 EXTENSIONS={'.json','.glb','.blend','.png','.jpg','.jpeg','.webp','.stl','.fbx','.obj','.ply','.raw','.mtl','.webm'}
 EXCLUDED={'Blender','rig-work','before-animations','__pycache__'}
@@ -62,7 +63,8 @@ def inspect(path):
         workspace=data.get('workspace',{});folders=workspace.get('folders',[]);views=workspace.get('views',[]);profiles=data.get('profiles',[])
         installed_profiles = builtin_profiles()
         native_presets = {p['id']: p['settings']['preset'] for p in installed_profiles
-                          if p['settings']['preset'] in STANDALONE_PROFILES}
+                          if p['settings']['preset'] in STANDALONE_PROFILES or p['settings']['preset'] in HI3D_COMFY_PROFILES
+                          or p['settings']['preset'] in DIRECT3D_PROFILES}
         profile_limit = MAX_CUSTOM_PROFILES + len(installed_profiles)
         if not isinstance(folders,list) or len(folders)>500 or not isinstance(views,list) or len(views)>100 or not isinstance(profiles,list) or len(profiles)>profile_limit:raise ValueError('Invalid workspace catalogue.')
         from studio_workspace import name

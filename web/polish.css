@@ -31,6 +31,13 @@ input[type=checkbox]{appearance:none;-webkit-appearance:none;display:inline-grid
 .reference-slot-placeholder{display:grid;place-items:center;height:44px;color:#8ca181}
 .reference-slot-placeholder .ui-icon{width:20px;height:20px}
 #supplementalViews{margin:10px 0}
+.turnaround-dialog{width:min(48rem,94vw);max-height:88vh;overflow:auto}
+.turnaround-dialog footer{display:flex;justify-content:flex-end;gap:.65rem}
+.turnaround-crops{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.5rem;margin-block:1rem}
+.turnaround-crops fieldset{min-width:0;margin:0;padding:.5rem}
+.turnaround-crops canvas{display:block;width:100%;height:auto;background:#777}
+.turnaround-crops label{display:block;margin-top:.4rem}
+.turnaround-crops input{width:100%;box-sizing:border-box}
 .version-notice a{color:inherit;font-weight:600}
 #viewRequirements{color:#c7d5bd}
 

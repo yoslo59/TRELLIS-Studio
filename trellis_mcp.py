@@ -162,12 +162,12 @@ async def upload_source(file_path:str)->dict[str,Any]:
 
 @tool()
 async def queue_generation(recipe:Generation)->dict[str,Any]:
-    """Queue an uploaded image with TRELLIS.2, engine='pixal3d_single' or an available standalone profile. Standard profiles accept trellis, multiview or ultratex for texture_method. UltraTex requires its component and 2K. Use master_finishing='none' for decoded geometry. Standalone profiles accept stage settings under overrides.workflow_options. Check profiles and poll get_model."""
+    """Queue an uploaded image with TRELLIS.2, engine='pixal3d_single' or an available standalone profile. Direct3D Max Detail and Low Poly require an aligned clay_upload_id alongside the colored front upload_id. Standard profiles accept trellis, multiview or ultratex for texture_method. UltraTex requires its component and 2K on standard profiles. Use master_finishing='none' for decoded geometry. Standalone profiles accept stage settings under overrides.workflow_options. Check profiles and poll get_model."""
     return await api('POST','/generations',recipe.model_dump(exclude_unset=True))
 
 @tool()
 async def queue_multiview_generation(recipe:MultiViewGeneration)->dict[str,Any]:
-    """Queue Pixal3D from 2–4 matching images. Native High Detail and experimental Game Asset multi-view profiles use all views for initial geometry, then the front for native refinement/materials. Choose profiles from list_profiles; native workflow_options set finishing/textures. Upload images first and poll get_model."""
+    """Queue matching reference images by role. Direct3D Multiview and Pixal3D Four-view turnaround need front, left, back and right at 90°. Other Pixal3D multi-view profiles use 2–4 images for initial geometry and the front for native refinement/materials. Choose an available profile from list_profiles. Set stage overrides in workflow_options and poll get_model."""
     return await api('POST','/generations/multiview',recipe.model_dump(exclude_none=True))
 
 @tool()

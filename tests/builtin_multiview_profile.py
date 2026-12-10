@@ -105,6 +105,18 @@ async def check_catalogue(module, *, server):
         multi_available = True
         status, ready = await request(module, 'GET', '/api/v1/profiles', server=server)
         assert status == 200 and next(p for p in ready['profiles'] if p['id'] == alias['id'])['workflow']['available']
+        turnaround = profiles['high_detail_pixal3d_turnaround']
+        assert 'UltraTex bakes 4K' in turnaround['description']
+        settings = {key: turnaround['settings'][key] for key in ('preset', 'workflow_options', 'multiview_only', 'pixal3d_recipe')}
+        settings['workflow_options']['25']['ultratex_size'] = 2048
+        settings['workflow_options']['22']['target_face_num'] = 1_500_000
+        status, editable = await request(module, 'POST', '/api/profiles',
+                                         dict(name='Editable turnaround', settings=settings), server=server)
+        assert status == 201 and editable['workflow']['resolution'] == 1536
+        assert editable['settings']['workflow_options']['25']['ultratex_size'] == 2048
+        assert editable['workflow']['label'] == 'Pixal3D 1536 · UltraTex 2K'
+        assert 'Four orthogonal references' in editable['description']
+        assert '1,500,000 triangles. UltraTex bakes 2K' in editable['description']
         return saved
 
 
@@ -137,6 +149,8 @@ async def check_transfer(source, target, folder, copied):
     custom = next(profile for profile in target.PROFILES.list() if profile['name'] == copied['name'])
     assert custom['settings']['multiview_only'] and custom['settings']['workflow_options'] == native_options()
     assert custom['id'] != copied['id']
+    turnaround = next(profile for profile in target.PROFILES.list() if profile['name'] == 'Editable turnaround')
+    assert turnaround['settings']['pixal3d_recipe'] == 'turnaround_1536_v1'
 
 
 async def main(folder):

@@ -79,6 +79,19 @@ settings. Read `generation_methods.pixal3d_single` for installation readiness.
 Pixal3D Multi-view uses `POST /generations/multiview` with the front and at least
 one additional image.
 
+The following built-in profiles use role-specific uploads. Read `GET /profiles`
+for local availability and editable workflow settings. Each row uses UltraTex.
+
+| Profile ID | Route | Reference uploads |
+| --- | --- | --- |
+| `direct3d_max_detail`, `direct3d_low_poly` | `POST /generations` | `upload_id` for the colored front view and `clay_upload_id` for the aligned clay render |
+| `direct3d_multiview`, `high_detail_pixal3d_turnaround` | `POST /generations/multiview` | `upload_id`, `left_upload_id`, `back_upload_id` and `right_upload_id` for four views at 90° |
+| `game_asset_character_part` | `POST /generations` | `upload_id` for one isolated part |
+
+Supply single-view stage overrides under `overrides.workflow_options`. The
+multi-view route accepts `workflow_options` at the top level. Studio records
+the original images by role for retry and for the generation graph.
+
 Use `profile_id: "dense_master"` and a top-level `master_finishing` field to
 finish a master in the generation job. `"studio_768"` selects Balanced
 Reconstruction and `"wtivo_1024"` selects Surface Closure. Read

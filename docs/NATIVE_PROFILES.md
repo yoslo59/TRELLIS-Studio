@@ -6,9 +6,17 @@ In **Create**, the optional **Start with a goal** panel suggests an existing bui
 
 Select **High Detail** or **Game Asset** in **Create → Generation profile**. Both profiles organise **Advanced Settings** into Reference, Geometry, Mesh finishing and Texturing. Each stage has its own settings and contextual help. **Reset workflow settings** restores the tested recipe. The batch and retry editors use the same groups.
 
-Create opens with **High Detail** when its local geometry runtime is ready, with **High Detail (Props)** as the fallback. **Use at startup** saves a browser-specific choice.
+Create starts with **High Detail · Hi3D 1024** when it is available. If Hi3D is unavailable, the form uses the server's available startup profile. **Use at startup** saves a browser-specific choice. The API default is `game_d`.
 
 **High Detail · Pixal3D Multi-view** is an additional built-in profile for every workspace in Desktop and Server. Selecting it opens multi-view input: supply a front image and at least one matching side or back image, with up to four views in total. Its 1024 Pixal3D geometry is followed by the native High Detail refinement and a 2K UltraTex material pass, targeting 2,000,000 triangles. The additional images guide the initial geometry; native refinement and UltraTex use the front reference. The default profile and startup selection remain unchanged. **Save a copy** creates an editable personal multi-view recipe.
+
+**Pixal3D · Four-view turnaround** is an experimental four-view profile. Supply front, left, back and right images of the same subject at 90-degree intervals. Studio accepts a four-panel horizontal sheet or individual images. Check the four previews before starting. The sheet importer expects one subject per panel. Swap the sides if the source uses the opposite convention.
+
+The Pixal3D stage uses the existing multiview INT8 checkpoint with a 20° field of view, a 512-to-1536 shape cascade, and 12/20/12 Euler steps. Studio seed 42 reproduces the three geometry sampler seeds (60, 47, 44) from the source graph. The Studio High Detail pass refines the mesh from the front reference, targets two million triangles and uses UltraTex for a 4K atlas by default. The other views guide the initial geometry. The higher resolution and the smaller number of steps in the last shape pass both affect the result. Inspect the decoded surface, refined mesh and finished material in the workflow graph.
+
+The source workflow can also generate a front view from text and a four-view sheet from that front using Qwen-Image 2.1. Studio's profile starts at the images. The upstream GLB uses a 768 UDF remesh, 700,000-triangle decimation and a 4K Pixal3D voxel-material bake. Studio reuses its High Detail finishing and UltraTex material stages. [PixelArtistry source graph](https://github.com/pixelartistry/PixelArtistry-Pixal3D-Multiview/blob/130b99e44c15e92a9934b53f955eac8e14626831/workflows/PixelArtistry_Qwen2.1_Turnaround_to_Pixal3D_Multiview.json)
+
+The upstream Qwen image-authoring weights have separate terms. The model licence requires a separate grant for commercial use. [Qwen-Image 2.1 licence](https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE)
 
 **Game Asset · Pixal3D Multi-view** is an additional **experimental** profile.
 

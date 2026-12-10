@@ -6,6 +6,7 @@ const roles = {
   left: ['Left', 'input-left.png', 'prepared-left.png'],
   back: ['Back', 'input-back.png', 'prepared-back.png'],
   right: ['Right', 'input-right.png', 'prepared-right.png'],
+  clay: ['Clay'],
 };
 const stageImages = /^workflow-[a-z0-9-]+\.(?:png|webp|jpg)$/;
 
@@ -46,6 +47,8 @@ function sameJobCollectionImage(value, jobId) {
 }
 
 export function generationVisualStages(settings) {
+  const direct = settings.direct3d_nodes;
+  if (direct) return [...Object.values(direct.inputs), ...direct.previews, direct.output];
   const hi3d = settings.workflow_id || settings.preset;
   if (isHi3dWorkflow(hi3d)) return ['1', '5', '39', '33', '44', '48',
     ...(hi3d === 'hi3d_comfy_1536' ? ['52'] : []),
@@ -54,8 +57,9 @@ export function generationVisualStages(settings) {
   if (settings.workflow_id === 'high_detail_native') {
     stages.push('17', '14', '23', '25', 'hd-ultratex');
     if (settings.view_mode === 'multi') stages.push('pixal');
-  } else if (settings.workflow_id === 'game_asset_native' && settings.view_mode === 'multi') {
-    stages.push('pixal');
+    if (settings.pixal3d_recipe === 'turnaround_1536_v1') stages.push('turn-cameras', '12');
+  } else if (settings.workflow_id === 'game_asset_native') {
+    stages.push(settings.view_mode === 'multi' ? 'pixal' : 'decode', '335', '337', '341', '375', '358', '364', '377');
   } else if (!settings.workflow_id && settings.engine === 'pixal3d') {
     stages.push('pixal3d', 'texture');
   }
@@ -65,14 +69,22 @@ export function generationVisualStages(settings) {
 export function generationVisuals(job) {
   const {settings} = job;
   const hi3d = isHi3dWorkflow(settings.workflow_id || settings.preset);
-  const referenceNode = hi3d ? '1' : 'reference', outputNode = hi3d ? '386' : 'export';
+  const direct = settings.direct3d_nodes;
+  const referenceNode = hi3d ? '1' : 'reference', outputNode = direct?.output || (hi3d ? '386' : 'export');
   const file = name => '/api/jobs/' + encodeURIComponent(job.id) + '/files/' + encodeURIComponent(name);
   const views = Array.isArray(settings.views) && settings.views.length
     ? settings.views.filter(view => view && Object.hasOwn(roles, view.role))
     : [{role: 'front'}];
   const result = Object.create(null);
   const reference = referenceVisuals(views.map(view => ({...view, url: file(roles[view.role][1])})));
-  if (reference) {
+  if (direct) {
+    for (const [role, node] of Object.entries(direct.inputs)) {
+      const source = settings.direct3d_inputs?.[role];
+      if (Object.hasOwn(roles, role) && typeof source === 'string' && /^workflow-(?:input|clay|back|left|right)\.(?:png|jpg|webp)$/.test(source)) {
+        result[node] = referenceVisuals([{role, url:file(source)}]);
+      }
+    }
+  } else if (reference) {
     const nativeMultiview = ['high_detail_native', 'game_asset_native'].includes(settings.workflow_id) && settings.view_mode === 'multi';
     const pixal = settings.engine === 'pixal3d' || nativeMultiview;
     const preparationComplete = pixal ? 12 : 8;
@@ -81,10 +93,12 @@ export function generationVisuals(job) {
       job.progress >= preparationComplete || Array.isArray(history) &&
       history.some(entry => entry.progress >= preparationComplete));
     if (prepared) {
-      reference.groups.push({
+      const preparedGroup = {
         label: 'Prepared', images: views.map(view => referenceImage(view,
           file(!pixal && settings.reference_edits ? 'conditioning.png' : roles[view.role][2]))),
-      });
+      };
+      if (settings.pixal3d_recipe === 'turnaround_1536_v1') result['turn-cameras'] = {groups: [preparedGroup]};
+      else reference.groups.push(preparedGroup);
     }
     result[referenceNode] = reference;
   }
@@ -102,7 +116,8 @@ export function generationVisuals(job) {
     }
     group.images.push({label: preview.label || 'Stage preview', url: file(preview.file)});
   }
-  const geometryNodes={decoded:'17',first_repair:'14',refined_surface:'23',textured:'25',studio_output:'export'};
+  const geometryNodes={decoded:settings.pixal3d_recipe === 'turnaround_1536_v1' ? 'pixal' : '17',
+    first_repair:'14',refined_surface:'23',textured:'25',studio_output:'export'};
   for(const measured of Array.isArray(job.geometry_stages)?job.geometry_stages:[]){
     const node=geometryNodes[measured?.stage];
     if(!node||!stages.includes(node)||measured.near_planar!==true||
