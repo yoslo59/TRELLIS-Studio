@@ -6,7 +6,7 @@ Studio runs the Windows Direct3D refiner with a VecShape coarse mesh and finishe
 | --- | --- | --- |
 | Direct3D V3 · Max Detail | Front color and separately supplied, aligned clay image | Single stage at 1024, 16 steps, FDG scale 9. The texture mesh targets 500,000 triangles before unwrapping. |
 | Direct3D V3 · Multiview | Front, subject’s left, back and subject’s right | Cascade through 512 and 1024 with 16 steps per stage and four-view facing weights. VecShape uses the front view. The extra three views condition the refiner. The texture mesh targets 500,000 triangles. |
-| Direct3D V3 · Low Poly | Front color and separately supplied, aligned clay image | Cascade to 1024, reduction to 500,000 and then 20,000 triangles before UVs and texturing. This recipe produces static geometry. |
+| Direct3D V3 · Low Poly | Front color and separately supplied, aligned clay image | Cascade to 1024, initial QEM reduction to 500,000, then PyMeshLab reduction to a 20,000-triangle budget before UVs and texturing. This recipe produces static geometry. |
 | Direct3D V3 · Low VRAM | Front color and separately supplied, aligned clay image | Cascade to 1024, 16 steps, CFG 4 and a 75,000-token budget with shrink-to-fit. The texture mesh targets 500,000 triangles. |
 
 The pinned source graphs request 1536 for refinement. Studio caps refinement at 1024. Max Detail, Multiview and Low Poly retain the authored 150,000-token budget. Low VRAM halves that budget for smaller GPUs. Shrink-to-fit can reduce fine geometry when a subject exceeds the token budget. All four prepare UVs at 4096 and use UltraTex to generate ten 1024-pixel albedo views in 25 steps for a 2048 base-color atlas. The graph exposes editable controls for sampling, target triangles, text prompts, output atlas and refinement resolution.
@@ -21,7 +21,7 @@ Geometry generation, Direct3D refinement, mesh reduction and UVs, text prompt en
 
 The published multiview graph sends its cropped front reference to Direct3D as an RGB image. Studio also passes the BiRefNet foreground mask through the same crop and resize and supplies straight-alpha RGBA to the refiner. The left, back and right images each use their own BiRefNet mask. This allows all four views to run offline with Studio’s installed segmentation model.
 
-The two original Low Poly reductions can stop above their target on complex surfaces. Studio measures the second output and, when needed, applies bounded CPU edge collapses before unwrapping. It preserves small disconnected parts during this pass. The reduced-surface preview and UltraTex bake both use the resulting mesh. Studio also checks the exported triangle count against the requested budget.
+The original Low Poly graph uses two QEM reductions. On the radio, its second pass stopped at about 53,000 triangles and folded large areas of the chair, lamp and cabinets. Studio retains the first reduction and sends its output directly to the CPU quadric decimator in Studio’s bundled PyMeshLab package. UV unwrapping, the reduced-surface preview and the UltraTex bake all use the revised mesh. Studio also checks the exported triangle count against the requested budget.
 
 Workflow 05's canvas contains 78 nodes. Its selected switches connect the VecShape decoder directly to the refiner and use the segmented front mask for UltraTex. Studio adapts the 21 operators on the path to the textured GLB. The saved source recipe records the original file's SHA-256 and the active switch ports. [Pinned Low VRAM workflow](https://github.com/pixelartistry/PixelArtistry-Direct3D-V3/blob/d67fb1b7c4e59c46968ae32d13131fe2d48662e8/workflows/PixelArtistry_Direct3D_05_Low_VRAM.json)
 
@@ -37,7 +37,7 @@ A radio workstation rendered from known front, left, back and right cameras serv
 | --- | ---: | ---: | --- | ---: |
 | Max Detail | 24,995,610 | 494,996 | 2048 × 2048 | 17 min 54 s |
 | Multiview | 23,589,533 | 493,300 | 2048 × 2048 | 31 min 57 s |
-| Low Poly | 22,573,968 | 19,332 | 2048 × 2048 | 18 min 01 s |
+| Low Poly | 22,573,968 | 19,996 | 2048 × 2048 | 18 min 33 s |
 | Low VRAM | 12,949,414 | 491,678 | 2048 × 2048 | 14 min 52 s |
 
 These are measurements from a single RTX 4070 Ti with 12 GiB of VRAM. Max Detail reused the verified VecShape output of the 1536 trial. Multiview resumed its own VecShape checkpoint after the front-mask correction. Low Poly reused its original refined surface and text conditioning when the corrected reduction, UVs and UltraTex bake were rerun. The times count each real processing phase once and exclude queue waits and superseded attempts.
@@ -55,9 +55,13 @@ Sampling every few seconds can miss short allocation peaks. The material pass us
 
 On this subject, Max Detail and Low VRAM retained the lamp, desk and chair most clearly in the front clay render. All three high-density results misplaced parts of the chair in the side views, and UltraTex added lettering to the back. Multiview consumed all four input masks and increased processing time without a measurable overall silhouette improvement over Max Detail. Their left-side silhouette overlaps with the reference were 0.549 and 0.548 respectively, and their right-side overlaps were 0.522 and 0.527.
 
-Low Poly met its 20,000-triangle budget, but the neutral clay renders reveal large folded facets and apparent tears across the chair, a distorted lamp and lost cabinet shapes. The original two QEM reductions already produced these defects on their 53,052-triangle output. A second run of those reductions stopped at 53,309 triangles before Studio finished the reduction to 19,332 and baked a fresh atlas. Front silhouette overlap was 0.847, versus 0.900 for Max Detail. The Low Poly GLB contained 1,885 boundary edges and 3,828 edges shared by more than two faces after exact-position welding. This radio needs topology repair or another mesh before game use.
+The original Low Poly second reduction left 53,052 triangles and large folded facets across the chair, lamp and cabinets. A further reduction of that surface to 19,332 retained those defects, including when rendered with new flat normals. Using PyMeshLab directly on the first reduction kept the chair, lamp and drawer handles distinct. Against the dense refined mesh at four matched cameras, average silhouette overlap improved from 0.853 to 0.985, the 95th-percentile depth error fell from 24.40% to 0.42% of the mesh diagonal, and median normal error fell from 34.33° to 6.27°. The corrected mesh still has visible facets. These figures compare decimation accuracy on the radio. The earlier side-view and texturing limitations concern reconstruction of the original object.
+
+The final Studio worker reduced 494,030 triangles to 19,997. UV unwrapping retained 19,996 for the new UltraTex bake. The exported GLB had 19,680 stored vertices, finite UVs and zero degenerate triangles. Exact-position welding found 3,803 boundary edges and 780 edges shared by more than two faces. Assets that need watertight topology require a separate check.
 
 ## Installation and terms
+
+Low Poly runs its final CPU reduction in the shared Workshop interpreter at `.venv/Scripts/python.exe`. Both Windows editions install Workshop before the selected components, including when Direct3D V3 is the only generation component selected. The Workshop installs PyMeshLab 2025.7.post1 from its published wheel under the GPL. Direct3D Setup verifies the installed version and the quadric edge-collapse filter locally. At generation time the two interpreters exchange positions and triangle indices in the job's temporary directory. [Workshop dependencies](../docs/DEPENDENCIES.json) · [PyMeshLab source and license](https://github.com/cnr-isti-vclab/PyMeshLab)
 
 Windows Setup can provision the optional Direct3D V3 component. The matching command for a source installation using Studio's managed tools is:
 
