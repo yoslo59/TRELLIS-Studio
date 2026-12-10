@@ -302,7 +302,7 @@ def candidate_profiles():
             "direct3d_max_detail": "VecShape and clay-guided single-stage refinement, with 16 steps and FDG 9.",
             MULTIVIEW: "VecShape from the front reference and a Direct3D cascade conditioned on four labeled views.",
             LOW_POLY: "VecShape and clay-guided cascade refinement, followed by two reductions to 500,000 and 20,000 triangles.",
-            LOW_VRAM: "VecShape and clay-guided cascade refinement with a 75,000-token budget. The texture mesh targets 500,000 triangles.",
+            LOW_VRAM: "VecShape builds the coarse mesh from the front view. An aligned clay image guides the two refinement stages.",
         }[
             profile
         ] + " UltraTex uses the front color reference to generate ten albedo views and a 2K atlas."

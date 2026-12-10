@@ -833,7 +833,7 @@ Function ShowDirect3dOptions
   ${NSD_CreateCheckbox} 0 2u 100% 14u "Install Direct3D V3"
   Pop $Direct3dCheckbox
   ${NSD_OnClick} $Direct3dCheckbox Direct3dChoiceChanged
-  ${NSD_CreateLabel} 13u 19u -13u 32u "Setup prepares a separate CUDA 12.8 runtime and reuses matching weights in Studio models. Low VRAM uses 75,000 refinement tokens. Low Poly targets 20,000 triangles."
+  ${NSD_CreateLabel} 13u 19u -13u 32u "Setup prepares a separate CUDA 12.8 runtime and reuses matching weights in the Studio models folder."
   Pop $0
   ReadINIStr $Direct3dSupported "$PLUGINSDIR\preflight.ini" "Direct3D" "Supported"
   ReadINIStr $1 "$PLUGINSDIR\preflight.ini" "Direct3D" "Status"
