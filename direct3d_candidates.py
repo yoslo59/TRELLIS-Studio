@@ -77,6 +77,13 @@ def studio_graph(profile):
         crop = one(graph, "ImageCropToMask")
         graph[crop]["class_type"] = "StudioDirectCropImageAndMask"
         graph[refiner(graph)]["inputs"].update(image=[crop, 2], foreground_mask=[crop, 1])
+    elif profile == LOW_POLY:
+        final = ids(graph, "DecimateMesh")[-1]
+        inputs = graph[final]["inputs"]
+        graph[final] = {
+            "class_type": "StudioDirectFitBudget",
+            "inputs": {"mesh": inputs["mesh"], "target_face_count": inputs["target_face_count"]},
+        }
     return graph
 
 
@@ -87,7 +94,8 @@ def input_roles(profile):
 
 
 def ids(graph, kind):
-    return [key for key, node in graph.items() if node["class_type"] == kind]
+    kinds = ("DecimateMesh", "StudioDirectFitBudget") if kind == "DecimateMesh" else (kind,)
+    return [key for key, node in graph.items() if node["class_type"] in kinds]
 
 
 def one(graph, kind):
@@ -152,7 +160,7 @@ def controls(kind, name, default):
             min="0",
             max=str(2**63 - 1),
         )
-    if kind == "DecimateMesh" and name == "target_face_count":
+    if kind in ("DecimateMesh", "StudioDirectFitBudget") and name == "target_face_count":
         return dict(**common, kind="integer", min=4, max=5000000, step=1)
     if kind == "UTXTextEncode" and name == "text":
         return dict(**common, kind="text")
@@ -183,7 +191,7 @@ def _section(kind):
     if (
         kind.startswith("VecShape")
         or kind.startswith("Direct3D")
-        or kind in ("UTXLoadMeshV2", "DecimateMesh")
+        or kind in ("UTXLoadMeshV2", "DecimateMesh", "StudioDirectFitBudget")
     ):
         return "Geometry", "geometry"
     if kind == "UTXUnwrapMeshUVV25":
@@ -229,8 +237,10 @@ def schema(profile):
             generate = graph[one(graph, "UTXGenerateTextureViewsV23")]["inputs"]
             polarity = "positive" if generate["positive"][0] == key else "negative"
             title = f"UltraTex · encode {polarity} prompt"
-        if kind == "DecimateMesh":
+        if kind in ("DecimateMesh", "StudioDirectFitBudget"):
             title = f"Decimate to {inputs['target_face_count']:,} triangles"
+            if kind == "StudioDirectFitBudget":
+                title += " · PyMeshLab"
         stages.append(dict(id=key, title=title, phase=section, type=stage_type, fields=fields))
     columns = [
         [key for key in depth if depth[key] == level] for level in range(max(depth.values()) + 1)
@@ -241,6 +251,14 @@ def schema(profile):
 def settings(profile, overrides=None, *, saved=None):
     stages = schema(profile)["stages"]
     known = {stage["id"] for stage in stages}
+    old_placement = {}
+    if profile == LOW_POLY:
+        archived = recipe(profile)["prompt"]
+        final = ids(archived, "DecimateMesh")[-1]
+        old_placement[final] = {
+            field: value for field, value in archived[final]["inputs"].items()
+            if field.startswith("placement_mode")
+        }
     for values in (saved, overrides):
         if values is not None and (not isinstance(values, dict) or values.keys() - known):
             raise ValueError("Unknown Direct3D workflow stage.")
@@ -252,6 +270,10 @@ def settings(profile, overrides=None, *, saved=None):
         values = {}
         for obj in (saved, overrides):
             given = (obj or {}).get(key, {})
+            if key in old_placement and isinstance(given, dict):
+                # Previously saved profiles contain the original operator's fixed placement controls.
+                locked = old_placement[key]
+                given = {k: v for k, v in given.items() if k not in locked or v != locked[k]}
             if not isinstance(given, dict) or given.keys() - names:
                 raise ValueError("Unknown option in " + stage["title"] + ".")
             values.update(given)

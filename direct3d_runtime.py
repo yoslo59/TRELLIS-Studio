@@ -414,7 +414,7 @@ def child(task_file):
         import nodes
 
         register_nodes(nodes, work)
-        register_captures(nodes, Path(task["job"]), task["profile"])
+        register_captures(nodes, Path(task["job"]), task["profile"], root=root, work=work)
         graph = task["prompt"]
         metrics = {}
         if task["phase"] == "refine" and not task["validate_only"]:

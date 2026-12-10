@@ -247,7 +247,12 @@ class Direct3DContracts(unittest.TestCase):
                         if profile == d.LOW_POLY:
                             guard = part[actual_mesh[0]]
                             self.assertEqual(guard["class_type"], "StudioDirectFitBudget")
-                            self.assertEqual(guard["inputs"], {"mesh": [native_reduction, 0], "target": 20000})
+                            first = d.ids(graph, "DecimateMesh")[0]
+                            self.assertEqual(guard["inputs"], {"mesh": [first, 0], "target_face_count": 20000})
+                            self.assertEqual(part[first]["class_type"], "DecimateMesh")
+                            old = d.recipe(profile)["prompt"][actual_mesh[0]]["inputs"]
+                            old_fixed = {k: v for k, v in old.items() if k.startswith("placement_mode")}
+                            self.assertEqual(d.settings(profile, {actual_mesh[0]: old_fixed}), d.settings(profile))
                         else:
                             self.assertEqual(actual_mesh, [native_reduction, 0])
                 self.assertEqual(graph, expected)

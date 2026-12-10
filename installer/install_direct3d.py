@@ -11,6 +11,7 @@ import tempfile
 SOURCE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SOURCE))
 from direct3d_setup import check, manifest, shared_assets, verified
+from direct3d_budget import verify_budget_runtime
 from hi3d_setup_sources import tree_digest
 from installer.kimodo_install_common import lock
 from installer.native_workflow_install_common import fetch_asset, safe_path
@@ -63,6 +64,7 @@ def ensure(root, *, accept_model_terms=False, verify_only=False):
     root = Path(root).resolve()
     runtime = safe_path(root, "runtime/direct3d-v3")
     if verify_only:
+        verify_budget_runtime(root)
         check(root, full=True)
         verify_direct3d_dino(root)
         hardware(runtime)
@@ -71,6 +73,7 @@ def ensure(root, *, accept_model_terms=False, verify_only=False):
         raise ValueError(
             "Review and accept the DINOv3 and FLUX Klein base model terms before installing Direct3D."
         )
+    verify_budget_runtime(root)
     uv = safe_path(root, ".tools/uv/uv.exe")
     if not uv.is_file():
         raise ValueError("Install the Studio setup tools before installing Direct3D.")

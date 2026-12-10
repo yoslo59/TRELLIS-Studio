@@ -1,7 +1,9 @@
 """CPU regression checks for the final Direct3D Low Poly surface budget."""
 import os
+import importlib.util
 from pathlib import Path
 import sys
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -10,13 +12,44 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = Path(os.environ.get("TRELLIS_DIRECT3D_RUNTIME", ROOT / "runtime/direct3d-v3"))
 sys.path.insert(0, str(ROOT))
-from direct3d_budget import _best_reduction, fit_mesh_budget
+from direct3d_budget import _best_reduction, _geometry, fit_mesh_budget, verify_budget_runtime
 
 
 class BudgetTests(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "Array validation requires NumPy.")
+    def test_interchange_rejects_bad_indices_and_positions(self):
+        import numpy as np
+
+        with tempfile.TemporaryDirectory() as work:
+            directory = Path(work)
+            for vertices, faces in [([[0, 0, 0]], [[0, 1, 0]]), ([[0, 0, np.nan]], [[0, 0, 0]])]:
+                np.save(directory / "input-vertices.npy", np.array(vertices, dtype=np.float32))
+                np.save(directory / "input-faces.npy", np.array(faces, dtype=np.int32))
+                with self.assertRaisesRegex(ValueError, "positions or triangle indices"):
+                    _geometry(directory, "input")
+
+    @unittest.skipUnless(sys.platform == "win32" and importlib.util.find_spec("pymeshlab"),
+                         "Use the Studio Workshop interpreter to check the native filter in a spaced installation path.")
+    def test_offline_spaced_workshop_path(self):
+        import site
+        import venv
+
+        with tempfile.TemporaryDirectory(prefix="Studio installed with spaces ") as parent:
+            root = Path(parent)
+            isolated = root / ".venv"
+            venv.EnvBuilder(with_pip=False, symlinks=False).create(isolated)
+            # Reuse the installed Workshop dependencies from a temporary
+            # interpreter. This exercises the actual spaced executable path.
+            dependencies = next(Path(p) for p in site.getsitepackages() if (Path(p) / "pymeshlab").is_dir())
+            (isolated / "Lib/site-packages/workshop-fixture.pth").write_text(str(dependencies) + "\n")
+            offline = {"HF_HUB_OFFLINE": "1", "UV_OFFLINE": "1", "HTTPS_PROXY": "http://127.0.0.1:1",
+                       "HTTP_PROXY": "http://127.0.0.1:1"}
+            with patch.dict(os.environ, offline):
+                verify_budget_runtime(root)
+
     def test_in_budget_keeps_original_object_and_packed_counts(self):
         mesh = SimpleNamespace(face_counts=[18_000], faces=None)
-        self.assertIs(fit_mesh_budget(mesh, 20_000), mesh)
+        self.assertIs(fit_mesh_budget(mesh, 20_000, root=None, work=None), mesh)
 
     def test_at_most_two_measurements_choose_the_closest_valid_mesh(self):
         for measured, returned in [([17_506, 19_409], 19_409), ([17_506, 20_005], 17_506),
@@ -32,7 +65,7 @@ class BudgetTests(unittest.TestCase):
     @unittest.skipUnless((RUNTIME / "ComfyUI").is_dir() and
                          Path(sys.executable).resolve() == (RUNTIME / "venv/Scripts/python.exe").resolve(),
                          "Run with the installed Direct3D interpreter for native surface checks.")
-    def test_native_fallback_produces_valid_indices_and_keeps_disconnected_detail(self):
+    def test_workshop_reduction_keeps_disconnected_detail_in_a_spaced_path(self):
         with patch.dict(os.environ, CUDA_VISIBLE_DEVICES="-1"), \
                 patch.object(sys, "path", [str(RUNTIME / "ComfyUI"), *sys.path]), \
                 patch.object(sys, "argv", [sys.argv[0], "--cpu"]):
@@ -49,7 +82,10 @@ class BudgetTests(unittest.TestCase):
             vertices = torch.tensor(source.vertices, dtype=torch.float32)[None]
             faces = torch.tensor(source.faces, dtype=torch.int32)[None]
             mesh = Types.MESH(vertices=vertices.clone(), faces=faces.clone())
-            output = fit_mesh_budget(mesh, 800)
+            with tempfile.TemporaryDirectory(prefix="Studio QEM with spaces ") as work:
+                root = RUNTIME.parents[1]
+                output = fit_mesh_budget(mesh, 800, root=root, work=work)
+                self.assertEqual(list(Path(work).iterdir()), [])
             torch.testing.assert_close(mesh.vertices, vertices)
             torch.testing.assert_close(mesh.faces, faces)
             v, f = output.vertices[0], output.faces[0].long()
@@ -62,7 +98,7 @@ class BudgetTests(unittest.TestCase):
             area = torch.linalg.vector_norm(torch.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0], dim=-1), dim=-1)
             self.assertGreater(float(area.min()), 0)
             self.assertGreater(float(v[:, 0].max()), 1.9)
-            self.assertIs(fit_mesh_budget(output, 800), output)
+            self.assertIs(fit_mesh_budget(output, 800, root=root, work=work), output)
 
 
 if __name__ == "__main__":

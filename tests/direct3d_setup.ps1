@@ -27,10 +27,15 @@ function Get-SetupPreflight {
     . (Join-Path $fixture 'Install-Components.ps1')
     $script:compute='8.9'
     $script:installed=$false
+    $script:workshopReady=$false
     $script:calls=@()
     function Install-GuidedVcRuntime([string]$InstallRoot) {}
     function Invoke-GuidedSetupCommand([string]$Executable,[string[]]$Arguments) {
+        if ('-WorkshopOnly' -in $Arguments) { $script:workshopReady=$true }
         if ($Arguments -match 'install_direct3d\.py$') {
+            if (-not $script:workshopReady -or $Executable -ne (Join-Path $fixture '.venv\Scripts\python.exe')) {
+                throw 'Direct3D V3 requires the installed Workshop interpreter in both editions.'
+            }
             if ('--accept-model-terms' -notin $Arguments -or $fixture -notin $Arguments -or $env:CUDA_VISIBLE_DEVICES -ne 'GPU-fixture') {
                 throw 'Direct3D setup lost its license, host or selected GPU binding.'
             }
