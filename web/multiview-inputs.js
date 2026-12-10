@@ -12,8 +12,13 @@ const methods = {
 export const highDetailMultiviewProfile = 'high_detail_pixal3d_multiview';
 export const gameAssetMultiviewProfile = 'game_asset_pixal3d_multiview';
 export const turnaroundProfile = 'high_detail_pixal3d_turnaround';
+export const characterPartProfile = 'game_asset_character_part';
+export const pixalComfyProfiles = [highDetailMultiviewProfile, gameAssetMultiviewProfile, turnaroundProfile];
+export const isComfyAssetWorkflow = id => id === characterPartProfile || pixalComfyProfiles.includes(id);
 export const nativeMultiviewProfile = workflow => ({high_detail_native: highDetailMultiviewProfile,
   game_asset_native: gameAssetMultiviewProfile})[workflow];
+export const savedPixalMultiview = settings => settings?.view_mode === 'multi' &&
+  (pixalComfyProfiles.includes(settings.workflow_id) || Boolean(nativeMultiviewProfile(settings.workflow_id)));
 export const requiresMultiview = profile => profile?.settings?.multiview_only === true ||
   profile?.workflow?.multiview_only === true || direct3dRoles(profile?.workflow)?.length === 4;
 
@@ -39,6 +44,7 @@ export function createMultiviewInputs({ changed, invalid }) {
   let method = 'trellis2';
   let status = {};
   let workflowMode = null;
+  let comfyWorkflow = false;
   let directRoles = null;
   let orthogonalViews = false;
 
@@ -175,6 +181,7 @@ export function createMultiviewInputs({ changed, invalid }) {
   }
 
   function setWorkflow(workflow, multiview = workflow?.multiview_only === true) {
+    comfyWorkflow = workflow?.engine === 'ComfyUI';
     const nextRoles = direct3dRoles(workflow);
     const rolesChanged = nextRoles !== directRoles;
     directRoles = nextRoles;
@@ -296,7 +303,7 @@ export function createMultiviewInputs({ changed, invalid }) {
   async function restore(job) {
     const settings = job.settings;
     const direct = savedDirect3dReferences(settings);
-    const nativeMultiview = Boolean(nativeMultiviewProfile(settings.workflow_id)) && settings.view_mode === 'multi';
+    const nativeMultiview = savedPixalMultiview(settings);
     const single = settings.view_mode === 'single' || settings.pipeline_type === 'pixal3d_1024_monoview'
       || settings.engine === 'pixal3d_single';
     const restoredMethod = nativeMultiview ? 'pixal3d' : settings.workflow_id ? 'trellis2' : single ? 'pixal3d_single'
@@ -346,7 +353,7 @@ export function createMultiviewInputs({ changed, invalid }) {
     get viewCount() { return countViews(); },
     get hasFront() { return !!slots.get('front').file; },
     get ready() { return directRoles ? countViews() === directRoles.length
-      : !!capability(activeMethod())?.ready && (!isMulti() || countViews() >= (orthogonalViews ? 4 : 2)); },
+      : (comfyWorkflow || !!capability(activeMethod())?.ready) && (!isMulti() || countViews() >= (orthogonalViews ? 4 : 2)); },
     pasteRole(target) {
       const role = target.closest('[data-reference-slot]')?.dataset.referenceSlot;
       return activeRoles().includes(role) ? role : 'front';

@@ -59,7 +59,8 @@ GAME_PREVIEWS = (
     *(item for item in HI3D_PREVIEWS if item['stage'] in {'375', '358', '364', '377'}),
 )
 FILES = tuple(dict.fromkeys(preview['file'] for preview in (*PREVIEWS, *HI3D_PREVIEWS, *GAME_PREVIEWS))) + (
-    'workflow-direct3d-albedo-views.png',)
+    'workflow-direct3d-albedo-views.png', 'workflow-pixal-structure.png', 'workflow-pixal-ao.png',
+    *(f'workflow-pixal-{role}.png' for role in ('front', 'left', 'back', 'right')))
 SIZE = 384
 
 

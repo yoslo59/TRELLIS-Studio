@@ -1,4 +1,4 @@
-import {createQueueStudio} from './queue-studio.js?v=hi3d-atlas-sync-1';
+import {createQueueStudio} from './queue-studio.js?v=comfy-asset-profiles';
 import {createWorkspaceLibrary} from './workspace-library.js?v=3.4.0';
 import {createVersionHistory} from './version-history.js?v=studio-timing';
 import {canOrientModel,createModelWorkbench,createReduceMesh} from './model-workbench.js?v=reduce-mesh-1';

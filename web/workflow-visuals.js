@@ -46,9 +46,9 @@ function sameJobCollectionImage(value, jobId) {
   return typeof value === 'string' && value.startsWith(prefix) ? value : null;
 }
 
-export function generationVisualStages(settings) {
-  const direct = settings.direct3d_nodes;
-  if (direct) return [...Object.values(direct.inputs), ...direct.previews, direct.output];
+export function generationVisualStages(settings, job) {
+  const mapped = settings.workflow_nodes || job?.workflow_nodes || settings.direct3d_nodes;
+  if (mapped) return [...new Set([...Object.values(mapped.inputs), ...mapped.previews, mapped.output].map(String))];
   const hi3d = settings.workflow_id || settings.preset;
   if (isHi3dWorkflow(hi3d)) return ['1', '5', '39', '33', '44', '48',
     ...(hi3d === 'hi3d_comfy_1536' ? ['52'] : []),
@@ -70,7 +70,8 @@ export function generationVisuals(job) {
   const {settings} = job;
   const hi3d = isHi3dWorkflow(settings.workflow_id || settings.preset);
   const direct = settings.direct3d_nodes;
-  const referenceNode = hi3d ? '1' : 'reference', outputNode = direct?.output || (hi3d ? '386' : 'export');
+  const mapped = settings.workflow_nodes || job.workflow_nodes;
+  const referenceNode = hi3d ? '1' : 'reference', outputNode = mapped?.output || direct?.output || (hi3d ? '386' : 'export');
   const file = name => '/api/jobs/' + encodeURIComponent(job.id) + '/files/' + encodeURIComponent(name);
   const views = Array.isArray(settings.views) && settings.views.length
     ? settings.views.filter(view => view && Object.hasOwn(roles, view.role))
@@ -82,6 +83,16 @@ export function generationVisuals(job) {
       const source = settings.direct3d_inputs?.[role];
       if (Object.hasOwn(roles, role) && typeof source === 'string' && /^workflow-(?:input|clay|back|left|right)\.(?:png|jpg|webp)$/.test(source)) {
         result[node] = referenceVisuals([{role, url:file(source)}]);
+      }
+    }
+  } else if (mapped) {
+    for (const view of views) {
+      const node=mapped.inputs[view.role];
+      if (node==null) continue;
+      const source=view.role==='front' && settings.workflow_input ? settings.workflow_input : view.file || roles[view.role][1];
+      if (typeof source==='string' && (source===roles[view.role][1] ||
+          (view.role==='front' && /^workflow-input\.(?:png|jpg|webp)$/.test(source)))) {
+        result[node] = referenceVisuals([{...view, url:file(source)}]);
       }
     }
   } else if (reference) {
@@ -104,7 +115,7 @@ export function generationVisuals(job) {
   }
 
   const previews = Array.isArray(job.workflow_previews) ? job.workflow_previews : [];
-  const stages = generationVisualStages(settings);
+  const stages = generationVisualStages(settings, job);
   for (const preview of previews) {
     if (!preview || !stageImages.test(preview.file) || !stages.includes(preview.stage)) continue;
     const category = result[preview.stage] ??= {groups: []};
@@ -119,7 +130,7 @@ export function generationVisuals(job) {
   const geometryNodes={decoded:settings.pixal3d_recipe === 'turnaround_1536_v1' ? 'pixal' : '17',
     first_repair:'14',refined_surface:'23',textured:'25',studio_output:'export'};
   for(const measured of Array.isArray(job.geometry_stages)?job.geometry_stages:[]){
-    const node=geometryNodes[measured?.stage];
+    const node=!mapped&&geometryNodes[measured?.stage];
     if(!node||!stages.includes(node)||measured.near_planar!==true||
        !Number.isFinite(measured.min_to_max_extent)||measured.min_to_max_extent<0||measured.min_to_max_extent>=.005)continue;
     const category=result[node]??={groups:[]};

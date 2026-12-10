@@ -92,6 +92,22 @@ const endpoints = {
   export: {title: 'Model GLB', type: 'output'},
 };
 
+// Saved native jobs predate the separate ComfyUI profile IDs. Their settings
+// and previews still refer to the topology shipped with the native worker.
+export function recordedWorkflow(workflow, settings) {
+  if (!workflow || settings?.view_mode !== 'multi') return workflow;
+  if (settings.workflow_id === 'game_asset_native') {
+    const advanced = workflow.advanced.filter(stage => gameMultiNodes.has(stage.id))
+      .map(stage => stage.id === '316' ? {...stage, multiview_only:true} : stage);
+    return {...workflow, advanced, topology:gameMulti};
+  }
+  if (settings.workflow_id === 'high_detail_native' && settings.pixal3d_recipe === 'turnaround_1536_v1') {
+    return {...workflow, topology:turnaround, advanced:workflow.advanced.filter(stage=>stage.id!=='17').map(stage =>
+      stage.id === '44' ? {...stage, pixal3d_recipe:settings.pixal3d_recipe} : stage)};
+  }
+  return workflow;
+}
+
 export function workflowTopology(stages, recipe) {
   if (!recipe) {
     const gameSwitch = stages.find(stage => stage.id === '316');

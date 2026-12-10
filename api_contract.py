@@ -90,7 +90,7 @@ class Generation(Contract):
     texture_method: TextureMethod | None = None
     multiview_texture_refinement: bool | None = Field(default=None, strict=True,
                                                       description='Apply palette and multiview refinement to the baked texture.')
-    overrides:dict=Field(default_factory=dict,examples=[{}],description='Optional recipe overrides: triangles, texture_size, resolution, remove_bg, advanced_settings, asset_type, reference_prompt, parent_id, keep_finishing_source, repair_surface or hd_reconstruction (Dense Master only).')
+    overrides:dict=Field(default_factory=dict,examples=[{}],description='Standalone profiles accept workflow_options keyed by stage ID. Standard profiles accept triangles, texture_size, resolution, remove_bg, advanced_settings, asset_type, reference_prompt, parent_id, keep_finishing_source, repair_surface or hd_reconstruction (Dense Master only).')
     reference_edits: dict[Literal['front'], ReferenceEdit] | None = None
 
 class MultiViewGeneration(ReferenceUploads):
@@ -113,7 +113,7 @@ class MultiViewGeneration(ReferenceUploads):
     hd_reconstruction: bool = Field(default=False, strict=True, description='Reconstruct the Dense Master at grid 768. Mutually exclusive with repair_surface.')
     reproject_face: bool = False
     priority: int = Field(default=0, ge=-2, le=2)
-    workflow_options: dict | None = Field(default=None, description='Advanced stage overrides for a native High Detail or experimental Game Asset multi-view profile.')
+    workflow_options: dict | None = Field(default=None, description='Overrides for editable nodes in the selected multiview profile graph.')
 
     @field_validator('profile_id')
     @classmethod

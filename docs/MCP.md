@@ -266,6 +266,9 @@ with automatic MoGe-2 framing. It defaults to TRELLIS.2.
 Direct3D Multiview and Pixal3D Four-view turnaround require front, left, back and
 right uploads. For Direct3D Max Detail, Low Poly or Low VRAM, use `queue_generation` with
 the colored front in `upload_id` and an aligned clay render in `clay_upload_id`.
+The High Detail and Game Asset Pixal3D Multi-view profiles take two to four matching
+views. Character Part takes one isolated piece. These profiles run in ComfyUI
+and expose their editable settings and component availability through `list_profiles`.
 Both tools accept `profile_id: "dense_master"` and
 `master_finishing: "studio_768"` (Balanced Reconstruction) or `"wtivo_1024"`
 (Surface Closure) to publish one finished master. The generation profile

@@ -44,6 +44,7 @@ from workflow_previews import FILES as WORKFLOW_PREVIEW_FILES, available_preview
 from workflow_previews import game_available_previews
 from split_character import PROFILE_ID as CHARACTER_PART_PROFILE
 import direct3d_candidates as direct3d
+import pixelartistry_comfy as pixel_comfy
 from direct3d_inputs import REFERENCE_FILES as DIRECT3D_FILES
 
 ROOT = Path(__file__).resolve().parent
@@ -226,6 +227,9 @@ def job_record(folder):
             if not settings.get('direct3d_nodes'):
                 settings['direct3d_nodes'] = direct3d.visual_nodes(settings['workflow_id'])
             data['workflow_previews'] = direct3d.available_previews(folder, settings['workflow_id'])
+        elif settings.get('workflow_id') in pixel_comfy.NAMES:
+            data['workflow_previews'] = [slot for slot in pixel_comfy.adapter(settings['workflow_id']).preview_slots(settings['workflow_id'])
+                                         if (folder / slot['file']).is_file() and not (folder / slot['file']).is_symlink()]
         elif settings.get('workflow_id') in HI3D_COMFY_PROFILES:
             data['workflow_previews'] = hi3d_available_previews(folder, settings['workflow_id'])
         elif settings.get('engine') == 'pixal3d':
@@ -1061,6 +1065,8 @@ def profiles_list():
 def profile_response(profile, descriptions, availability):
     settings = profile['settings']
     preset = settings['preset']
+    if preset in pixel_comfy.NAMES:
+        return pixel_comfy.response(profile, availability)
     if preset in direct3d.PROFILES:
         if preset not in descriptions:
             graph = direct3d.schema(preset)
@@ -1178,6 +1184,8 @@ def low_poly_allowed():
 
 
 def workflow_capability(profile_id, backend=None, texture_method=None, *, view_mode='single'):
+    if profile_id in pixel_comfy.NAMES:
+        return pixel_comfy.adapter(profile_id).runtime_status(profile_id)
     if profile_id in direct3d.PROFILES:
         from direct3d_runtime import runtime_status
         return runtime_status(profile_id)
@@ -1229,6 +1237,16 @@ def workflow_advanced_capabilities(profile_id, stages):
 
 
 def require_workflow_options(profile_id, options, *, view_mode='single'):
+    if profile_id in pixel_comfy.NAMES:
+        try:
+            pixel_comfy.require_mode(profile_id, view_mode)
+            pixel_comfy.adapter(profile_id).settings(profile_id, options)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+        capability = workflow_capability(profile_id, view_mode=view_mode)
+        if not capability['available']:
+            raise HTTPException(503, capability['reason'])
+        return
     if profile_id in direct3d.PROFILES:
         direct3d.settings(profile_id, options)
         capability = workflow_capability(profile_id)
@@ -1274,6 +1292,9 @@ def require_workflow_options(profile_id, options, *, view_mode='single'):
 
 def new_workflow_options(profile_id, overrides, *, saved=None, view_mode='single'):
     """Use local defaults for new submissions and saved settings for named recipes."""
+    if profile_id in pixel_comfy.NAMES:
+        pixel_comfy.require_mode(profile_id, view_mode)
+        return pixel_comfy.adapter(profile_id).settings(profile_id, overrides, saved=saved)
     if profile_id in direct3d.PROFILES:
         return direct3d.settings(profile_id, overrides, saved=saved)
     if profile_id in HI3D_COMFY_PROFILES:
@@ -1833,13 +1854,13 @@ async def generate_multiview(
                 direct_uploads=dict(left=left_image, back=back_image, right=right_image))
         if saved_recipe['preset'] in WORKFLOW_PROFILES:
             workflow_id = saved_recipe['preset']
-            if (workflow_id not in STANDALONE_PROFILES
+            if (workflow_id not in STANDALONE_PROFILES and workflow_id not in pixel_comfy.MULTIVIEW
                     or (saved_profile['builtin'] and saved_profile['id'] not in NATIVE_MULTIVIEW_PROFILES)):
-                raise HTTPException(400, 'Choose a native Pixal3D Multi-view profile or a saved native copy with Pixal3D geometry.')
-            if (preset not in ('', workflow_id) or triangles or texture_size or texture_method is not None
+                raise HTTPException(400, 'Choose a Pixal3D multiview profile or a saved multiview copy.')
+            if (preset not in ('', workflow_id, NATIVE_MULTIVIEW_PROFILES.get(workflow_id)) or triangles or texture_size or texture_method is not None
                     or keep_finishing_source is not None or any((repair_surface, hd_reconstruction, reproject_face,
                                                                 master_finishing))):
-                raise HTTPException(400, 'Use the saved workflow settings for the selected native copy.')
+                raise HTTPException(400, 'Use the workflow graph to set the parameters for this profile.')
             if side_angle is None:
                 side_angle = 90 if saved_recipe.get('pixal3d_recipe') else 40
             if side_angle not in (40, 90) or not 0 <= seed <= 2147483647:
@@ -1850,7 +1871,7 @@ async def generate_multiview(
                 if len(workflow_options) > 26000:
                     raise ValueError('Workflow settings are too large.')
                 overrides = json.loads(workflow_options) if workflow_options else {}
-                options = workflow_settings(workflow_id, overrides, saved=saved_recipe['workflow_options'], view_mode='multi')
+                options = new_workflow_options(workflow_id, overrides, saved=saved_recipe['workflow_options'], view_mode='multi')
             except (ValueError, TypeError, OverflowError) as error:
                 raise HTTPException(400, str(error)) from error
             return await generate_workflow(
@@ -1990,7 +2011,8 @@ async def generate_workflow(image, workflow_id, *, options, name, height_m, asse
     if extra_views:
         variant = profile['settings'].get('pixal3d_recipe') if profile else None
         try:
-            validate_turnaround_profile(variant, workflow_id, options, True)
+            if workflow_id not in pixel_comfy.MULTIVIEW:
+                validate_turnaround_profile(variant, workflow_id, options, True)
             if variant:
                 roles = ['front'] + [role for role, upload in zip(('left', 'back', 'right'), extra_views) if upload]
                 validate_turnaround_views(multiview_cameras(roles, side_angle))
@@ -2011,9 +2033,12 @@ async def generate_workflow(image, workflow_id, *, options, name, height_m, asse
                     workflow_options=options,
                     settings_version=4, created=time.time(),
                     **(direct3d.summary(workflow_id, options) if direct else
+                       pixel_comfy.adapter(workflow_id).summary(workflow_id, options) if workflow_id in pixel_comfy.NAMES else
                        hi3d_workflow_summary(workflow_id, options) if workflow_id in HI3D_COMFY_PROFILES else
                        workflow_summary(workflow_id, options, view_mode='multi' if extra_views else 'single')))
     originals = {}
+    if workflow_id in pixel_comfy.NAMES:
+        settings['workflow_nodes'] = pixel_comfy.adapter(workflow_id).descriptor(workflow_id, options)['visual_nodes']
     if direct:
         names = {'front': filename}
         for role, upload in direct_uploads.items():
@@ -2028,12 +2053,14 @@ async def generate_workflow(image, workflow_id, *, options, name, height_m, asse
     frames = {}
     if extra_views:
         sources.update(await reference_sources((None, *extra_views), 'pixal3d'))
-        resolution = turnaround_resolution(variant)
+        resolution = settings['resolution'] if workflow_id in pixel_comfy.MULTIVIEW else turnaround_resolution(variant)
         settings.update(view_mode='multi', views=multiview_cameras(sources, side_angle), side_angle=side_angle,
-                        seed=seed, resolution=resolution, geometry_resolution=resolution, generation_options=dict(PIXAL_CHARACTER_OPTIONS))
+                        seed=seed, resolution=resolution, geometry_resolution=resolution)
+        if workflow_id not in pixel_comfy.MULTIVIEW:
+            settings['generation_options'] = dict(PIXAL_CHARACTER_OPTIONS)
         if variant:
             settings.update(pixal3d_recipe=variant, experimental=True)
-        if workflow_id == 'game_asset_native':
+        if workflow_id in ('game_asset_native', pixel_comfy.GAME):
             settings['experimental'] = True
         if reference_edits:
             edits, _, frames = await prepare_reference_uploads(sources, reference_edits, 'pixal3d', True)
@@ -2121,6 +2148,25 @@ async def generate(image: UploadFile = File(...), name: str = Form('Object'), pr
         return await generate_workflow(image, workflow_id, options=options, name=name, height_m=height_m,
             asset_type=asset_type, reference_prompt=reference_prompt, parent_id=parent_id, queue_only=queue_only,
             queue_priority=queue_priority, queue_hold=queue_hold, profile=profile, direct_uploads=dict(clay=clay_image))
+    if workflow_id in pixel_comfy.NAMES:
+        if workflow_id in pixel_comfy.MULTIVIEW:
+            raise HTTPException(400, 'Supply matching references through the multiview generation endpoint.')
+        if (preset not in (DEFAULT_PROFILE, workflow_id, 'game_asset_native') or engine != 'trellis2'
+                or seed is not None or triangles or texture_size or resolution is not None or texture_method is not None
+                or reference_edits or advanced_settings not in ('', '{}') or not remove_bg or master_finishing
+                or any((reproject_face, retexture_after_refinement, multiview_texture_refinement, keep_finishing_source,
+                        repair_surface, hd_reconstruction))):
+            raise HTTPException(400, 'Use the Character Part graph to set generation parameters.')
+        try:
+            if len(workflow_options) > 26000:
+                raise ValueError('Workflow settings are too large.')
+            options = new_workflow_options(workflow_id, json.loads(workflow_options or '{}'),
+                                           saved=profile['settings']['workflow_options'] if custom_workflow else None)
+        except (ValueError, TypeError, OverflowError) as error:
+            raise HTTPException(400, str(error)) from error
+        return await generate_workflow(image, workflow_id, options=options, name=name, height_m=height_m,
+            asset_type=asset_type, reference_prompt=reference_prompt, parent_id=parent_id, queue_only=queue_only,
+            queue_priority=queue_priority, queue_hold=queue_hold, profile=profile)
     if workflow_id:
         if workflow_id in COMFY_PROFILES and workflow_id not in HI3D_COMFY_PROFILES:
             raise HTTPException(409, 'Choose a current generation profile in Studio.')

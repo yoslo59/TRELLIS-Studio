@@ -21,6 +21,7 @@ from generation_profiles import (STANDALONE_PROFILES, COMFY_INPUT_FILES, HI3D_CO
 from native_workflow_options import settings as workflow_settings, summary as workflow_summary
 from pixal3d_runtime import validate_views
 import direct3d_candidates as direct3d
+import pixelartistry_comfy as pixel_comfy
 from direct3d_inputs import original_files as direct3d_original_files
 from reference_preparation import PREPARED_VIEWS
 from rig_refinement_api import KIND as RIG_REFINEMENT, SCRIPT as RIG_REFINEMENT_WORKER
@@ -563,7 +564,8 @@ class StudioServices:
         if not isinstance(changes, dict) or set(changes) - RETRY_FIELDS:
             raise ValueError('Choose only editable queue settings.')
         if workflow_id := saved.get('workflow_id'):
-            if workflow_id not in STANDALONE_PROFILES and workflow_id not in HI3D_COMFY_PROFILES and workflow_id not in direct3d.PROFILES:
+            if (workflow_id not in STANDALONE_PROFILES and workflow_id not in HI3D_COMFY_PROFILES
+                    and workflow_id not in direct3d.PROFILES and workflow_id not in pixel_comfy.NAMES):
                 raise HTTPException(409, 'Choose a current generation profile to run a new job.')
             if set(changes) - {'height_m', 'priority', 'workflow_options'}:
                 raise ValueError('Use the workflow advanced settings to adjust this recipe.')
@@ -595,6 +597,10 @@ class StudioServices:
             mode = 'multi' if multiview else 'single'
             if direct:
                 options = direct3d.settings(workflow_id, changes.get('workflow_options'), saved=saved.get('workflow_options'))
+            elif workflow_id in pixel_comfy.NAMES:
+                pixel_comfy.require_mode(workflow_id, mode)
+                options = pixel_comfy.adapter(workflow_id).settings(workflow_id, changes.get('workflow_options'),
+                                                                    saved=saved.get('workflow_options'))
             elif workflow_id in HI3D_COMFY_PROFILES:
                 if multiview:
                     raise ValueError('This Hi3D workflow uses one reference image.')
@@ -605,7 +611,8 @@ class StudioServices:
                                             view_mode=mode)
             if multiview and not direct:
                 from pixal3d_runtime import validate_turnaround_profile
-                validate_turnaround_profile(saved.get('pixal3d_recipe'), workflow_id, options, True)
+                if workflow_id not in pixel_comfy.MULTIVIEW:
+                    validate_turnaround_profile(saved.get('pixal3d_recipe'), workflow_id, options, True)
                 self.g['require_workflow_options'](workflow_id, options, view_mode='multi')
             else:
                 self.g['require_workflow_options'](workflow_id, options)
@@ -613,6 +620,7 @@ class StudioServices:
                            height_m=height, workflow_options=options)
             revised.pop('native_resume', None)
             revised.update(direct3d.summary(workflow_id, options) if direct else
+                           pixel_comfy.adapter(workflow_id).summary(workflow_id, options) if workflow_id in pixel_comfy.NAMES else
                            hi3d_workflow_summary(workflow_id, options) if workflow_id in HI3D_COMFY_PROFILES else
                            workflow_summary(workflow_id, options, view_mode=mode))
             if multiview and not direct:
@@ -1008,7 +1016,10 @@ class StudioServices:
                     s = profile['settings']
                     if s['preset'] in direct3d.PROFILES:
                         raise HTTPException(400, 'Supply all Direct3D references through the generation endpoint for this profile.')
-                    standalone = s['preset'] in STANDALONE_PROFILES or s['preset'] in HI3D_COMFY_PROFILES
+                    if s['preset'] in pixel_comfy.MULTIVIEW:
+                        raise HTTPException(400, 'Supply the Pixal3D reference images through the multiview generation endpoint.')
+                    standalone = (s['preset'] in STANDALONE_PROFILES or s['preset'] in HI3D_COMFY_PROFILES
+                                  or s['preset'] == pixel_comfy.PART)
                     base = (dict(seed=None, remove_bg=True, triangles=0, texture_size=0,
                                  resolution=None, advanced_settings={}, texture_method=None) if standalone else
                             dict(seed=42, remove_bg=s['remove_bg'], triangles=s['triangles'],

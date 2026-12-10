@@ -208,7 +208,27 @@ def install(app,g):
         if set(data.overrides)-{'triangles','texture_size','resolution','remove_bg','advanced_settings','asset_type','reference_prompt','parent_id','keep_finishing_source','repair_surface','hd_reconstruction','workflow_options'}:raise HTTPException(400,'Unsupported recipe override.')
         source,entry=upload(data.upload_id,'image');spec=dict(name=data.name,profile_id=data.profile_id,height_m=data.height_m,priority=data.priority,**data.overrides)
         if 'seed' in data.model_fields_set:
-            spec['seed'] = data.seed
+            from split_character import PROFILE_ID as part_profile
+            preset = data.profile_id
+            if preset.startswith('user_'):
+                profile = next((p for p in g['PROFILES'].list() if p['id'] == data.profile_id), None)
+                preset = profile['settings']['preset'] if profile else None
+            if preset == part_profile:
+                # The single-image Comfy endpoint accepts stage options. An
+                # explicitly supplied object seed applies to the shape samplers;
+                # an explicit stage seed wins, and UltraTex keeps its own seeds.
+                options = spec.get('workflow_options', {})
+                if not isinstance(options, dict):
+                    raise HTTPException(400, 'Invalid Character Part workflow settings.')
+                options = dict(options)
+                for stage in ('3', '18', '23'):
+                    values = options.get(stage, {})
+                    if not isinstance(values, dict):
+                        raise HTTPException(400, f'Invalid Character Part sampler settings for node {stage}.')
+                    options[stage] = {'seed': data.seed, **values}
+                spec['workflow_options'] = options
+            else:
+                spec['seed'] = data.seed
         spec.update(data.model_dump(include={'reference_edits', 'engine', 'master_finishing', 'reproject_face',
                                              'retexture_after_refinement', 'multiview_texture_refinement', 'texture_method'},
                                     exclude_none=True))
@@ -220,7 +240,7 @@ def install(app,g):
                  response_model=JobAccepted, summary='Queue a multi-view Pixal3D or Direct3D generation')
     async def generate_multiview(data: MultiViewGeneration):
         recipe = data.model_dump(exclude={'upload_id', 'left_upload_id', 'back_upload_id',
-                                          'right_upload_id', 'priority'}, exclude_none=True)
+                                          'right_upload_id', 'priority'}, exclude_none=True, exclude_unset=True)
         recipe['queue_priority'] = data.priority
         reference_edits = recipe.pop('reference_edits', None)
         if reference_edits:

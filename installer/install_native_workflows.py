@@ -191,12 +191,14 @@ def run(root, *, verify_only=False, accept_ultratex=False, accept_meshlib=False)
     os.environ['UV_LINK_MODE'] = 'copy'
     os.environ['UV_NO_CACHE'] = '1'
     from installer import install_native_game_geometry, install_native_high_detail, install_native_ultratex
+    from installer import pixal_hd_comfy_sources
 
     if verify_only:
         verify_runtime(root)
         install_native_game_geometry.verify(root)
         install_native_ultratex.verify(root)
         install_native_high_detail.verify(root)
+        pixal_hd_comfy_sources.verify(root)
     else:
         install_runtime(root)
         verified = install_native_game_geometry.install(root)
@@ -205,6 +207,7 @@ def run(root, *, verify_only=False, accept_ultratex=False, accept_meshlib=False)
         install_native_ultratex.install(root)
         write_json(root, GAME_RECEIPT, verified)
         install_native_high_detail.install(root)
+        pixal_hd_comfy_sources.install(root)
     _verify_profile_availability()
     print('Native workflow Setup verification succeeded.', flush=True)
 

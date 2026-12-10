@@ -12,46 +12,21 @@ Create starts with **High Detail · Hi3D 1024** when it is available. If Hi3D is
 
 **Game Asset · Character Part** generates one low-poly piece from an isolated image, with baked normals and UltraTex materials. Its editable target starts at 4,500 triangles. Export the pieces individually for assembly in Blender. [Character Part workflow and example](SPLIT_CHARACTER.md)
 
-**High Detail · Pixal3D Multi-view** is an additional built-in profile for every workspace in Desktop and Server. Selecting it opens multi-view input: supply a front image and at least one matching side or back image, with up to four views in total. Its 1024 Pixal3D geometry is followed by the native High Detail refinement and a 2K UltraTex material pass, targeting 2,000,000 triangles. The additional images guide the initial geometry; native refinement and UltraTex use the front reference. The default profile and startup selection remain unchanged. **Save a copy** creates an editable personal multi-view recipe.
+**High Detail · Pixal3D Multi-view** accepts a front image and one to three matching side or back views. Choose 40° or 90° for the side views. The Pixal3D ComfyUI nodes build the 1024 geometry. The High Detail GGUF nodes refine that mesh using the front reference, with a default target of 2,000,000 triangles. UltraTex bakes the 2K materials. **Save a copy** keeps your graph settings as a personal profile.
 
 **Pixal3D · Four-view turnaround** is an experimental four-view profile. Supply front, left, back and right images of the same subject at 90-degree intervals. Studio accepts a four-panel horizontal sheet or individual images. Check the four previews before starting. The sheet importer expects one subject per panel. Swap the sides if the source uses the opposite convention.
 
-The Pixal3D stage uses the existing multiview INT8 checkpoint with a 20° field of view, a 512-to-1536 shape cascade, and 12/20/12 Euler steps. Studio seed 42 reproduces the three geometry sampler seeds (60, 47, 44) from the source graph. The Studio High Detail pass refines the mesh from the front reference, targets two million triangles and uses UltraTex for a 4K atlas by default. The other views guide the initial geometry. The higher resolution and the smaller number of steps in the last shape pass both affect the result. Inspect the decoded surface, refined mesh and finished material in the workflow graph.
+The Pixal3D ComfyUI nodes use the multiview INT8 checkpoint, a 20° field of view, a 512-to-1536 shape cascade and 12/20/12 Euler steps. Studio seed 42 reproduces the upstream geometry sampler seeds of 60, 47 and 44. PixelArtistry's 768 UDF reconstruction, 700,000-triangle decimation and PEC unwrap prepare the surface. The graph bakes tangent-space normals and ambient occlusion and uses UltraTex for the 4K materials. The graph displays the conditioned inputs, decoded geometry, reconstructed mesh, UVs and material previews.
 
-The source workflow can also generate a front view from text and a four-view sheet from that front using Qwen-Image 2.1. Studio's profile starts at the images. The upstream GLB uses a 768 UDF remesh, 700,000-triangle decimation and a 4K Pixal3D voxel-material bake. Studio reuses its High Detail finishing and UltraTex material stages. [PixelArtistry source graph](https://github.com/pixelartistry/PixelArtistry-Pixal3D-Multiview/blob/130b99e44c15e92a9934b53f955eac8e14626831/workflows/PixelArtistry_Qwen2.1_Turnaround_to_Pixal3D_Multiview.json)
+The source workflow can generate a front view from text and a four-view sheet from that front using Qwen-Image 2.1. Studio starts from the supplied images. UltraTex provides the color and metallic/roughness materials in place of the upstream voxel-material bake. [PixelArtistry source graph](https://github.com/pixelartistry/PixelArtistry-Pixal3D-Multiview/blob/130b99e44c15e92a9934b53f955eac8e14626831/workflows/PixelArtistry_Qwen2.1_Turnaround_to_Pixal3D_Multiview.json)
 
 The upstream Qwen image-authoring weights have separate terms. The model licence requires a separate grant for commercial use. [Qwen-Image 2.1 licence](https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE)
 
-**Game Asset · Pixal3D Multi-view** is an additional **experimental** profile.
+**Game Asset · Pixal3D Multi-view** builds geometry in ComfyUI from two to four matching images. Supply a front view and at least one side or back view. Choose the side angle that matches the references (40° or 90°). The front image also supplies the color reference for UltraTex.
 
-**Linux and WSL:** The 12K-triangle profile is currently unsupported because its mesh finishing requires Studio’s Windows-only WTiVo build. This is a limitation of the Game Asset recipe, not of Pixal3D multi-view geometry itself.
+The 1024 Pixal3D mesh feeds the Character 05 finishing graph. QuadDC reconstructs at 1024 and WTiVo closes the surface at 768 with four million proxy points. LODTailor rebuilds the dense normal-bake donor at a relative voxel size of 0.0015, then targets 12,000 triangles for the game mesh. PEC unwraps the reduced mesh. The normal bake transfers detail from the donor onto these UVs. UltraTex generates twelve color views and six metallic/roughness views at 768 px and bakes the 2K atlas. The graph exposes the reduced surface, UVs, baked normal and generated materials as their operators finish. [Character 05 source](https://github.com/pixelartistry/PixelArtistry-Animated-Characters/blob/77f1462dab427cb95a7b1585a65c8f286a2c3898/workflows/PixelArtistry_05_Image_to_LowPoly_Character_UltraTex.json)
 
-It uses two to four matching images for Pixal3D geometry at 1024. Its distinct
-multi-view defaults use QuadDC at 1024, WTiVo input/output grids at 768 and
-4,000,000 WTiVo proxy points, followed by Game Asset reduction, PEC UV and normal
-baking. Dense donor reduction keeps voxel rebuilding and triangulation enabled,
-with a relative voxel size of 0.0015 instead of the single-image recipe's 0.001.
-This coarser donor voxel can soften fine geometry and the detail transferred into
-normal maps. The 12,000-triangle game-reduction settings are unchanged. UltraTex uses 768 px
-internal color and metallic/roughness views, baked to a 2K atlas. The triangle
-target remains 12,000 and texture token chunks remain 4096. Materials use the front image;
-UltraTex synthesizes its own material views. The graph exposes the active finishing
-and material controls. Single-image geometry controls are unavailable for this
-profile and changed values are rejected rather than ignored. **Save a copy**,
-**Reuse settings** and **Retry** retain multi-view mode, references and angles.
-Installed components and full GPU qualification are separate states. The owner
-or Server administrator can explicitly enable an unqualified combination in
-**Components → Experimental workflows**, after reviewing its warning. This does
-not create a qualification receipt or bypass missing dependencies. Compared with the
-single-image Game Asset defaults (1536 grids, 12,000,000 WTiVo proxy points and
-1024 px texture views), the smaller grids, fewer proxy samples, coarser donor voxels and smaller views
-may soften geometry, surface closure and texture detail. They do not
-guarantee a VRAM ceiling or a successful run on every GPU. The single-image
-recipe, `game_d` and startup selection remain unchanged. Existing explicit
-settings in personal recipes and saved jobs take precedence over the new
-multi-view defaults; copying the builtin or filling missing fields uses its
-distinct defaults. Reset restores the selected recipe. No general quality or
-runtime improvement is claimed.
+The WTiVo runtime used by this profile requires Windows. Technical and visual qualification of the new ComfyUI multiview execution remains pending.
 
 Select **Open workflow graph** to display connected nodes in the central workspace. Drag the grid to pan, scroll to zoom, and expand a node to edit its parameters directly. The graph and the form share the same values. Escape or **Close workflow graph** returns to the 3D preview. **Figure Master** and **High Detail (Props)** have a shorter graph with the sections used by Studio's standard pipeline. Their nodes edit the same settings as Advanced Settings, and **Save a copy** stores the resulting recipe.
 
@@ -136,45 +111,9 @@ For local diagnostics, `TRELLIS_PIXAL3D_TRACE=1` enables synchronized timings of
 
 ### Game Asset multi-view qualification
 
-By default this experimental combination requires a complete local GPU test of
-the current multi-view recipe, or an explicit host opt-in in **Components**.
-Required runtime/component checks still apply with opt-in. The command uses the same distinct
-1024 QuadDC, 768 WTiVo grids, 4,000,000 proxy points, relative donor voxel size
-0.0015 and 768 px UltraTex defaults as the builtin profile, not the
-single-image recipe. Installing the monoview components does not qualify it. A local Desktop
-owner or Server administrator can run the following command from the installation
-folder in PowerShell, with two matching references and the installed components:
+The current ComfyUI profile checks for its installed Pixal3D, WTiVo, Blender and UltraTex components. Its finished GLB is checked for triangles, UV coordinates, embedded base color and metallic/roughness maps, plus the normal map when normal baking is enabled. A complete run of this new combination still needs review from the Studio queue. Check silhouette, openings, UV seams and normal detail on your own object.
 
-```powershell
-.\.venv\Scripts\python.exe installer\install_native_workflows.py --qualify-game-multiview "front.png" "left.png" --side-angle 90 --seed 42
-```
-
-The second image depicts the subject's left side; use `--side-angle 40` for a
-matching three-quarter view. Keep other Studio/Server computations idle. This
-command is an explicit full GPU generation outside the Server queue and credit
-system. It reuses installed runtimes and weights and downloads nothing. The
-normal FLUX.2 Klein 9B and other component terms still apply.
-
-Inputs, effective recipe, progress log, exported GLB and the technical result
-remain in a new private `temp/game-multiview-qualification-*` folder for review.
-Use `--qualification-output temp/my-qualification` to choose another new private
-subfolder of `temp` or `qa`. Existing output folders are never overwritten.
-Only a completed generation with a structurally valid textured GLB and baked
-normal map records the separate `pixal3d_multiview` entry and its recipe-bound
-receipt in `config/native-game-asset-verified.json`. Failure or interruption
-preserves the previous receipt. Reload Studio's profile catalogue afterward.
-The recorded hash is computed from the effective recipe passed to the worker.
-An older receipt for different defaults does not qualify this recipe, and a
-geometry-only finishing replay never activates the complete workflow.
-
-This qualifies technical execution, not visual quality. Review silhouette,
-openings, UVs, baked normals and material fidelity in the retained GLB. The profile
-remains experimental. A guided qualification through the normal product queue is
-a future ergonomics improvement. A component repair that recreates the native
-verification receipt can require qualification again. Experimental consent is
-stored separately in `config/native-workflow-opt-ins.json`, scoped to the
-geometry backend, view mode and current default recipe. It is revocable and does
-not accept any model licence. A changed default recipe requires a new opt-in.
+Historical jobs with `workflow_id=game_asset_native` retain the standalone Game Asset graph and the recipe saved with that run. Existing native qualification receipts in `config/native-game-asset-verified.json` describe that older implementation. The maintenance command `installer/install_native_workflows.py --qualify-game-multiview` exercises that implementation.
 
 ### High Detail geometry
 

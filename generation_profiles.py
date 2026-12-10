@@ -8,9 +8,10 @@ from generation_options import (DENSE_MASTER, DENSE_MASTER_NAME, FIGURE_MASTER, 
                                 resolve_texture_method, validate_create_master_finishing,
                                 validate_post_refinement_texturing, validate_texture_method)
 from native_workflow_options import schema as workflow_schema, settings as workflow_settings
-from split_character import PROFILE_ID as CHARACTER_PART_PROFILE, builtin_profile as character_part_profile
+from split_character import PROFILE_ID as CHARACTER_PART_PROFILE
 from pixal3d_runtime import TURNAROUND_RECIPE, turnaround_description
 import direct3d_candidates as direct3d
+import pixelartistry_comfy as pixel_comfy
 
 DENSE_MASTER_DESCRIPTION = ('Keeps the complete decoded geometry and materials before finishing. '
                             'Adapts the working copy to the surface, with a default ceiling of 1.2 million triangles.')
@@ -64,6 +65,7 @@ STANDALONE_PROFILES = {
         resolution=1024, target_faces=2_000_000, texture_size=4096, seed=12345, texture_method='trellis'),
 }
 WORKFLOW_PROFILES = {**COMFY_PROFILES, **STANDALONE_PROFILES,
+                     **{key: {'name': name} for key, name in pixel_comfy.NAMES.items()},
                      **{key: {'name': name} for key, name in direct3d.PROFILES.items()}}
 
 
@@ -175,39 +177,7 @@ def builtin_profiles():
                                      'and guarded reference facial colors. Source lighting may be retained; '
                                      'unclear or nonfrontal faces keep their generated materials. Review fine geometry and materials.',
                          workflow=workflow_descriptor('high_detail_native')))
-    # This preset shares High Detail's finishing recipe and worker; only its
-    # initial geometry and reference mode differ from the original profile.
-    options = workflow_settings('high_detail_native', {
-        '44': {'geometry_backend': 'pixal3d'},
-        '25': {'texture_method': 'ultratex', 'ultratex_size': 2048},
-    })
-    for stage in options.values():
-        stage.pop('seed', None)
-    profiles.append(dict(id=PIXAL_MULTIVIEW_PROFILE, name='High Detail · Pixal3D Multi-view', builtin=True,
-                         settings=dict(preset='high_detail_native', resolution=1024, triangles=2_000_000,
-                                       texture_size=2048, remove_bg=True, advanced={}, texture_method='ultratex',
-                                       multiview_texture_refinement=False, workflow_options=options, multiview_only=True),
-                         description='Pixal3D geometry from matching views, High Detail refinement and UltraTex 2K materials.',
-                         workflow=workflow_descriptor('high_detail_native')))
-    from copy import deepcopy
-    turnaround = deepcopy(profiles[-1])
-    turnaround.update(id=TURNAROUND_PROFILE, name='Pixal3D · Four-view turnaround', experimental=True,
-                      description=turnaround_description(1536, turnaround['settings']['triangles'], 4096))
-    turnaround['settings'].update(resolution=1536, geometry_resolution=1536, texture_size=4096,
-                                 pixal3d_recipe=TURNAROUND_RECIPE)
-    turnaround['settings']['workflow_options']['25']['ultratex_size'] = 4096
-    turnaround['workflow'].update(resolution=1536, texture_size=4096)
-    profiles.extend([turnaround, character_part_profile(workflow_descriptor)])
-    options = workflow_settings('game_asset_native', {'316': {'value': False}}, view_mode='multi')
-    for stage in options.values():
-        stage.pop('seed', None)
-    profiles.append(dict(id=GAME_MULTIVIEW_PROFILE, name='Game Asset · Pixal3D Multi-view', builtin=True,
-                         settings=dict(preset='game_asset_native', resolution=1024, triangles=12_000,
-                                       texture_size=2048, remove_bg=True, advanced={}, texture_method='ultratex',
-                                       multiview_texture_refinement=False, workflow_options=options, multiview_only=True),
-                         description='Experimental: Pixal3D geometry at 1024 from 2–4 views, QuadDC at 1024, WTiVo at 768 with 4 million proxy points, relative dense-donor voxels of 0.0015 and 768 px UltraTex views baked to 2K. Smaller grids and views, fewer proxy samples and coarser donor voxels may soften detail. Materials use the front image. Review the exported result.',
-                         workflow=workflow_descriptor('game_asset_native', view_mode='multi')))
-    return profiles + direct3d.candidate_profiles()
+    return profiles + pixel_comfy.builtin_profiles() + direct3d.candidate_profiles()
 
 
 def validate_recipe(data):
@@ -220,6 +190,8 @@ def validate_recipe(data):
     if not isinstance(s, dict):
         raise ValueError('Incomplete or unknown profile settings.')
     preset = s.get('preset')
+    if isinstance(preset, str) and preset in pixel_comfy.NAMES:
+        return dict(name=name.strip(), settings=pixel_comfy.validate_recipe(preset, s))
     if isinstance(preset, str) and preset in direct3d.PROFILES:
         if set(s) - {'preset', 'workflow_options', 'multiview_only'} or not isinstance(s.get('workflow_options'), dict):
             raise ValueError('Choose the parameters from the Direct3D workflow graph.')
@@ -322,7 +294,7 @@ class ProfileStore:
             raise ValueError('The profile file is unreadable and has been preserved. Restore its backup before trying again.')
 
     def list(self):
-        return builtin_profiles() + self._read()
+        return builtin_profiles() + [pixel_comfy.migrate_copy(profile) for profile in self._read()]
 
     def save(self, data, identifier=None):
         recipe = validate_recipe(data)

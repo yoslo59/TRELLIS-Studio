@@ -75,6 +75,7 @@
 !/unity_export.py
 !/worker.py
 !/pixal3d_runtime.py
+!/pixal_game_comfy.py
 !/pixal3d_worker.py
 !/face_projection.py
 !/face_refine_engine.py
@@ -757,3 +758,11 @@
 !/tests/direct3d_setup.ps1
 !/docs/DIRECT3D_V3.md
 !/licenses/PIXELARTISTRY_DIRECT3D_LICENSE.txt
+!/pixelartistry_comfy.py
+!/installer/pixal_hd_comfy_sources.py
+!/installer/requirements-pixal-hd-comfy-windows311.lock.txt
+!/split_comfy*.py
+!/pixal3d_comfy*.py
+!/comfy_workflows/split-character-08.json
+!/comfy_workflows/pixal3d-multiview.json
+!/comfy_workflows/PIXELARTISTRY-PIXAL3D-LICENSE.txt

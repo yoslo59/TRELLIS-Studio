@@ -1,7 +1,8 @@
 import {button, dialog, el, field, input, select, action} from './workbench-ui.js?v=3.4.0';
 import {faceSource, refinedFaceLabel} from './face-lineage.js';
 import {createWorkflowFields, optionHelp} from './advanced-controls.js?v=hi3d-atlas-sync-1';
-import {nativeMultiviewProfile, requiresMultiview, turnaroundProfile} from './multiview-inputs.js?v=native-pixal-multiview';
+import {savedPixalMultiview, requiresMultiview} from './multiview-inputs.js?v=comfy-asset-profiles';
+import {recordedWorkflow} from './workflow-topology.js?v=comfy-asset-profiles';
 import {textureMethodAvailability,textureMethodChoices,textureMethodHelp,textureMethodOf,textureMethodRestriction} from './texture-methods.js?v=figure-master-ultratex';
 
 const PRIORITIES = [['2', 'Highest'], ['1', 'High'], ['0', 'Normal'], ['-1', 'Low'], ['-2', 'Lowest']];
@@ -378,10 +379,10 @@ export function createQueueStudio({api, refresh, canViewGraph, viewJobGraph, get
     retry.body.dataset.recoveryFor = item.id;
     const saved = item.settings;
     if (saved.workflow_id) {
-      const multiview = saved.view_mode === 'multi' && Boolean(nativeMultiviewProfile(saved.workflow_id));
-      const profile = (multiview && [profileOf(saved.profile?.id), profileOf(saved.pixal3d_recipe ? turnaroundProfile : nativeMultiviewProfile(saved.workflow_id))]
-        .find(requiresMultiview)) || profileOf(saved.workflow_id);
-      const workflow = profile?.workflow;
+      const multiview = savedPixalMultiview(saved);
+      const personal = profileOf(saved.profile?.id);
+      const profile = personal?.settings.preset === saved.workflow_id ? personal : profileOf(saved.workflow_id);
+      const workflow = recordedWorkflow(profile?.workflow,saved);
       const height = heightInput(saved.height_m);
       const priority = prioritySelect(item.priority);
       const unavailable = workflow?.available !== true;

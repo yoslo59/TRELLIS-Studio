@@ -516,14 +516,7 @@ preview setting. Previewing uses zero generation credits.
 
 ## Pixal3D multi-view generation
 
-The native `game_asset_pixal3d_multiview` profile is experimental and requires
-separate full-workflow GPU qualification. Submit it through
-`POST /generations/multiview` with two to four uploaded references. The extra
-views guide initial geometry at 1024; native Game Asset finishing is preserved
-and materials use the front reference. `workflow_options` can adjust active
-finishing/material stages. Changed single-image sampling or camera controls are
-rejected for this profile. `GET /profiles` reports availability and the reason
-when this combination has not been qualified.
+The built-in `game_asset_pixal3d_multiview` and `high_detail_pixal3d_multiview` profiles accept two to four matching images. The `high_detail_pixal3d_turnaround` profile requires all four cardinal views. These profiles run Pixal3D ComfyUI operators and finish with UltraTex. Use `GET /profiles` for component readiness, the editable graph and the current node IDs. The job records the workflow ID and the selected node settings.
 
 Use `GET /status` to inspect `generation_methods.pixal3d`. Upload the front and complementary images individually with `POST /uploads`, then submit their returned IDs with `POST /generations/multiview`.
 
@@ -532,7 +525,7 @@ Use `GET /status` to inspect `generation_methods.pixal3d`. Upload the front and 
 - Optional fields include `name`, `height_m`, `seed`, `triangles`, `texture_size` (1024 or 2048), `asset_type`, `parent_id`, `keep_finishing_source` and queue `priority`. Use `profile_id` from `/profiles`. The original `character_pixal` recipe remains the default for this endpoint. HD Master profiles can also select `master_finishing`.
 - Set `reproject_face` to `true` to transfer the visible face from the original front photo after generation. The default is `false`. Check `pixal3d.face_projection.ready` in `GET /status` before requesting it. Model results report the pass under `result.face_projection`, including a reason if skipped.
 
-Select **High Detail · Pixal3D Multi-view** with `profile_id: "high_detail_pixal3d_multiview"`, or use the ID of a saved High Detail copy with Pixal3D geometry. The top-level `seed` controls the initial 1024 Pixal3D geometry. High Detail refinement and the default 2K UltraTex material pass use the front image. Optional `workflow_options` override individual native stage fields while retaining the profile's other settings. For example, `{"20":{"shape_steps":30}}` changes the geometry refinement step count. The native profile rejects top-level `triangles`, `texture_size`, `texture_method`, and `keep_finishing_source`, as well as `master_finishing`, `repair_surface`, `hd_reconstruction`, and `reproject_face` requests. Set native mesh and texture controls through `workflow_options`.
+For these ComfyUI profiles the top-level `seed` controls the initial geometry. Use `workflow_options` to change the editable fields advertised for the selected graph. Mesh targets and texture sizes belong to that graph. The original source images and camera roles are retained for retries.
 
 The response uses the usual job ID, state and status URL. Inspect the completed job's settings for the saved camera roles. The source views can be downloaded via the regular model files route. The optional runtime must be installed before submission.
 

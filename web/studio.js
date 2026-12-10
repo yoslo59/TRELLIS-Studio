@@ -1,10 +1,10 @@
 import {faceSource, refinedFaceLabel} from './face-lineage.js';
-import {createStudioWorkbench} from './studio-workbench.js?v=reduce-mesh-1';
+import {createStudioWorkbench} from './studio-workbench.js?v=comfy-asset-profiles';
 import {createViewerLighting,createViewerStage} from './viewer-lighting.js?v=visual-refresh-2';
 import {createMaterialPreview} from './material-preview.js?v=studio-timing';
 import {createHologramViewer} from './hologram-viewer.js?v=visual-refresh-2';
 import {createGenerationWait} from './generation-wait.js?v=studio-visual-refinement';
-import {createGenerationMonitor} from './workflow-run.js?v=hi3d-atlas-sync-1';
+import {createGenerationMonitor} from './workflow-run.js?v=comfy-asset-profiles';
 import {createStudioTools} from './studio-tools.js?v=hd-character-inputs-1';
 import {createAssetDetails,assetTypeName} from './asset-details.js?v=detail-study';
 import {createPrintCopy} from './print-copy.js?v=3.4.0';
@@ -15,14 +15,14 @@ import {captureRigRestPose,createRigRefinementViewer} from './rig-refinement-vie
 import {createCreatureRigViewer} from './creature-rig-viewer.js?v=rig-upgrades';
 import {isCreatureRig,isCreatureRigDraft} from './creature-rig-editor.js?v=creature-centaur';
 import {createModelImport} from './import-model.js?v=3.4.0';
-import {createMultiviewInputs} from './multiview-inputs.js?v=native-pixal-multiview';
+import {createMultiviewInputs} from './multiview-inputs.js?v=comfy-asset-profiles';
 import {createReferencePreview} from './reference-preview.js?v=studio-visual-refinement';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createAdvancedControls } from './advanced-controls.js?v=hi3d-atlas-sync-1';
-import { createProfileControls } from './profiles.js?v=goal-profiles-1';
+import { createProfileControls } from './profiles.js?v=comfy-asset-profiles';
 import {createCreateGuide} from './create-guide.js?v=goal-profiles-1';
 import { textureMethodAvailability, textureMethodChoices } from './texture-methods.js?v=figure-master-ultratex';
 import {createCardMenu,updateCardStatus,icon} from './card-menu.js?v=texture-variant';
@@ -740,10 +740,11 @@ async function reuseJob(j){
     $('height').value=String(s.height_m);
     $('assetType').value=s.asset_type||'object';
     $('referencePrompt').value=j.metadata?.reference_prompt||'';
-    if(profileControls.restoreWorkflow(s)){
+    const restoredWorkflow=profileControls.restoreWorkflow(s);
+    if(restoredWorkflow){
       if(s.view_mode==='multi'&&!multiview.direct3d)$('seed').value=String(s.seed??42);
       detailControls.hint();
-      $('notice').textContent='Reference and workflow settings restored.';
+      $('notice').textContent=typeof restoredWorkflow==='string'?restoredWorkflow:'Reference and workflow settings restored.';
       return;
     }
     if(s.workflow_id)throw Error('This model’s workflow is missing from the current profile catalogue.');

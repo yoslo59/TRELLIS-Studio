@@ -6,6 +6,7 @@ from studio_import import validate_glb
 from studio_version import VERSION
 from generation_profiles import HI3D_COMFY_PROFILES, MAX_CUSTOM_PROFILES, STANDALONE_PROFILES, builtin_profiles, validate_recipe
 from direct3d_candidates import PROFILES as DIRECT3D_PROFILES
+from pixelartistry_comfy import LEGACY_PRESETS, NAMES as PIXELARTISTRY_COMFY_PROFILES
 
 EXTENSIONS={'.json','.glb','.blend','.png','.jpg','.jpeg','.webp','.stl','.fbx','.obj','.ply','.raw','.mtl','.webm'}
 EXCLUDED={'Blender','rig-work','before-animations','__pycache__'}
@@ -64,7 +65,7 @@ def inspect(path):
         installed_profiles = builtin_profiles()
         native_presets = {p['id']: p['settings']['preset'] for p in installed_profiles
                           if p['settings']['preset'] in STANDALONE_PROFILES or p['settings']['preset'] in HI3D_COMFY_PROFILES
-                          or p['settings']['preset'] in DIRECT3D_PROFILES}
+                          or p['settings']['preset'] in DIRECT3D_PROFILES or p['settings']['preset'] in PIXELARTISTRY_COMFY_PROFILES}
         profile_limit = MAX_CUSTOM_PROFILES + len(installed_profiles)
         if not isinstance(folders,list) or len(folders)>500 or not isinstance(views,list) or len(views)>100 or not isinstance(profiles,list) or len(profiles)>profile_limit:raise ValueError('Invalid workspace catalogue.')
         from studio_workspace import name
@@ -88,7 +89,7 @@ def inspect(path):
             settings = profile['settings']
             # Built-in workflow snapshots are references to the installed recipes, not custom graph overrides.
             if (profile.get('builtin') is True and identifier in native_presets
-                    and settings.get('preset') == native_presets[identifier]):
+                    and settings.get('preset') in {native_presets[identifier], LEGACY_PRESETS.get(identifier, native_presets[identifier])}):
                 continue
             validate_recipe(dict(name=profile.get('name'), settings=settings))
         expected={'trellis-collection.json'}

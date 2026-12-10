@@ -101,6 +101,11 @@ $taskRequired+=@('direct3d_budget.py','direct3d_candidates.py','direct3d_inputs.
     'installer/direct3d-dino-manifest.json','installer/requirements-direct3d-windows312.lock.txt','comfy_workflows/direct3d-v3.json',
     'split_character.py','native_game_previews.py','docs/SPLIT_CHARACTER.md','web/direct3d-inputs.js','web/turnaround-sheet.js')
 $taskRequired+=@('docs/DIRECT3D_V3.md','licenses/PIXELARTISTRY_DIRECT3D_LICENSE.txt')
+$taskRequired+=@('pixelartistry_comfy.py','installer/pixal_hd_comfy_sources.py','split_comfy.py','split_comfy_phases.py','split_comfy_nodes.py',
+    'installer/requirements-pixal-hd-comfy-windows311.lock.txt',
+    'pixal3d_comfy.py','pixal3d_comfy_graph.py','pixal3d_comfy_run.py','pixal3d_comfy_nodes.py','pixal3d_comfy_phases.py',
+    'pixal_game_comfy.py','comfy_workflows/split-character-08.json',
+    'comfy_workflows/pixal3d-multiview.json','comfy_workflows/PIXELARTISTRY-PIXAL3D-LICENSE.txt')
 
 $taskRequired+=@('hi3d_lowpoly.py','hi3d_lowpoly_recipe.sha256','comfy_workflows/hi3d-lowpoly-1024.json',
     'comfy_workflows/PIXELARTISTRY-HI3D-MIT-LICENSE.txt','native_workflows/hi3d_comfy_lowpoly_1024.json')

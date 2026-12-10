@@ -207,8 +207,7 @@ mesh finishing and UltraTex runtimes, downloads verified model weights and
 configures the installation. It requires an eligible NVIDIA GPU with CUDA
 capability 8.6 or 8.9 and at least 12,000 MiB of VRAM. Start with at least
 75 GiB free for a fresh TRELLIS.2 installation with both native workflows.
-Review the disk check on **Check this PC** before continuing. ComfyUI is
-unnecessary for these workflows.
+Review the disk check on **Check this PC** before continuing.
 The Setup page links to the FLUX.2 model terms and the non-commercial MeshLib
 license for the bundled geometry recipe.
 
@@ -218,6 +217,14 @@ files. To resume a download or retry a verification, open **Repair or resume
 components** from the Start menu. Consult `logs/component-setup.log` for the
 failed stage. See [Native profiles](NATIVE_PROFILES.md) for storage and advanced
 configuration.
+
+The PixelArtistry profiles use the managed ComfyUI installation shared with
+Hi3D. For the two **Pixal3D Multi-view** profiles, install Pixal3D, Hi3D and
+**High Detail and Game Asset**. The High Detail variant uses the original
+GGUF refinement nodes. The Game Asset variant and **Character Part** use
+WTiVo and Blender for mesh finishing. The four-view **Pixal3D turnaround**
+uses Pixal3D and Hi3D's UltraTex components. Studio lists the installed
+profiles and reports any missing components in the profile selector.
 
 ## Download certificate errors
 

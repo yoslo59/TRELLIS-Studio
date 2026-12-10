@@ -1,18 +1,20 @@
 import {createWorkflowGraph, groupWorkflowStages} from './workflow-graph.js?v=hi3d-editable-1';
 import {standardWorkflowDefinition} from './standard-workflow-graph.js?v=hi3d-atlas-sync-1';
-import {createWorkflowVisuals, generationVisualStages, generationVisuals} from './workflow-visuals.js?v=hi3d-previews-1';
+import {createWorkflowVisuals, generationVisualStages, generationVisuals} from './workflow-visuals.js?v=comfy-asset-profiles';
 import {timingSnapshot} from './workflow-timings.js';
 import {icon} from './card-menu.js';
 import {generationSupportDownload} from './diagnostics.js?v=hd-generation-support';
 import {hi3dWorkflows, isHi3dWorkflow, hi3dRunningNode} from './hi3d-workflow.js?v=hi3d-previews-1';
+import {characterPartProfile, pixalComfyProfiles, isComfyAssetWorkflow} from './multiview-inputs.js?v=comfy-asset-profiles';
 
 const nativeProfiles = ['game_asset_native', 'high_detail_native', 'direct3d_max_detail', 'direct3d_multiview',
-  'direct3d_low_poly', 'direct3d_low_vram', ...hi3dWorkflows];
+  'direct3d_low_poly', 'direct3d_low_vram', characterPartProfile, ...pixalComfyProfiles, ...hi3dWorkflows];
 // Retired recipes remain valid for saved jobs and API requests, including the
 // historical API default. Their graphs use the same standard worker stages.
 const standardProfiles = ['game_d', 'high_detail', 'figure_master', 'humanoid_experimental',
   'dense_master', 'fast', 'balanced', 'detail', 'character_pixal'];
-const workflowId = settings => settings?.workflow_id || (isHi3dWorkflow(settings?.preset) ? settings.preset : undefined);
+const workflowId = settings => settings?.workflow_id ||
+  (isHi3dWorkflow(settings?.preset) || isComfyAssetWorkflow(settings?.preset) ? settings.preset : undefined);
 
 export function hasGenerationGraph(job) {
   const settings = job?.settings;
@@ -96,7 +98,11 @@ const turnaroundStages = [
   [/^(Decoding Pixal3D turnaround surface|Saving decoded Pixal3D geometry|Pixal3D multi-view geometry ready)$/, 'pixal'],
 ];
 
-function reportNode(settings, {stage = '', progress}) {
+function reportNode(settings, {stage = '', progress}, mapped=settings.workflow_nodes) {
+  if (mapped || isComfyAssetWorkflow(workflowId(settings))) {
+    if (/^(Writing the Studio GLB|Finalizing model)/.test(stage)) return mapped?.output ?? null;
+    return /^ComfyUI · (\d+) · /.exec(stage)?.[1] ?? null;
+  }
   if (settings.direct3d_nodes) {
     if (/^(Writing the Studio GLB|Finalizing model)/.test(stage)) return settings.direct3d_nodes.output;
     return /^Direct3D · (\d+) · /.exec(stage)?.[1] ?? null;
@@ -144,11 +150,11 @@ function reportNode(settings, {stage = '', progress}) {
 
 export function runningNode(job) {
   if (job?.state !== 'running' || !hasGenerationGraph(job)) return null;
-  return reportNode(job.settings, job);
+  return reportNode(job.settings, job, job.settings.workflow_nodes || job.workflow_nodes);
 }
 
 export function runTimings(job) {
-  return timingSnapshot(job, entry => reportNode(job.settings, entry));
+  return timingSnapshot(job, entry => reportNode(job.settings, entry, job.settings.workflow_nodes || job.workflow_nodes));
 }
 
 const settingKeys = {
@@ -218,7 +224,7 @@ export function createRunGraph(workspace, job, nativeStages, fields, openModel, 
     const entries = rows(stage).filter(([, value]) => value != null);
     return {...stage, fields: entries, open: stage.id === 'reference' || stage.id === 'pixal3d' || stage.id === 'export'};
   })}));
-  const media = createWorkflowVisuals(generationVisualStages(settings), {openModel: openModel && (() => {
+  const media = createWorkflowVisuals(generationVisualStages(settings, job), {openModel: openModel && (() => {
     graph.close(false);
     openModel();
   })});

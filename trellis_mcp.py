@@ -167,8 +167,8 @@ async def queue_generation(recipe:Generation)->dict[str,Any]:
 
 @tool()
 async def queue_multiview_generation(recipe:MultiViewGeneration)->dict[str,Any]:
-    """Queue matching reference images by role. Direct3D Multiview and Pixal3D Four-view turnaround need front, left, back and right at 90°. Other Pixal3D multi-view profiles use 2–4 images for initial geometry and the front for native refinement/materials. Choose an available profile from list_profiles. Set stage overrides in workflow_options and poll get_model."""
-    return await api('POST','/generations/multiview',recipe.model_dump(exclude_none=True))
+    """Queue matching reference images by role. Direct3D Multiview and Pixal3D Four-view turnaround need front, left, back and right at 90°. The other Pixal3D multi-view profiles accept 2–4 images. Use list_profiles to read the selected graph, workflow_options to override its editable stages and get_model to follow the job."""
+    return await api('POST','/generations/multiview',recipe.model_dump(exclude_none=True,exclude_unset=True))
 
 @tool()
 async def import_model(source:ImportModel)->dict[str,Any]:
