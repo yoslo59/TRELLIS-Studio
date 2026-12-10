@@ -119,8 +119,10 @@ def _verify_cuda_packages(folder, patches, *, require_patched_offsets=False, exp
                 raise ValueError(f'High Detail requires the pinned FlexGEMM output indexing fix: {name}')
 
 
-def patch_flex_gemm_output_offsets(folder, pins=FLEX_GEMM_OUTPUT_OFFSETS):
+def patch_flex_gemm_output_offsets(folder, pins=None):
     """Apply the upstream 64-bit output indexing fix to known FlexGEMM sources."""
+    if pins is None:
+        pins = FLEX_GEMM_OUTPUT_OFFSETS
     changes = []
     for name, (original, patched) in pins.items():
         path = safe_path(folder, FLEX_GEMM_SPCONV / name)

@@ -34,16 +34,14 @@ def check_finishing_reservations():
     source = ast.parse((root / 'server_runtime.py').read_text(encoding='utf-8'))
     estimator = next(node for node in source.body if isinstance(node, ast.FunctionDef)
                      and node.name == 'reserve_bytes')
-    profiles = ast.parse((root / 'generation_profiles.py').read_text(encoding='utf-8'))
-    profiles = next(node for node in profiles.body if isinstance(node, ast.Assign)
-                    and any(isinstance(target, ast.Name) and target.id == 'STANDALONE_PROFILES'
-                            for target in node.targets))
-    hi3d = next(node for node in ast.parse((root / 'generation_profiles.py').read_text(encoding='utf-8')).body
-                if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name)
-                    and target.id == 'HI3D_COMFY_PROFILES' for target in node.targets))
+    imports = [node for node in source.body if isinstance(node, ast.ImportFrom)
+               and node.module in ('generation_profiles', 'direct3d_candidates', 'pixelartistry_comfy')]
+    comfy_profiles = next(node for node in source.body if isinstance(node, ast.Assign)
+                          and any(isinstance(target, ast.Name) and target.id == 'COMFY_GENERATION_PROFILES'
+                                  for target in node.targets))
     mib = 1024**2
     scope = {'MIB': mib, 'RIG_REFINEMENT_WORKER': 'rig_refinement_worker.py'}
-    exec(compile(ast.Module(body=[profiles, hi3d, estimator], type_ignores=[]), 'server_runtime.py', 'exec'), scope)
+    exec(compile(ast.Module(body=[*imports, comfy_profiles, estimator], type_ignores=[]), 'server_runtime.py', 'exec'), scope)
     reserve = scope['reserve_bytes']
     with TemporaryDirectory(prefix='trellis-finishing-reservation-') as directory:
         folder = Path(directory)
@@ -69,6 +67,8 @@ def check_finishing_reservations():
         # native-generation budgets when the actual worker is a generator.
         for workflow, budget in (('high_detail_native', 256), ('game_asset_native', 64)):
             assert reserve({'workflow_id': workflow}, 'worker.py', folder) == budget * mib
+        for workflow in scope['COMFY_GENERATION_PROFILES']:
+            assert reserve({'workflow_id': workflow}, 'worker.py', folder) == 4096 * mib
         face_settings = {'workflow_id': 'high_detail_native', 'workflow_options': {'25': {'face_reference': True}}}
         face_budget = reserve(face_settings, 'worker.py', folder)
         assert face_budget == (256 + 1536) * mib

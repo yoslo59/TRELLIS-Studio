@@ -55,7 +55,7 @@ class ProfileContracts(unittest.TestCase):
     def test_selectable_builtins_and_retired_character_recipe_preserve_history(self):
         catalogue = {p['id']: p for p in builtin_profiles()}
         self.assertEqual(STARTUP_PROFILE, 'high_detail_native')
-        self.assertTrue(catalogue[CHARACTERS_PROFILE]['retired'])
+        self.assertNotIn(CHARACTERS_PROFILE, catalogue)
         for key, resolution in [('hi3d_comfy_1024', 1024), ('hi3d_comfy_1536', 1536)]:
             profile = catalogue[key]
             self.assertEqual(profile['name'], f'High Detail · Hi3D {resolution}')
@@ -73,7 +73,9 @@ class ProfileContracts(unittest.TestCase):
         with TemporaryDirectory() as directory:
             store = ProfileStore(Path(directory) / 'profiles.json')
             previous = store.save({'name': 'Saved historical recipe', 'settings': {
-                'preset': 'high_detail_native', 'workflow_options': catalogue[CHARACTERS_PROFILE]['settings']['workflow_options']}})
+                'preset': 'high_detail_native', 'workflow_options': {
+                    '12': {'background_model': 'birefnet'},
+                    '25': {'texture_method': 'ultratex', 'face_reference': True, 'ultratex_size': 4096}}}})
             before = store.path.read_bytes()
             self.assertIn(previous, store.list())
             self.assertEqual(store.path.read_bytes(), before)
@@ -189,15 +191,15 @@ class ApiContracts(unittest.TestCase):
             def available(profile_id, *args, **kwargs):
                 return (workflow_capability(profile_id, *args, **kwargs) if profile_id in HI3D_COMFY_PROFILES
                         else {'available': True, 'reason': ''})
-            with patch.dict(sys.modules, {'hi3d_comfy': SimpleNamespace(runtime_status=runtime)}), \
+            with patch('hi3d_comfy.runtime_status', runtime), \
                  patch.object(module, 'workflow_capability', side_effect=available), \
                  patch.object(module, 'launch_worker', side_effect=AssertionError('No inference')):
                 code, catalogue = await request(module, 'GET', '/api/v1/profiles', server=server)
                 self.assertEqual(code, 200)
-                self.assertEqual(catalogue['default_profile'], 'game_d')
+                self.assertIsNone(catalogue['default_profile'])
                 self.assertEqual(catalogue['startup_profile'], 'high_detail_native')
                 profiles = {p['id']: p for p in catalogue['profiles']}
-                self.assertTrue(profiles[CHARACTERS_PROFILE]['retired'])
+                self.assertNotIn(CHARACTERS_PROFILE, profiles)
                 for key in HI3D_COMFY_PROFILES:
                     self.assertTrue(profiles[key]['workflow']['available'])
                     overrides = {'24': {'seed': 765432, 'steps': 13},
