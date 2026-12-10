@@ -96,7 +96,7 @@ $taskRequired+=@('native_ultratex/dependencies.py','native_ultratex/options.py',
     'web/workflow-graph.js','web/workflow-topology.js','web/standard-workflow-graph.js','web/workflow-run.js',
     'web/workflow-visuals.js','workflow_previews.py')
 $taskRequired+=@('hi3d_handoff.py','hi3d_conditioning.py','hi3d_phases.py','hi3d_stage_previews.py','cpu_raster.py')
-$taskRequired+=@('direct3d_candidates.py','direct3d_inputs.py','direct3d_phases.py','direct3d_preview.py','direct3d_runtime.py','direct3d_setup.py',
+$taskRequired+=@('direct3d_budget.py','direct3d_candidates.py','direct3d_inputs.py','direct3d_phases.py','direct3d_preview.py','direct3d_runtime.py','direct3d_setup.py',
     'installer/install_direct3d.py','installer/direct3d-assets.json','installer/direct3d_dino.py',
     'installer/direct3d-dino-manifest.json','installer/requirements-direct3d-windows312.lock.txt','comfy_workflows/direct3d-v3.json',
     'split_character.py','native_game_previews.py','docs/SPLIT_CHARACTER.md','web/direct3d-inputs.js','web/turnaround-sheet.js')

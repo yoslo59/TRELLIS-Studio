@@ -318,6 +318,8 @@ def run_profile(
             if len(outputs) != 1:
                 raise RuntimeError("UltraTex did not produce the final Direct3D GLB.")
             report.update(inspect_output(outputs[0], report["texture_size"]))
+            if profile_id == "direct3d_low_poly" and report["output_triangles"] > report["triangles"]:
+                raise ValueError("The exported Direct3D mesh exceeds the requested Low Poly triangle budget.")
             if cancelled():
                 raise InterruptedError("Direct3D generation cancelled.")
             outputs[0].replace(output)

@@ -241,7 +241,15 @@ class Direct3DContracts(unittest.TestCase):
                     if phase == "uv":
                         reduced = next(n for n in part.values()
                                        if n["inputs"].get("name") == "workflow-game-reduced.png")
-                        self.assertEqual(reduced["inputs"]["mesh"], [d.ids(graph, "DecimateMesh")[-1], 0])
+                        native_reduction = d.ids(graph, "DecimateMesh")[-1]
+                        actual_mesh = reduced["inputs"]["mesh"]
+                        self.assertEqual(part[d.one(graph, "UTXUnwrapMeshUVV25")]["inputs"]["mesh"], actual_mesh)
+                        if profile == d.LOW_POLY:
+                            guard = part[actual_mesh[0]]
+                            self.assertEqual(guard["class_type"], "StudioDirectFitBudget")
+                            self.assertEqual(guard["inputs"], {"mesh": [native_reduction, 0], "target": 20000})
+                        else:
+                            self.assertEqual(actual_mesh, [native_reduction, 0])
                 self.assertEqual(graph, expected)
 
     def test_only_real_previews_and_no_install_on_status(self):

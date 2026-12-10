@@ -727,6 +727,7 @@
 !/tests/comfy_hi3d_linux_setup.py
 
 # Public workflow recipes, runtime adapters and model manifests.
+!/direct3d_budget.py
 !/direct3d_candidates.py
 !/direct3d_inputs.py
 !/direct3d_phases.py
@@ -749,6 +750,7 @@
 !/tests/split_character.py
 !/tests/pixelartistry_profiles.py
 !/tests/pixelartistry_visuals.mjs
+!/tests/direct3d_budget.py
 !/tests/direct3d_profiles.py
 !/tests/direct3d_multiview_mask.py
 !/tests/direct3d_preview.py

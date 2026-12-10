@@ -105,6 +105,7 @@ jobs:
           python -B tests/hi3d_comfy_profiles.py
           python -B tests/comfy_hi3d_setup.py
           python -B tests/direct3d_profiles.py
+            python -B tests/direct3d_budget.py
           python -B tests/direct3d_dino.py
           python -B tests/pixelartistry_profiles.py
           python -B tests/split_character.py

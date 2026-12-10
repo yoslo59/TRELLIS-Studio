@@ -88,6 +88,11 @@ def build_phase(profile, full, phase, scratch, model_root, files):
         outputs = [ref]
     elif phase == "uv":
         graph[load]["inputs"]["file_path"] = str(scratch / "refined.glb")
+        if profile == "direct3d_low_poly":
+            reduced = graph[uv]["inputs"]["mesh"]
+            budget = graph[reduced[0]]["inputs"]["target_face_count"]
+            graph["917"] = node("StudioDirectFitBudget", mesh=reduced, target=budget)
+            graph[uv]["inputs"]["mesh"] = ["917", 0]
         graph["910"] = node("StudioHi3DSaveMesh", mesh=[uv, 0], folder=paths["uv"])
         graph["10"] = node(
             "StudioDirectCaptureMesh", mesh=graph[uv]["inputs"]["mesh"], name="workflow-game-reduced.png", uv=False
@@ -160,6 +165,20 @@ class ViewMask:
         if not (0 <= float(dark) < 0.5 <= float(light) <= 1):
             raise ValueError(f"The {role} view needs a visible subject and a clear background.")
         return (mask,)
+
+
+class FitBudget:
+    RETURN_TYPES = ("MESH",)
+    FUNCTION = "execute"
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"mesh": ("MESH",), "target": ("INT",)}}
+
+    def execute(self, mesh, target):
+        from direct3d_budget import fit_mesh_budget
+
+        return (fit_mesh_budget(mesh, target),)
 
 
 class CropImageAndMask:
@@ -239,4 +258,5 @@ def register_captures(nodes, job, profile):
         StudioDirectCaptureMesh=Mesh,
         StudioDirectViewMask=ViewMask,
         StudioDirectCropImageAndMask=CropImageAndMask,
+        StudioDirectFitBudget=FitBudget,
     )
