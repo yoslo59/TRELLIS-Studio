@@ -1,20 +1,17 @@
 // Recipes are persisted by the local server, independently from object history.
 import {detailRefinements} from './hd-master-finishing.js?v=detail-refinement-native';
 import {createProfileHistory} from './profile-history.js';
-import {createWorkflowFields, optionHelp} from './advanced-controls.js?v=hi3d-atlas-sync-1';
-import {createStandardWorkflowGraph} from './standard-workflow-graph.js?v=hi3d-atlas-sync-1';
-import {highDetailMultiviewProfile, gameAssetMultiviewProfile, nativeMultiviewProfile, requiresMultiview} from './multiview-inputs.js?v=native-pixal-multiview';
+import {createWorkflowFields, optionHelp} from './advanced-controls.js?v=studio-full-graph-1';
+import {createStandardWorkflowGraph} from './standard-workflow-graph.js?v=studio-full-graph-1';
+import {highDetailMultiviewProfile, gameAssetMultiviewProfile, turnaroundProfile, characterPartProfile,
+  nativeMultiviewProfile, savedPixalMultiview, isComfyAssetWorkflow, requiresMultiview} from './multiview-inputs.js?v=comfy-asset-profiles';
+import {recordedWorkflow} from './workflow-topology.js?v=studio-full-graph-1';
 import {textureMethodChoices,textureMethodHelp,textureMethodOf,textureMethodRestriction} from './texture-methods.js?v=figure-master-ultratex';
 import {isHi3dWorkflow, hi3dBudget, applyHi3dProfileMessages} from './hi3d-workflow.js?v=hi3d-previews-1';
 
-// Only hide these built-ins from the Create picker. Stored jobs, API recipes
-// and guided entry points still resolve their original profile IDs.
-const hiddenCreateProfileIds=new Set(['high_detail','figure_master','game_asset_native']);
-export function isSelectableCreateProfile(profile,defaultId){
-  // When neither Hi3D nor native High Detail is available, the server's standard
-  // fallback must remain reselectable. The other retired picker entries stay hidden.
-  const standardFallback=defaultId==='high_detail'&&profile.id===defaultId;
-  return !profile.retired&&!(profile.builtin&&hiddenCreateProfileIds.has(profile.id)&&!standardFallback);
+// The server catalogue contains the recipes eligible for new generations.
+export function isSelectableCreateProfile(profile){
+  return !profile.retired;
 }
 export function defaultCreateProfile(profiles, serverStartup, serverDefault){
   const active=profiles.filter(profile=>!profile.retired);
@@ -23,13 +20,14 @@ export function defaultCreateProfile(profiles, serverStartup, serverDefault){
 }
 export function syncCreateProfileChoice(choice,profile){
   choice.querySelector('[data-current-settings]')?.remove();
-  if(![...choice.options].some(option=>option.value===profile.id)){
-    const option=new Option('Current profile settings',profile.id);
+  const id=profile?.id??'';
+  if(!profile||![...choice.options].some(option=>option.value===id)){
+    const option=new Option(profile?'Current profile settings':'Choose a profile',id);
     option.disabled=true;
     option.dataset.currentSettings='true';
     choice.append(option);
   }
-  choice.value=profile.id;
+  choice.value=id;
 }
 
 const $=id=>document.getElementById(id);
@@ -97,7 +95,8 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     removeStandardGraph();
     workflowFields?.closeGraph();
     workflowFields=createWorkflowFields(workflowBox,profile.workflow.advanced,values,
-      {workspace:$('workspace'),profileName:profile.name,topology:profile.workflow.topology});
+      {workspace:$('workspace'),profileName:profile.name,topology:profile.workflow.topology,sourceProfile:profile.settings.preset,
+        inputNodes:(profile.workflow.visual_nodes || profile.workflow.direct3d_nodes)?.inputs});
   }
   const retexture=$('retextureAfterRefinement');
   const retextureField=$('detailTexturingField');
@@ -133,9 +132,19 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     const workflow=selected?.workflow;
     if(!recipe&&workflow){
       const values=workflowValues||workflowFields?.read();
+      if(workflow.budget_fields){
+        const result={resolution:workflow.resolution,triangles:workflow.target_faces,texture_size:workflow.texture_size};
+        for(const [name,[id,field]] of Object.entries(workflow.budget_fields)){
+          if(Object.hasOwn(result,name) && values?.[id]?.[field]!=null)result[name]=Number(values[id][field]);
+        }
+        return result;
+      }
+      const ids=workflow.direct3d_nodes?.budget;
+      if(ids&&values)return {resolution:values[ids.resolution].resolution,
+        triangles:values[ids.triangles].target_face_count,texture_size:values[ids.texture_size].texture_size};
       if(isHi3dWorkflow(selected.settings.preset))return hi3dBudget(workflow,values);
       if(selected.settings.preset==='high_detail_native'&&values)return {
-        resolution:parseInt(values['17'].pipeline_type,10)||workflow.resolution,
+        resolution:requiresMultiview(selected)?workflow.resolution:parseInt(values['17'].pipeline_type,10)||workflow.resolution,
         texture_size:values['25'].texture_method==='ultratex' ? values['25'].ultratex_size :
           values['25'].bake_on_vertices ? 0 : (values['25'].texture_size||workflow.texture_size),
         triangles:values['22'].target_face_num||workflow.target_faces,
@@ -210,19 +219,22 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     componentLink.hidden=!workflow||workflow.available===true;
     componentLink.textContent=workflow?.opt_in_required?'Review experimental workflow':'Review components';
     const multi=requiresMultiview(selected);
+    const pixalMulti=multi&&!workflow?.direct3d_inputs;
     setWorkflow(workflow, multi);
     for(const id of ['textureMethodChoice','generationSizeFields','keepFinishingSourceField']){
       $(id).hidden=!!workflow;
     }
-    $('generationMeshFields').hidden=!!workflow&&!multi;
-    $('generationSeedLabel').textContent=multi?'Pixal3D seed':'3D seed';
-    $('nativePixalSeedHint').hidden=!multi;
+    $('generationMeshFields').hidden=!!workflow&&(!multi||Boolean(workflow.direct3d_inputs));
+    $('generationSeedLabel').textContent=pixalMulti?'Pixal3D seed':'3D seed';
+    $('nativePixalSeedHint').hidden=!pixalMulti;
     workflowBox.hidden=!workflow;
-    qualificationHelp.hidden=!(workflow?.experimental&&workflow.available!==true&&requiresMultiview(selected));
+    qualificationHelp.hidden=!(workflow?.experimental&&workflow.available!==true&&pixalMulti&&
+      selected.settings.preset==='game_asset_native');
     $('resetAdvanced').textContent=workflow?'Reset workflow settings':'Reset profile settings';
-    $('seed').disabled=!!workflow&&!multi;
-    $('seed').required=multi;
-    $('seed').closest('label').hidden=isHi3dWorkflow(selected?.settings.preset);
+    $('seed').disabled=!!workflow&&(!multi||Boolean(workflow.direct3d_inputs));
+    $('seed').required=multi&&!workflow?.direct3d_inputs;
+    $('seed').closest('label').hidden=isHi3dWorkflow(selected?.settings.preset)||
+      selected?.settings.preset===characterPartProfile||Boolean(workflow?.direct3d_inputs);
     if(!workflow)return;
     $('monoTrianglesField').hidden=true;
     const values=workflowFields?.read();
@@ -245,7 +257,8 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     $('triangles').disabled=true;
     $('profileId').value=selected.id;
     const dirty=Object.entries(values||{}).some(([stage,fields])=>
-      Object.entries(fields).some(([name,value])=>(name!=='seed'||isHi3dWorkflow(selected.settings.preset))&&value!==savedWorkflowValues?.[stage]?.[name]));
+      Object.entries(fields).some(([name,value])=>(name!=='seed'||isHi3dWorkflow(selected.settings.preset)||
+        isComfyAssetWorkflow(selected.settings.preset))&&value!==savedWorkflowValues?.[stage]?.[name]));
     $('profileState').textContent=dirty?'MODIFIED':experimentalNotice?'EXPERIMENTAL':'';
     $('profileState').hidden=!dirty&&!experimentalNotice;
     $('profileState').classList.toggle('dirty',dirty);
@@ -445,11 +458,13 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
   function apply(id){
     const profile=profiles.find(p=>p.id===id);if(!profile)return;
     const sameWorkflow=profile.workflow&&selected?.workflow&&profile.settings.preset===selected.settings.preset;
-    const currentValues=sameWorkflow&&!isHi3dWorkflow(profile.settings.preset)?workflowFields?.read():null;
+    const currentValues=sameWorkflow&&!isHi3dWorkflow(profile.settings.preset)&&!isComfyAssetWorkflow(profile.settings.preset)
+      ?workflowFields?.read():null;
     selected=profile;
     $('profileChoice').querySelector('[data-variant]')?.remove();
     const s=selected.settings;
-    $('profilePurpose').textContent=requiresMultiview(selected) ? (s.preset==='game_asset_native'
+    $('profilePurpose').textContent=(s.pixal3d_recipe || selected.workflow?.direct3d_inputs || isComfyAssetWorkflow(s.preset))
+      ? selected.description : requiresMultiview(selected) ? (s.preset==='game_asset_native'
       ? 'Experimental game copies from two to four matching views, with baked normals.'
       : 'For high-density geometry from two to four matching views.')
       : profilePurposes[s.preset]||selected.description||'';
@@ -496,22 +511,29 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     return ids.find(id=>selectable.some(profile=>
       profile.id===id&&(!profile.workflow||profile.workflow.available===true)));
   };
+  function applyStartupProfile(saved){
+    startupProfile=availableProfile(saved,serverStartup);
+    if(startupProfile)apply(startupProfile);
+    else syncCreateProfileChoice($('profileChoice'),null);
+  }
   function loadCatalogue(data){
     profiles=data.profiles;
     serverStartup=defaultCreateProfile(profiles,data.startup_profile,data.default_profile);
+  }
+  function displayName(profile){
+    return (profile.builtin && profileNames[profile.id]) || profile.name;
   }
   function options(){
     $('profileChoice').replaceChildren();
     for(const builtin of [true,false]){
       const group=document.createElement('optgroup');group.label=builtin?'Built-in profiles':'My profiles';
       for(const p of profiles.filter(p=>isSelectableCreateProfile(p,serverStartup)&&p.builtin===builtin)){
-        const name=p.builtin&&p.id==='high_detail'&&serverStartup===p.id
-          ? 'TRELLIS.2 Standard' : (p.builtin&&profileNames[p.id])||p.name;
+        const name=displayName(p);
         const count=p.workflow?.target_faces??p.settings.triangles;
         const target=p.settings.master_finishing==='none'?'Full mesh':count>0
           ? new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(count)+' tris':'Dense mesh';
         const option=new Option(name+' · '+target,p.id);
-        option.title=profilePurposes[p.settings.preset]||p.description||name;
+        option.title=(p.settings.pixal3d_recipe ? p.description : profilePurposes[p.settings.preset])||p.description||name;
         group.append(option);
       }
       if(group.children.length)$('profileChoice').append(group);
@@ -521,8 +543,8 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     loadCatalogue(await request('/api/profiles'));
     let saved='';
     try{saved=localStorage.getItem(startupKey);}catch{}
-    startupProfile=availableProfile(saved,serverStartup);
-    options();apply(startupProfile);
+    options();
+    applyStartupProfile(saved);
     $('profileChoice').disabled=false;
   }catch(e){$('profileNotice').textContent=e.message+' Restart TRELLIS if needed.';}
   $('profileChoice').onchange=()=>apply($('profileChoice').value);
@@ -536,6 +558,10 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
       // while capabilities are refreshed. Never reapply a recipe here.
       const current=selected,values=workflowFields?.read();
       loadCatalogue(catalogue);options();
+      if(!current){
+        applyStartupProfile(startupProfile);
+        return;
+      }
       const updated=current&&!current.variant&&profiles.find(profile=>profile.id===current.id);
       selected=updated||current;
       if(selected?.variant||!updated){
@@ -606,7 +632,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
       catch{notice='Profile deleted. Reload Studio to refresh the profile list.';}
       startupProfile=availableProfile(startupProfile,serverStartup);
       options();
-      apply(startupProfile);
+      apply(startupProfile||selectableProfiles()[0]?.id);
       deleteDialog.close();
       $('profileChoice').focus();
       $('profileNotice').textContent=notice;
@@ -626,6 +652,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
       ? {preset:selected.settings.preset,workflow_options:workflowFields.read()}
       : profileRecipe();
     if(requiresMultiview(selected))settings.multiview_only=true;
+    if(selected.settings.pixal3d_recipe)settings.pixal3d_recipe=selected.settings.pixal3d_recipe;
     const sampling=selected.settings.pixal3d_multiview_sampling;
     if(sampling&&settings.preset==='high_detail'&&settings.resolution===1024){
       settings.pixal3d_multiview_sampling=sampling;
@@ -641,7 +668,10 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     finally{saving=false;$('confirmProfile').disabled=false;}
   };
   return {sync,selectProfile:apply,updateHistory:history.update,reset:()=>apply(selected?.id||startupProfile),
-    get catalogue(){return selectableProfiles();},
+    get guideProfiles(){
+      return selectableProfiles().filter(p=>p.builtin && isSelectableCreateProfile(p))
+        .map(p=>({...p,name:displayName(p)}));
+    },
     setFinishingCapabilities(available, hdAvailable, methods, texturing, textureMethods){
       const supported=methods||{};
       const texturingSupport=texturing||{};
@@ -680,10 +710,8 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
       preferredTextureMethod=textureMethodOf(settings);
     },
     budget,
-    workflowStages: (id, settings) => profiles.find(profile => profile.id ===
-      (settings?.view_mode === 'multi' && id === 'game_asset_native' ? nativeMultiviewProfile(id) : id))?.workflow?.advanced,
-    workflowTopology: (id, settings) => profiles.find(profile => profile.id ===
-      (settings?.view_mode === 'multi' && id === 'game_asset_native' ? nativeMultiviewProfile(id) : id))?.workflow?.topology,
+    workflowStages: (id, settings) => recordedWorkflow(profiles.find(profile=>profile.id===id)?.workflow,settings)?.advanced,
+    workflowTopology: (id, settings) => recordedWorkflow(profiles.find(profile=>profile.id===id)?.workflow,settings)?.topology,
     get workflow(){return selected?.workflow;},
     get usesPixalGeometry(){
       if(!selected?.workflow)return usePixal();
@@ -706,11 +734,22 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     restoreWorkflow(settings){
       const previous=settings.profile?.id||settings.workflow_id;
       const base=restoredWorkflows[settings.workflow_id]||settings.workflow_id;
-      const multi=Boolean(nativeMultiviewProfile(base))&&settings.view_mode==='multi';
-      const candidates=[restoredWorkflows[previous]||previous,multi?nativeMultiviewProfile(base):base];
+      const multi=savedPixalMultiview(settings)||Boolean(settings.direct3d_inputs&&settings.view_mode==='multi');
+      const candidates=[restoredWorkflows[previous]||previous,settings.pixal3d_recipe ? turnaroundProfile :
+        multi&&!settings.direct3d_inputs?(nativeMultiviewProfile(base)||base):base];
+      if(previous===characterPartProfile && base==='game_asset_native')candidates.length=1;
       const profile=candidates.map(id=>profiles.find(candidate=>candidate.id===id&&candidate.workflow))
         .find(candidate=>candidate&&(!base||candidate.settings.preset===base)&&requiresMultiview(candidate)===multi);
-      if(!profile)return false;
+      if(!profile){
+        // A historical native job can share the displayed ID with a current Comfy recipe.
+        // Reuse its references and object seed, while letting the new operators use their own settings.
+        const replacement=multi&&nativeMultiviewProfile(base)
+          ? (settings.pixal3d_recipe ? turnaroundProfile : nativeMultiviewProfile(base))
+          : previous===characterPartProfile&&base==='game_asset_native' ? characterPartProfile : null;
+        if(!replacement||!profiles.some(p=>p.id===replacement&&p.settings.preset===replacement))return false;
+        apply(replacement);
+        return 'References restored. The current ComfyUI profile uses its own graph settings.';
+      }
       apply(profile.id);
       if(settings.workflow_options){
         showWorkflowFields(selected,settings.workflow_options);
@@ -718,6 +757,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
       }
       return true;
     },
+    canReuse(settings){return profiles.some(profile=>profile.builtin&&profile.id===(settings.workflow_id||settings.preset));},
     get finishingReady(){
       if(usePixal()&&$('preset').value==='figure_master')return false;
       const value=readFinishing();
@@ -738,5 +778,5 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
       const option=document.createElement('option');option.value='';option.textContent='This model’s settings';option.disabled=true;option.dataset.variant='true';$('profileChoice').append(option);$('profileChoice').value='';
       sync();$('profileNotice').textContent='Model settings restored. Save a copy to create a profile.';
     },
-    get ready(){return profiles.length>0;}};
+    get ready(){return Boolean(selected && !selected.retired);}};
 }

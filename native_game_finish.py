@@ -705,7 +705,7 @@ def _normal_ready_model(model, resolution):
 
 
 def finish_reduced_character(toolkit, blender, comfy_source, work, *, donor, low, device='cuda',
-                             cpu_bake_for_qa=False, progress=None, options=None):
+                             cpu_bake_for_qa=False, progress=None, options=None, preview_ready=None):
     """Run nodes 333/337/338/339/341/342 on the post-LOD donor and low mesh buffers."""
     work = Path(work).resolve()
     work.mkdir(exist_ok=False)
@@ -721,6 +721,8 @@ def finish_reduced_character(toolkit, blender, comfy_source, work, *, donor, low
                                     colors=low.get('vertex_colors'), device=device, options=options)
     progress('Smoothing the unwrapped mesh normals')
     write_character_glb(comfy_source, low_glb, unwrapped, smooth=True, options=options)
+    if preview_ready is not None:
+        preview_ready('uv')
     unwrap_export_seconds = time.perf_counter() - started
     if str(device).split(':', 1)[0] == 'cuda':
         import torch
@@ -766,7 +768,7 @@ def finish_reduced_character(toolkit, blender, comfy_source, work, *, donor, low
 
 def finish_character_mesh(root, toolkit, cumesh_directory, blender, comfy_source, work, vertices, faces,
                           *, input_stage='decoded', device='cuda', progress=None, options=None,
-                          quad_progress=None, wtivo_progress=None):
+                          quad_progress=None, wtivo_progress=None, preview_ready=None):
     """Build the normal-ready Character 05 low-poly surface in a new working directory."""
     if input_stage not in ('decoded', 'watertight'):
         raise ValueError('Provide the decoded shape or an explicitly archived WTiVo surface.')
@@ -793,7 +795,10 @@ def finish_character_mesh(root, toolkit, cumesh_directory, blender, comfy_source
     progress('Reducing the game mesh with LODTailor')
     low = trim_surface(toolkit, blender, work / 'lod-game', donor['vertices'], donor['faces'], game_mesh=True,
                        vertex_colors=donor['vertex_colors'], with_attributes=True, options=options)
+    if preview_ready is not None:
+        preview_ready('reduced')
     before['lod_seconds'] = round(time.perf_counter() - started, 3)
     result, report = finish_reduced_character(toolkit, blender, comfy_source, work / 'uv-bake',
-                                              donor=donor, low=low, device=device, progress=progress, options=options)
+                                              donor=donor, low=low, device=device, progress=progress, options=options,
+                                              preview_ready=preview_ready)
     return result, dict(input_stage=input_stage, **before, **report)

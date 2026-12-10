@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from fastapi import UploadFile
+from fastapi.staticfiles import StaticFiles
+from functools import partial
 from starlette.requests import Request
 from collection_preview import CollectionPreviews
 from generation_profiles import PIXAL_MULTIVIEW_PROFILE, builtin_profiles
@@ -65,28 +67,29 @@ async def check_catalogue(module, *, server):
         return dict(available=view_mode == 'single' or multi_available, reason='Fixture capability by view mode')
 
     with patch.object(module, 'workflow_capability', side_effect=capability), \
+            patch('pixal3d_comfy.runtime_status', side_effect=lambda _: capability(None, view_mode='multi')), \
             patch.object(module, 'workflow_advanced_capabilities', side_effect=lambda _, stages: stages):
         code, result = await request(module, 'GET', '/api/v1/profiles', server=server)
         assert code == 200, result
         profiles = {profile['id']: profile for profile in result['profiles']}
         alias = profiles[PIXAL_MULTIVIEW_PROFILE]
         assert alias['builtin'] and not alias.get('retired')
-        assert alias['settings']['preset'] == 'high_detail_native'
+        assert alias['settings']['preset'] == PIXAL_MULTIVIEW_PROFILE
         assert alias['settings']['multiview_only'] and alias['workflow']['multiview_only']
         assert not alias['workflow']['available']
         assert profiles[previous['id']]['workflow']['available']
         assert not profiles[previous['id']]['settings'].get('multiview_only')
         assert profiles[previous['id']]['name'] == previous['name']
-        assert result['startup_profile'] == 'high_detail_native' and result['default_profile'] == 'game_d'
+        assert result['startup_profile'] == 'high_detail_native' and result['default_profile'] is None
 
         def field(profile, stage_id, name):
             stage = next(stage for stage in profile['workflow']['advanced'] if stage['id'] == stage_id)
             return next(field for field in stage['fields'] if field['name'] == name)
 
-        backend = field(alias, '44', 'geometry_backend')
-        assert backend['default'] == 'pixal3d' and backend['locked']
-        assert field(alias, '25', 'texture_method')['default'] == 'ultratex'
-        assert field(alias, '25', 'ultratex_size')['default'] == 2048
+        assert alias['workflow']['engine'] == 'ComfyUI'
+        assert alias['settings']['geometry_backend'] == 'pixal3d'
+        assert alias['settings']['texture_method'] == 'ultratex'
+        assert field(alias, '377', 'texture_size')['default'] == 2048
         assert field(profiles['high_detail_native'], '44', 'geometry_backend')['default'] == 'trellis2_gguf'
 
         url = '/api/profiles/' + PIXAL_MULTIVIEW_PROFILE
@@ -94,7 +97,8 @@ async def check_catalogue(module, *, server):
         assert (await request(module, 'DELETE', url, server=server))[0] == 403
         assert module.PROFILES.path.read_bytes() == initial_store
 
-        copy = dict(name='Editable multi-view fixture', settings={**previous_recipe['settings'], 'multiview_only': True})
+        copy = dict(name='Editable multi-view fixture', settings=dict(
+            preset=PIXAL_MULTIVIEW_PROFILE, workflow_options={'7003': {'steps': 14}}, multiview_only=True))
         status, saved = await request(module, 'POST', '/api/profiles', copy, server=server)
         assert status == 201 and saved['settings']['multiview_only'], saved
         assert saved['workflow']['multiview_only'] and not saved['workflow']['available']
@@ -105,6 +109,19 @@ async def check_catalogue(module, *, server):
         multi_available = True
         status, ready = await request(module, 'GET', '/api/v1/profiles', server=server)
         assert status == 200 and next(p for p in ready['profiles'] if p['id'] == alias['id'])['workflow']['available']
+        turnaround = profiles['high_detail_pixal3d_turnaround']
+        assert turnaround['settings']['texture_size'] == 4096
+        settings = {key: turnaround['settings'][key] for key in ('preset', 'workflow_options', 'multiview_only', 'pixal3d_recipe')}
+        settings['workflow_options']['377']['texture_size'] = 2048
+        settings['workflow_options']['374']['atlas_size'] = 2048
+        settings['workflow_options']['186']['target_face_count'] = 1_500_000
+        status, editable = await request(module, 'POST', '/api/profiles',
+                                         dict(name='Editable turnaround', settings=settings), server=server)
+        assert status == 201 and editable['workflow']['resolution'] == 1536
+        assert editable['settings']['workflow_options']['377']['texture_size'] == 2048
+        assert editable['workflow']['target_faces'] == 1_500_000
+        assert editable['workflow']['texture_size'] == 2048
+        assert editable['settings']['pixal3d_recipe'] == turnaround['settings']['pixal3d_recipe']
         return saved
 
 
@@ -120,7 +137,7 @@ async def check_transfer(source, target, folder, copied):
     chunk += b' ' * (-len(chunk) % 4)
     (model / 'model.glb').write_bytes(struct.pack('<4sIIII', b'glTF', 2, 20 + len(chunk), len(chunk), 0x4e4f534a) + chunk)
     archive = folder / 'collection.zip'
-    build(source.OUTPUT, archive, source.STUDIO.workspace.data, source.PROFILES.list())
+    build(source.OUTPUT, archive, source.STUDIO.workspace.data, source.PROFILES.archive_profiles())
 
     def endpoint(path):
         return next(route.endpoint for route in target.app.routes if route.path == path)
@@ -135,8 +152,11 @@ async def check_transfer(source, target, folder, copied):
     restored = json.loads((target.OUTPUT / result['ids'][0] / 'settings.json').read_text(encoding='utf-8'))
     assert restored == values
     custom = next(profile for profile in target.PROFILES.list() if profile['name'] == copied['name'])
-    assert custom['settings']['multiview_only'] and custom['settings']['workflow_options'] == native_options()
+    assert custom['settings']['multiview_only']
+    assert custom['settings']['workflow_options'] == copied['settings']['workflow_options']
     assert custom['id'] != copied['id']
+    turnaround = next(profile for profile in target.PROFILES.list() if profile['name'] == 'Editable turnaround')
+    assert turnaround['settings']['pixal3d_recipe'] == 'turnaround_1536_v1'
 
 
 async def main(folder):
@@ -145,13 +165,14 @@ async def main(folder):
         ('STATE_DIR', 'state'), ('PROFILES_FILE', 'profiles.json'))}
     with patch.dict('os.environ', environment), patch('gpu_runtime.select_gpu'), patch('gpu_runtime.forward_gpu_to_wsl'), \
             patch.object(subprocess, 'check_output', side_effect=FileNotFoundError), \
+            patch('fastapi.staticfiles.StaticFiles', partial(StaticFiles, check_dir=False)), \
             patch.object(CollectionPreviews, 'start', side_effect=AssertionError('Previews must not start')):
         import app
         server = PrivateStudio(folder / 'server', 'profile_fixture').studio
         assert app.PROFILES.path == folder / 'desktop' / 'profiles.json'
         assert server.PROFILES.path == folder / 'server' / 'state' / 'profiles.json'
         alias = next(p for p in builtin_profiles() if p['id'] == PIXAL_MULTIVIEW_PROFILE)
-        assert alias['settings']['workflow_options'] == native_options()
+        assert alias['settings']['workflow_options']['7094']['target_resolution'] == 1024
         desktop_copy = await check_catalogue(app, server=False)
         assert not server.PROFILES.path.exists()
         await check_transfer(app, server, folder, desktop_copy)

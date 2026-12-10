@@ -5,11 +5,10 @@
 <section id="rest"><div class="section-heading"><span class="eyebrow">01 / REST API</span><h2>A clear contract.<br>A familiar workflow.</h2><p>Upload a source, request an operation, then follow its job. Generation and preparation return immediately while the work continues in Studio.</p></div><div class="endpoint"><span class="method">GET</span><code>/api/v1/models?query=character&amp;limit=24</code></div><div class="endpoint"><span class="method write">POST</span><code>/api/v1/generations</code></div><div class="endpoint"><span class="method write">POST</span><code>/api/v1/models/{id}/lods</code></div><div class="endpoint"><span class="method write">POST</span><code>/api/v1/exports</code></div><div class="code-head"><span>Queue an uploaded image</span><button type="button" data-copy="generation"><svg><use href="/web/icons.svg#copy"/></svg>Copy JSON</button></div><pre id="generation">{
   "upload_id": "&lt;source ID from POST /api/v1/uploads&gt;",
   "name": "Harbour prop",
-  "profile_id": "game_d",
+  "profile_id": "hi3d_comfy_1024",
   "height_m": 1.2,
-  "seed": 42,
   "priority": 1
-}</pre><p class="note">Game - Default stays protected. Per-image overrides and custom profiles are explicit; stored recipes remain reproducible.</p></section>
+}</pre><p class="note">Choose an available profile from GET /api/v1/profiles. Every generation request requires a profile ID, including multiview requests.</p></section>
 <section id="mcp"><div class="section-heading"><span class="eyebrow">02 / MODEL CONTEXT PROTOCOL</span><h2>Let your agent<br>work in Studio.</h2><p>The MCP bridge runs in its own Python environment. It exposes typed tools for models, jobs, collections, rigging, animation, diagnostics, history and export.</p></div><div class="cards"><article><svg><use href="/web/icons.svg#cube"/></svg><h3>STDIO</h3><p>A client launches the bridge locally. Works with MCP clients that support a process command, including Codex.</p><code>.mcp-venv/Scripts/python.exe<br>trellis_mcp.py</code></article><article><svg><use href="/web/icons.svg#layers"/></svg><h3>Streamable HTTP</h3><p>Started by Open TRELLIS.cmd. Local clients connect to the running bridge.</p><code id="mcpEndpoint">Checking the local bridge…</code></article></div><p class="note">ChatGPT desktop can use a local connection when its MCP settings support it. ChatGPT on the web needs a reachable connection, such as a separately configured Secure MCP Tunnel. Studio does not create a tunnel or publish itself.</p><div class="code-head"><span>Portable client configuration</span><button type="button" data-copy="config"><svg><use href="/web/icons.svg#copy"/></svg>Copy configuration</button></div><pre id="config">Loading local configuration…</pre><p class="note">This configuration contains this installation's path. Regenerate it after moving Studio. Tool availability in an existing agent session may require a reload or a new chat.</p></section>
 <section id="workflow"><div class="section-heading"><span class="eyebrow">03 / ASYNC BY DESIGN</span><h2>Prepare. Track.<br>Inspect. Export.</h2></div><ol class="steps"><li><b>01</b><div><h3>Upload or find a model</h3><p>Use upload_source, list_models and get_model. Uploaded images and models receive source IDs.</p></div></li><li><b>02</b><div><h3>Request the next operation</h3><p>Queue generation, create a LOD/game/print copy, or add a rig. Animation edits keep clips on the same model.</p></div></li><li><b>03</b><div><h3>Poll and inspect</h3><p>Read progress instead of keeping a tool call open. Use diagnostics and visual review before treating an asset as finished.</p></div></li><li><b>04</b><div><h3>Export for the workflow</h3><p>Prepare Blender, Unity, Unreal, GLB, print or collection archives, then download the completed package.</p></div></li></ol></section><footer>REST v1 · Studio 3.3 · No public hosting enabled</footer></main></div>
 <template id="server-developer-guide">
@@ -52,4 +51,13 @@
   </section>
   <footer>TRELLIS Server · REST v1 · MCP STDIO</footer>
 </template>
-<script type="module" src="/web/developers.js?v=3.4.0"></script></body></html>
+<template id="profile-references">
+  <h3>Queue a PixelArtistry profile</h3>
+  <p>Read <code>GET /api/v1/profiles</code> or call <code>list_profiles</code> for availability, graph settings and node IDs. Upload each reference, then submit its upload ID with the matching role.</p>
+  <ul>
+    <li><strong>Character Part</strong> takes one front image. <strong>Direct3D Max Detail, Low Poly and Low VRAM</strong> also need the aligned clay render in <code>clay_upload_id</code>. Use <code>POST /api/v1/generations</code> or <code>queue_generation</code> and send any graph edits in <code>overrides.workflow_options</code>.</li>
+    <li><strong>High Detail and Game Asset Pixal3D Multi-view</strong> take two to four matching images. <strong>High Detail · Pixal3D Four-view turnaround and Direct3D Multiview</strong> take four orthogonal views. Use <code>POST /api/v1/generations/multiview</code> or <code>queue_multiview_generation</code>, with graph edits in <code>workflow_options</code>.</li>
+  </ul>
+  <p><a href="/web/studio-guide.html#references">See colour, clay and multiview reference requirements in the Studio guide</a></p>
+</template>
+<script type="module" src="/web/developers.js?v=profile-inputs-1"></script></body></html>

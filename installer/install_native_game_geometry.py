@@ -150,6 +150,10 @@ def _install_blender(root, python, entry):
 
 
 def _install_wtivo(root, spec):
+    # Native finishing and the Comfy node share the same WTiVo binary. Older
+    # installations can already have that binary without its small Python node.
+    for entry in spec["wtivo_comfy"]:
+        fetch_asset(root, entry, entry["destination"])
     config = safe_path(root, WTIVO_CONFIG)
     settings = {'python': str(safe_path(root, RUNTIME_PATH)), 'source': str(safe_path(root, WTIVO))}
     if config.exists() and json.loads(config.read_text(encoding='utf-8-sig')) != settings:
@@ -330,6 +334,8 @@ def verify(root):
     if not _blender_status(root, python):
         raise ValueError('Game Asset requires a working Blender 5.2 or later.')
     runtime = _read_runtime(root)
+    for entry in spec["wtivo_comfy"]:
+        verify_asset(runtime.source / Path(entry["destination"]).name, entry)
     env = dict(os.environ, HF_HUB_OFFLINE='1', HF_HUB_DISABLE_TELEMETRY='1', TRANSFORMERS_OFFLINE='1')
     subprocess.run([python, '-I', '-B', '-c', PROBE, root], cwd=root, env=env, check=True, timeout=180)
     finish_python = (root / geometry_settings['studio_python']).resolve(strict=True)

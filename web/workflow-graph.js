@@ -1,6 +1,9 @@
 import {icon} from './card-menu.js';
-import {workflowTopology} from './workflow-topology.js?v=hi3d-editable-1';
+import {workflowTopology} from './workflow-topology.js?v=studio-full-graph-1';
 import {createGraphTimers, readableStage} from './workflow-timings.js';
+import {sourcesForProfile} from './workflow-source-map.js';
+import {loadWorkflowSourceGraph} from './workflow-source-data.js';
+import {mountSourceGraph} from './workflow-source-layout.js';
 
 const sections = [
   {title: 'Reference', type: 'reference', game: ['312','193','15','55','56','242'], detail: ['12']},
@@ -88,7 +91,7 @@ function graphNode(stage, type, renderFields, monitor, media) {
   return {stage, card, inlet, outlet, stamp};
 }
 
-export function createWorkflowGraph(workspace, groups, profileName, renderFields, topology, {monitor = false, media, actions = []} = {}) {
+export function createWorkflowGraph(workspace, groups, profileName, renderFields, topology, {monitor = false, media, actions = [], sourceProfile} = {}) {
   const graph = workflowTopology(groups.flatMap(group => group.stages), topology);
   const groupTypes = new Map(groups.flatMap(group => group.stages.map(stage => [stage.id, group.type])));
   const opener = el('button', 'secondary workflow-graph-open');
@@ -120,6 +123,9 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
   let trigger = opener;
   let activeNode = null;
   let follow = true;
+  const hasSources = Boolean(sourcesForProfile(sourceProfile).length);
+  let completeGraph = null;
+  let sourceRequest = null;
 
   for (const column of graph.columns) {
     const lane = el('div', 'workflow-graph-lane');
@@ -143,19 +149,20 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
   });
 
   function draw() {
-    if (!panel.isConnected) return;
+    if (!panel.isConnected || flow.hidden) return;
     const origin = flow.getBoundingClientRect();
     const points = new Map();
-    for (const node of nodes.values()) {
-      points.set(node, [node.inlet, node.outlet].map(socket => {
+    function point(socket) {
+      if (!points.has(socket)) {
         const rect = socket.getBoundingClientRect();
-        return [(rect.left + rect.width / 2 - origin.left) / zoom,
-          (rect.top + rect.height / 2 - origin.top) / zoom];
-      }));
+        points.set(socket, [(rect.left + rect.width / 2 - origin.left) / zoom,
+          (rect.top + rect.height / 2 - origin.top) / zoom]);
+      }
+      return points.get(socket);
     }
-    for (const {from, to, path} of cables) {
-      const [x1, y1] = points.get(from)[1];
-      const [x2, y2] = points.get(to)[0];
+    for (const {from,to,path,fromSlot,toSlot,fromDirection='output',toDirection='input'} of cables) {
+      const [x1,y1] = point(from.socket && fromSlot != null ? from.socket(fromDirection,fromSlot) : from.outlet);
+      const [x2,y2] = point(to.socket && toSlot != null ? to.socket(toDirection,toSlot) : to.inlet);
       const bend = Math.max(24, Math.min(90, Math.abs(x2 - x1) * .28));
       path.setAttribute('d', `M${x1} ${y1} C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}`);
     }
@@ -172,14 +179,14 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
         from.card.classList.contains('is-inactive') || to.card.classList.contains('is-inactive'));
     }
     if (monitor) {
-      branches.hidden = !cables.some(cable => cable.path.classList.contains('is-inactive')) &&
+      branches.hidden = hasSources || !cables.some(cable => cable.path.classList.contains('is-inactive')) &&
         ![...nodes.values()].some(node => node.card.classList.contains('is-inactive'));
       draw();
     }
   }
 
   function setZoom(value, x = viewport.clientWidth / 2, y = viewport.clientHeight / 2) {
-    const next = Math.min(2, Math.max(.22, value));
+    const next = Math.min(2, Math.max(hasSources ? .01 : .22, value));
     const ratio = next / zoom;
     const left = (viewport.scrollLeft + x) * ratio - x;
     const top = (viewport.scrollTop + y) * ratio - y;
@@ -192,7 +199,8 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
 
   function fitView() {
     const width = flow.getBoundingClientRect().width / zoom;
-    setZoom(Math.min(1, (viewport.clientWidth - 6) / width), 0, 0);
+    const height = flow.getBoundingClientRect().height / zoom;
+    setZoom(Math.min(1, (viewport.clientWidth - 6) / width, (viewport.clientHeight - 6) / height), 0, 0);
     viewport.scrollTo(0, 0);
   }
 
@@ -208,7 +216,7 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
   phaseNav.setAttribute('aria-label', 'Find workflow phase');
   for (const [type, name] of Object.entries(phaseNames)) {
     const cards = [...nodes.values()].filter(node => node.card.dataset.type === type);
-    if (!cards.length) continue;
+    if (!cards.length && !hasSources) continue;
     const link = el('button', 'workflow-graph-stage', name);
     if (monitor) {
       const stamp = el('span', 'workflow-time-stamp');
@@ -219,7 +227,7 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
     link.dataset.type = type;
     link.type = 'button';
     link.title = 'Show ' + name.toLowerCase();
-    link.addEventListener('click', () => center(cards.find(node => !node.card.classList.contains('is-inactive'))?.card));
+    link.addEventListener('click', () => center(completeGraph?.firstForPhase(type) || cards.find(node => !node.card.classList.contains('is-inactive'))?.card));
     phaseNav.append(link);
   }
   const timers = monitor ? createGraphTimers(el, nodes, phases) : null;
@@ -248,7 +256,8 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
   });
   if (monitor) {
     panel.dataset.monitor = 'true';
-    panel.setAttribute('data-compact', '');
+    if (!hasSources) panel.setAttribute('data-compact', '');
+    branches.hidden = hasSources;
     run.append(stateLabel, stageLabel, timers.liveTime, percentLabel, followButton);
     phaseNav.append(branches);
   }
@@ -307,6 +316,8 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
 
   function close(restoreFocus = true) {
     if (!panel.isConnected) return;
+    sourceRequest?.abort();
+    sourceRequest = null;
     layout.disconnect();
     media?.close();
     timers?.stop();
@@ -330,6 +341,40 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
   overview.append(header, phaseNav);
   if (monitor) overview.append(run, timers.timing);
   panel.append(overview, viewport);
+  const loading = el('div','workflow-graph-loading');
+  loading.setAttribute('role','status');
+  loading.hidden = true;
+  viewport.prepend(loading);
+
+  async function openCompleteGraph() {
+    if (!hasSources || completeGraph) return;
+    sourceRequest?.abort();
+    const request = new AbortController();
+    sourceRequest = request;
+    flow.hidden = true;
+    loading.hidden = false;
+    loading.textContent = 'Loading workflow…';
+    try {
+      const data = await loadWorkflowSourceGraph(sourceProfile,{signal:request.signal});
+      if (request.signal.aborted || !panel.isConnected) return;
+      if (!data.nodes.length) throw Error('The saved workflow sources are unavailable.');
+      completeGraph = mountSourceGraph({data,flow,lines,phaseNav,nodes,cables,center,
+        observe:card=>layout.observe(card)});
+      const missing = data.sources.filter(source=>source.available === false);
+      loading.textContent = missing.length ? 'Unavailable workflow source: '+missing.map(source=>source.label).join(', ') : '';
+      loading.hidden = !missing.length;
+      flow.hidden = false;
+      timers?.start();
+      draw();
+      if (monitor && follow && activeNode) center(activeNode.card);
+    } catch (error) {
+      if (request.signal.aborted || !panel.isConnected) return;
+      const retry = el('button','quiet','Retry');
+      retry.type = 'button';
+      retry.onclick = openCompleteGraph;
+      loading.replaceChildren(document.createTextNode('Could not load the complete workflow. ' + error.message + ' '),retry);
+    }
+  }
   if (media) panel.append(media.dialog);
   panel.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || media?.dialog.open || panel.querySelector(':popover-open')) return;
@@ -346,6 +391,8 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
       node.inert = true;
     }
     workspace.append(panel);
+    if (completeGraph) completeGraph.observeAll();
+    else openCompleteGraph();
     timers?.start();
     layout.observe(viewport);
     for (const node of nodes.values()) layout.observe(node.card);

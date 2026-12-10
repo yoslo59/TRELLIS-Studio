@@ -1,0 +1,504 @@
+{
+  "source": "https://github.com/pixelartistry/PixelArtistry-Pixal3D-Multiview",
+  "revision": "130b99e44c15e92a9934b53f955eac8e14626831",
+  "source_file": "workflows/PixelArtistry_Qwen2.1_Turnaround_to_Pixal3D_Multiview.json",
+  "source_sha256": "a61109ace67f953d0d2f944b9d683c45d65761b0f57463dcd44ea54ce478b714",
+  "geometry": {
+    "7338": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "front"
+      }
+    },
+    "7341": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "left"
+      }
+    },
+    "7342": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "back"
+      }
+    },
+    "7345": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "right"
+      }
+    },
+    "7193": {
+      "class_type": "LoadBackgroundRemovalModel",
+      "inputs": {
+        "bg_removal_name": "birefnet.safetensors"
+      }
+    },
+    "7192": {
+      "class_type": "RemoveBackground",
+      "inputs": {
+        "bg_removal_model": [
+          "7193",
+          0
+        ],
+        "image": [
+          "7338",
+          0
+        ]
+      }
+    },
+    "7348": {
+      "class_type": "RemoveBackground",
+      "inputs": {
+        "bg_removal_model": [
+          "7193",
+          0
+        ],
+        "image": [
+          "7341",
+          0
+        ]
+      }
+    },
+    "7351": {
+      "class_type": "RemoveBackground",
+      "inputs": {
+        "bg_removal_model": [
+          "7193",
+          0
+        ],
+        "image": [
+          "7342",
+          0
+        ]
+      }
+    },
+    "7353": {
+      "class_type": "RemoveBackground",
+      "inputs": {
+        "bg_removal_model": [
+          "7193",
+          0
+        ],
+        "image": [
+          "7345",
+          0
+        ]
+      }
+    },
+    "7312": {
+      "class_type": "ImageCropToMask",
+      "inputs": {
+        "width": 1024,
+        "height": 1024,
+        "pad_factor": 1.1,
+        "grow_mask": 0,
+        "background": "#000000",
+        "images": [
+          "7338",
+          0
+        ],
+        "masks": [
+          "7192",
+          0
+        ]
+      }
+    },
+    "7349": {
+      "class_type": "ImageCropToMask",
+      "inputs": {
+        "width": 1024,
+        "height": 1024,
+        "pad_factor": 1.1,
+        "grow_mask": 0,
+        "background": "#000000",
+        "images": [
+          "7341",
+          0
+        ],
+        "masks": [
+          "7348",
+          0
+        ]
+      }
+    },
+    "7350": {
+      "class_type": "ImageCropToMask",
+      "inputs": {
+        "width": 1024,
+        "height": 1024,
+        "pad_factor": 1.1,
+        "grow_mask": 0,
+        "background": "#000000",
+        "images": [
+          "7342",
+          0
+        ],
+        "masks": [
+          "7351",
+          0
+        ]
+      }
+    },
+    "7352": {
+      "class_type": "ImageCropToMask",
+      "inputs": {
+        "width": 1024,
+        "height": 1024,
+        "pad_factor": 1.1,
+        "grow_mask": 0,
+        "background": "#000000",
+        "images": [
+          "7345",
+          0
+        ],
+        "masks": [
+          "7353",
+          0
+        ]
+      }
+    },
+    "7015": {
+      "class_type": "CLIPVisionLoader",
+      "inputs": {
+        "clip_name": "dino_v3_L_naf_fp32.safetensors"
+      }
+    },
+    "7319": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "pixal3d_multiview_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "7117": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "trellis_2_shape_vae_bf16.safetensors"
+      }
+    },
+    "7199": {
+      "class_type": "CFGOverride",
+      "inputs": {
+        "cfg": 1,
+        "start_percent": 0.667,
+        "end_percent": 1,
+        "model": [
+          "7319",
+          0
+        ]
+      }
+    },
+    "7125": {
+      "class_type": "RescaleCFG",
+      "inputs": {
+        "multiplier": 0.7,
+        "model": [
+          "7199",
+          0
+        ]
+      }
+    },
+    "7108": {
+      "class_type": "ModelSamplingSD3",
+      "inputs": {
+        "shift": 5,
+        "model": [
+          "7125",
+          0
+        ]
+      }
+    },
+    "7087": {
+      "class_type": "EmptyTrellis2LatentStructure",
+      "inputs": {
+        "batch_size": 1
+      }
+    },
+    "7003": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 60,
+        "steps": 12,
+        "cfg": 7.5,
+        "sampler_name": "euler",
+        "scheduler": "normal",
+        "denoise": 1,
+        "model": [
+          "7108",
+          0
+        ],
+        "positive": [
+          "7324",
+          0
+        ],
+        "negative": [
+          "7324",
+          1
+        ],
+        "latent_image": [
+          "7087",
+          0
+        ]
+      }
+    },
+    "7119": {
+      "class_type": "VaeDecodeStructureTrellis2",
+      "inputs": {
+        "resolution": "32",
+        "samples": [
+          "7003",
+          0
+        ],
+        "vae": [
+          "7117",
+          0
+        ]
+      }
+    },
+    "7279": {
+      "class_type": "CFGOverride",
+      "inputs": {
+        "cfg": 1,
+        "start_percent": 0.769,
+        "end_percent": 1,
+        "model": [
+          "7319",
+          0
+        ]
+      }
+    },
+    "7126": {
+      "class_type": "RescaleCFG",
+      "inputs": {
+        "multiplier": 0.5,
+        "model": [
+          "7279",
+          0
+        ]
+      }
+    },
+    "7091": {
+      "class_type": "Trellis2ShapeStage",
+      "inputs": {
+        "positive": [
+          "7324",
+          0
+        ],
+        "negative": [
+          "7324",
+          1
+        ],
+        "voxel": [
+          "7119",
+          0
+        ]
+      }
+    },
+    "7018": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 47,
+        "steps": 20,
+        "cfg": 7.5,
+        "sampler_name": "euler",
+        "scheduler": "normal",
+        "denoise": 1,
+        "model": [
+          "7126",
+          0
+        ],
+        "positive": [
+          "7091",
+          0
+        ],
+        "negative": [
+          "7091",
+          1
+        ],
+        "latent_image": [
+          "7091",
+          2
+        ]
+      }
+    },
+    "7094": {
+      "class_type": "Trellis2UpsampleStage",
+      "inputs": {
+        "target_resolution": 1536,
+        "positive": [
+          "7091",
+          0
+        ],
+        "negative": [
+          "7091",
+          1
+        ],
+        "shape_latent": [
+          "7018",
+          0
+        ],
+        "vae": [
+          "7117",
+          0
+        ]
+      }
+    },
+    "7023": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 44,
+        "steps": 12,
+        "cfg": 7.5,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "7126",
+          0
+        ],
+        "positive": [
+          "7094",
+          0
+        ],
+        "negative": [
+          "7094",
+          1
+        ],
+        "latent_image": [
+          "7094",
+          2
+        ]
+      }
+    },
+    "92": {
+      "class_type": "VaeDecodeShapeTrellis",
+      "inputs": {
+        "samples": [
+          "7023",
+          0
+        ],
+        "vae": [
+          "7117",
+          0
+        ]
+      }
+    },
+    "7324": {
+      "class_type": "Pixal3DMultiViewConditioning",
+      "inputs": {
+        "fov": 20.0,
+        "clip_vision_model": [
+          "7015",
+          0
+        ],
+        "front": [
+          "7312",
+          0
+        ],
+        "left": [
+          "7349",
+          0
+        ],
+        "back": [
+          "7350",
+          0
+        ],
+        "right": [
+          "7352",
+          0
+        ]
+      }
+    }
+  },
+  "postprocess": {
+    "241": {
+      "class_type": "RemeshMesh",
+      "inputs": {
+        "mesh": [
+          "92",
+          0
+        ],
+        "resolution": 768,
+        "sign_mode": "udf",
+        "sign_mode.qef": false,
+        "sign_mode.drop_inverted_components": false,
+        "sign_mode.drop_enclosed_components": false,
+        "band": 1,
+        "project_back": 0,
+        "fix_poles": false,
+        "smooth_iters": 20,
+        "drop_small_components": 0.01,
+        "precluster_max_verts": 20000000
+      }
+    },
+    "186": {
+      "class_type": "DecimateMesh",
+      "inputs": {
+        "mesh": [
+          "241",
+          0
+        ],
+        "target_face_count": 700000,
+        "placement_mode": "midpoint"
+      }
+    },
+    "238": {
+      "class_type": "MeshSmoothNormals",
+      "inputs": {
+        "mesh": [
+          "186",
+          0
+        ],
+        "crease_angle": 180
+      }
+    },
+    "196": {
+      "class_type": "UnwrapMesh",
+      "inputs": {
+        "mesh": [
+          "238",
+          0
+        ],
+        "segmenter": "pec",
+        "resolution": 4096,
+        "padding": 1,
+        "weld_distance": 0.0002
+      }
+    },
+    "224": {
+      "class_type": "BakeNormalMapFromMesh",
+      "inputs": {
+        "low_poly": [
+          "196",
+          0
+        ],
+        "high_poly": [
+          "241",
+          0
+        ],
+        "resolution": 2048,
+        "cage_distance": 0.05,
+        "ignore_backfaces": true
+      }
+    },
+    "233": {
+      "class_type": "BakeAmbientOcclusion",
+      "inputs": {
+        "low_poly": [
+          "196",
+          0
+        ],
+        "high_poly": [
+          "241",
+          0
+        ],
+        "resolution": 1024,
+        "samples": 64,
+        "max_distance": 0.71,
+        "strength": 1.0,
+        "bias": 0.01
+      }
+    }
+  }
+}

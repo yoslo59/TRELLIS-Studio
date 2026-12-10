@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Use TRELLIS Studio to turn reference images into 3D models, review generation graphs, prepare assets, animate characters and export your work.">
+  <title>User guide · TRELLIS Studio</title>
+  <link rel="icon" href="trellis-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="studio-guide.css">
+</head>
+<body class="guide-page">
+  <a class="skip-link" href="#content">Skip to guide</a>
+  <header class="guide-header">
+    <a class="brand guide-brand" href="/"><img src="trellis-mark.svg" alt="" width="32" height="32"> TRELLIS Studio</a>
+    <nav aria-label="Studio">
+      <a href="/">Open Studio</a>
+    </nav>
+  </header>
+  <div class="guide-layout">
+    <nav class="guide-toc" aria-labelledby="contents-title">
+      <h2 id="contents-title">Contents</h2>
+      <ul>
+        <li><a href="#start">Create your first model</a></li>
+        <li><a href="#profiles">Choose a profile</a></li>
+        <li><a href="#references">Prepare the references</a></li>
+        <li><a href="#clay-reference">Colour and clay for Direct3D</a></li>
+        <li><a href="#graph">Read the workflow graph</a></li>
+        <li><a href="#queue">Queue and retry</a></li>
+        <li><a href="#library">Inspect and organise models</a></li>
+        <li><a href="#prepare">Retouch and prepare a copy</a></li>
+        <li><a href="#animate">Rig and animate</a></li>
+        <li><a href="#terrain">Create terrain</a></li>
+        <li><a href="#export">Export and transfer</a></li>
+        <li><a href="#faq">Common questions</a></li>
+      </ul>
+    </nav>
+    <main id="content" class="guide-content">
+      <h1>TRELLIS Studio user guide</h1>
+      <p>Start with reference images or a model of your own. This guide follows an asset from its first generation through review, editing and export in Desktop or Server.</p>
+
+      <section id="start" aria-labelledby="start-title">
+        <h2 id="start-title">Create your first model</h2>
+        <ol>
+          <li>Open <strong>Create</strong>. Under <strong>Generation Settings</strong>, select a generation profile. If you have one photo of a detailed object, <strong>High Detail · Hi3D 1024</strong> is a starting point when installed. <strong>Start with a goal</strong> can also list profiles that match your task. Select one and press <strong>Use profile</strong>.</li>
+          <li>Under <strong>Source Image</strong>, drop or paste the front image. Add any additional images requested by the profile. Use <strong>Preview</strong> to check that the full subject is in frame and that its silhouette includes thin parts.</li>
+          <li>Check <strong>Output Quality</strong>. Give the model a name you will recognise and set its height in metres. A 15 cm component has a height of <strong>0.15 m</strong>. Choose the height of the whole subject shown in this job.</li>
+          <li>Choose <strong>Add to Queue</strong>. Follow the calculation in <strong>Queue</strong>. When it finishes, open the model in <strong>Collection</strong>.</li>
+          <li>Orbit around the result. Inspect the front, back and underside in both <strong>PBR materials</strong> and <strong>Clay</strong> before choosing a variant to keep. Open <strong>Export</strong> for the deliverable you need.</li>
+        </ol>
+        <figure>
+          <img src="guide-media/studio-3d.jpg" width="1640" height="1108" loading="lazy"
+               alt="Studio with the source and generation settings on the left and a textured radio model in the 3D preview on the right.">
+          <figcaption>The Create panel holds the recipe. In the viewer, drag to orbit and scroll to zoom. The front, back and side controls give repeatable inspection angles.</figcaption>
+        </figure>
+        <p>Already have a mesh? Choose <strong>Collection → Import a model</strong>, then continue with <a href="#library">model inspection</a>. <strong>Terrain</strong> has a separate procedural generator with controls for terrain size, relief and heightmap resolution.</p>
+      </section>
+
+      <section id="profiles" aria-labelledby="profiles-title">
+        <h2 id="profiles-title">Choose a profile</h2>
+        <p>Choose by the references you have and the mesh you intend to use. A dense model gives you more surface detail to inspect or bake onto a game copy. A triangle target controls the size of the game mesh. The atlas size sets the pixel dimensions of an exported texture.</p>
+        <div class="guide-table-wrap" role="region" aria-label="Profile comparison" tabindex="0">
+        <table>
+          <caption>Inputs and default output for the Hi3D, Pixal3D, Direct3D and Character Part workflows</caption>
+          <thead><tr><th scope="col">Profile</th><th scope="col">Required images</th><th scope="col">Choose it for</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">High Detail</th><td>One front reference.</td><td>Studio’s native profile uses GGUF refinement and a default target of two million triangles.</td></tr>
+            <tr><th scope="row">High Detail · Hi3D 1024 / 1536</th><td>One colour reference.</td><td>A dense master with UVs and UltraTex materials. 1536 uses a higher geometry resolution. Both default to a 2K atlas.</td></tr>
+            <tr><th scope="row">Low Poly · Hi3D</th><td>One colour reference.</td><td>A lower-poly mesh with baked normals and UltraTex. The initial target is 12,000 triangles. This experimental profile requires Blender and, on Server, administrator access.</td></tr>
+            <tr><th scope="row">High Detail · Pixal3D Multi-view</th><td>Front plus one to three side or back views.</td><td>A 1024 reconstruction, a second detail pass and a default target of two million triangles. The front also guides refinement and the 2K UltraTex materials.</td></tr>
+            <tr><th scope="row">Game Asset · Pixal3D Multi-view</th><td>Front plus one to three side or back views.</td><td>A 1024 reconstruction with a game mesh targeted at 12,000 triangles, new UVs, baked normals and a 2K UltraTex atlas.</td></tr>
+            <tr><th scope="row">High Detail · Pixal3D Four-view turnaround</th><td>Four orthogonal images or one horizontal four-panel sheet.</td><td>A 512-to-1536 geometry cascade, a 700,000-triangle target, baked normals, ambient occlusion and 4K UltraTex materials. Useful when the silhouette changes substantially around the object.</td></tr>
+            <tr><th scope="row">Direct3D V3 · Max Detail</th><td>Front colour and an aligned clay render.</td><td>Detail guided by a separate clay image, with 1024 refinement and a default 500,000-triangle target.</td></tr>
+            <tr><th scope="row">Direct3D V3 · Multiview</th><td>Front, subject’s left, back and subject’s right.</td><td>A 512-to-1024 cascade when all four sides are available. The coloured front supplies the coarse model and the UltraTex reference. The other views also guide refinement.</td></tr>
+            <tr><th scope="row">Direct3D V3 · Low Poly</th><td>Front colour and an aligned clay render.</td><td>A static asset with a 20,000-triangle budget, reduced before UV unwrapping and the texture bake.</td></tr>
+            <tr><th scope="row">Direct3D V3 · Low VRAM</th><td>Front colour and an aligned clay render.</td><td>Refinement with a smaller token budget. The surface still targets 500,000 triangles. Fine features may soften if the input exceeds the budget.</td></tr>
+            <tr><th scope="row">Game Asset · Character Part</th><td>One image of one isolated head, garment or limb.</td><td>One textured part with UVs and baked normals. The default head target is 4,500 triangles. Export pieces individually, align their scale and assemble them in Blender before rigging.</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p>Direct3D uses UltraTex for its 2K base-colour atlas. The Pixal3D and Character Part material graphs also generate metallic and roughness information. The actual triangle count, map set and dimensions are available on the completed model.</p>
+        <p><strong>Save a copy</strong> stores a personal recipe. <strong>Use at startup</strong> chooses the starting profile for this browser. <strong>Reset profile settings</strong> restores the selected recipe’s defaults. Your catalogue also reflects the components installed on the host.</p>
+      </section>
+
+      <section id="references" aria-labelledby="references-title">
+        <h2 id="references-title">Prepare the references</h2>
+        <p>Use PNG, JPEG or WebP, up to 25 MB per image. Frame the whole object and keep a little margin around the silhouette. For multiple views, use the same object, pose, proportions, scale and camera height. Keep the camera level if the finished object should stand upright.</p>
+        <h3 id="clay-reference">When is a clay reference required?</h3>
+        <p><strong>Direct3D V3 · Max Detail, Low Poly and Low VRAM each require two images from the same camera angle.</strong> Drop the colour image into the main <strong>Source Image</strong> slot and the matching grey image into <strong>Clay reference</strong>. If you have added the colour image and the counter reads <strong>1 / 2 references</strong>, add the clay image to complete the pair.</p>
+        <div class="guide-reference-pair">
+          <figure>
+            <img src="guide-media/reference-colour.webp" width="1254" height="1254" loading="lazy"
+                 alt="Teal watering can with a yellow painted stripe, an arched handle and a brass sprinkler head angled to the left.">
+            <figcaption><strong>Source Image — colour.</strong> VecShape uses the silhouette and image to build the initial mesh. UltraTex uses this same view for the surface colours, including the painted stripe.</figcaption>
+            <a href="guide-media/reference-colour.webp" download="watering-can-colour.webp">Download colour reference</a>
+          </figure>
+          <figure>
+            <img src="guide-media/reference-clay.webp" width="1254" height="1254" loading="lazy"
+                 alt="Matching watering can in matte grey with an open handle, sprinkler holes, a raised base rim and a smooth side wall.">
+            <figcaption><strong>Clay reference — shape.</strong> Direct3D uses this view to refine the mesh. The handle opening, spout and raised rim are visible in relief. The painted stripe disappears on the smooth side wall.</figcaption>
+            <a href="guide-media/reference-clay.webp" download="watering-can-clay.webp">Download clay reference</a>
+          </figure>
+        </div>
+        <h3>How to make a matching clay image</h3>
+        <p>If you have a 3D scene, keep the camera and pose fixed, apply one matte grey material to the whole subject and render again at the same size. Use soft light that shows edges, seams and recesses. A greyscale filter keeps painted patterns and shiny reflections in the image. Those can look like surface detail to the refiner.</p>
+        <p>If you have a photo, you can ask an image editor to generate the clay view from it. Ask it to keep the silhouette, camera angle, pose, scale and crop. Overlay the two images at half opacity to check alignment. On this watering can, the tip of the spout, the opening under the handle and the bottom rim should line up. Correct any shifted features before uploading. To generate directly from a single colour image, choose <strong>High Detail · Hi3D 1024</strong>.</p>
+        <p>The <strong>Clay</strong> control in Studio’s 3D viewer changes how an existing mesh is displayed. The <strong>Clay reference</strong> slot supplies an image before generation.</p>
+        <h3>Separate views</h3>
+        <p><strong>Direct3D V3 · Multiview</strong> requires four colour images, one from each side. VecShape starts from the front and Direct3D uses all four to refine the shape. UltraTex takes its colour reference from the front, so a marking visible only on the back has no direct colour reference in this workflow.</p>
+        <p>The side labels refer to the <strong>subject’s own left and right</strong>. In the two-to-four-view Pixal3D profiles, choose <strong>Three-quarter · ±40°</strong> or <strong>Profile · ±90°</strong> to match the side images. The back is 180°. Use <strong>Swap sides</strong> when the side labels on the source follow the opposite convention. For a turnaround, supply views at 0°, 90°, 180° and −90°.</p>
+        <h3>A turnaround sheet</h3>
+        <p>For <strong>High Detail · Pixal3D Four-view turnaround</strong>, choose <strong>Import four-view sheet</strong>. The editor expects a single horizontal row in front, left, back, right order. Start with <strong>Equal quarters</strong>, or choose <strong>PixelArtistry example</strong> for a sheet matching that template. Adjust the left and right pixel boundaries of each panel, inspect all four previews, then choose <strong>Use four views</strong>. For Direct3D Multiview, supply the four images separately.</p>
+        <h3>Check the silhouette</h3>
+        <p>Open the reference preview and inspect the cutout against its background. Restore missing edges or erase unwanted background with the mask controls where offered. Check spaces between fingers and limbs, chair legs and handles. A reference with a cropped foot or a merged opening is worth correcting before starting a long run.</p>
+      </section>
+
+      <section id="graph" aria-labelledby="graph-title">
+        <h2 id="graph-title">Read the workflow graph</h2>
+        <p><strong>Open workflow graph</strong> shows the complete workflow as Studio node cards. The cards follow the source column order and retain their groups and ports. Follow a wire to see which output supplies the next operation. Optional branches are visible too. For example, the Direct3D graph contains both coarse geometry branches, and its Studio profile uses VecShape.</p>
+        <p>Expand a card with editable settings to change the same values shown in the form. <strong>Save a copy</strong> keeps those values as a personal profile. Drag the background to pan, scroll to zoom and press <kbd>Escape</kbd> to return to the viewer.</p>
+        <figure>
+          <img src="guide-media/studio-workflow.jpg" width="1520" height="852" loading="lazy"
+               alt="A High Detail workflow graph with connected reference, geometry, mesh finishing and texturing nodes. Several node cards show editable settings.">
+          <figcaption>Detail of the High Detail controls. The complete graph also shows the surrounding nodes and connections.</figcaption>
+        </figure>
+        <p>During a run choose <strong>View generation graph</strong>. Use <strong>Follow stage</strong> to keep the active operator in view. On a completed model, open <strong>Generation graph</strong> below the viewer to inspect its saved settings and previews. Select a thumbnail to enlarge it. Preview nodes fill in as their operators produce results.</p>
+        <dl>
+          <dt><strong>Inputs and cutouts</strong></dt><dd>Compare the submitted sides with the cropped images actually used for geometry. A missing edge here points back to the source or mask.</dd>
+          <dt><strong>Decoded, refined and reduced surfaces</strong></dt><dd>Compare their silhouettes. A handle present on the decoded mesh but missing after reduction points to the triangle budget or the reconstruction settings.</dd>
+          <dt><strong>UV checker, normals and occlusion</strong></dt><dd>The checker shows how a flat image maps onto the surface. Look for stretched squares or abrupt changes across seams. A baked normal map adds shading detail to a lighter mesh. Ambient occlusion darkens recesses where the profile supplies it.</dd>
+          <dt><strong>UltraTex views and baked atlas</strong></dt><dd>The input front supplies material appearance. Generated albedo views show colour from additional angles. The final atlas is the flat texture used on the exported mesh. Compare it with the shaded model to locate a seam or a patch of mismatched colour.</dd>
+        </dl>
+      </section>
+
+      <section id="queue" aria-labelledby="queue-title">
+        <h2 id="queue-title">Queue and retry</h2>
+        <p>Open <strong>Queue</strong> to see which job is running and which are waiting. For a batch of independent images, use the batch editor and open each image’s settings to assign its profile, size and priority. A multiview set describes one object and belongs in the reference slots of a single job.</p>
+        <p>If a job fails, open the <strong>Generation log</strong> and read the last reported stage. <strong>Edit and retry</strong> takes its saved references and recipe into a new attempt. To compare a single change, keep the same reference set and seed. On Server, your account’s credits, storage and queue permissions also affect what you can submit.</p>
+      </section>
+
+      <section id="library" aria-labelledby="library-title">
+        <h2 id="library-title">Inspect and organise models</h2>
+        <p><strong>Collection</strong> holds generated and imported models. For an import in either edition, use a self-contained GLB with embedded textures, up to 500 MiB and five million triangles. Desktop with Blender can convert FBX, OBJ, STL and PLY. Check the imported scale, materials and existing clips before editing.</p>
+        <ul>
+          <li>Move across a model card to compare textured and clay renders at the same angle. With the card focused, use the left and right arrow keys. Open the model for the live <strong>3D preview</strong>.</li>
+          <li>Use <strong>Textures &amp; UV</strong> to inspect individual maps and the unwrap. Open <strong>Diagnostics</strong> for measurements of topology, UVs, materials, dimensions, bones and clips.</li>
+          <li>Use <strong>Compare</strong> to view variants with synchronised cameras. <strong>History</strong> shows lineage and available checkpoints. A model’s review state, tags and notes help you record which variant to keep and why.</li>
+          <li>Use folders to organise assets and multiple selection for shared actions. <strong>Move to trash</strong> keeps the option to restore the model from Trash.</li>
+        </ul>
+      </section>
+
+      <section id="prepare" aria-labelledby="prepare-title">
+        <h2 id="prepare-title">Retouch and prepare a copy</h2>
+        <p>Open the completed model, then choose <strong>Prepare</strong>. The available tools depend on its geometry, UVs, rig, embedded maps and any saved generation source. Select the operation that addresses the defect you see.</p>
+        <dl>
+          <dt><strong>Reduce Mesh</strong></dt><dd>Set a triangle target to make a lighter copy while retaining compatible UVs and maps. Compare the silhouette of thin parts against the original.</dd>
+          <dt><strong>Game Copy from HD</strong></dt><dd>Create a game mesh from a dense static master. Blender reduces the surface, unwraps new UVs and bakes the master’s materials and optional normals. Choose this when you need a new UV layout and a fresh bake.</dd>
+          <dt><strong>Sculpt</strong></dt><dd>Adjust a compatible static surface locally. Mask areas to protect them, inspect your changes from more than one angle and save a separate copy.</dd>
+          <dt><strong>Texture Projection</strong></dt><dd>Align a reference with the model using a preset camera, the manual controls or <strong>Auto Align</strong>. Mask the region that should receive its colour. Preview the result, particularly around seams and silhouettes. A second view can cover another side.</dd>
+          <dt><strong>Retexture from image</strong></dt><dd>Provide a new front reference for a compatible model. Crop to the intended subject, inspect the material reference and create a linked texture variant.</dd>
+          <dt><strong>Orientation &amp; ground</strong></dt><dd>Correct tilt, align an asset with the floor and choose its pivot. Use <strong>Game preparation</strong> for scale, offsets and collisions, and <strong>Automatic LODs</strong> to prepare a set of detail levels.</dd>
+          <dt><strong>3D print copy</strong></dt><dd>Set the physical height in millimetres and choose a voxel detail level. Inspect the STL and the topology report, then check wall thickness, tolerances and supports in your slicer.</dd>
+        </dl>
+      </section>
+
+      <section id="animate" aria-labelledby="animate-title">
+        <h2 id="animate-title">Rig and animate</h2>
+        <ol>
+          <li>Select the character and open <strong>Animate</strong>. A GLB with an embedded skeleton can use compatible motions immediately. For an unrigged humanoid, choose <strong>Add rig</strong>. A frontal A-pose or T-pose with separated limbs gives you visible landmarks.</li>
+          <li>Set orientation and height against the 1.70 m reference. Choose <strong>Next · place joints</strong> and check chin, shoulders, elbows, wrists, groin, knees and ankles. Left and right refer to the character. Confirm to calculate the rig and skin weights.</li>
+          <li>For a creature, choose the creature workflow. Inspect its predicted chains and joints before skinning. Choose a compatible preset, select <strong>Try on my model</strong>, and check the feet, wings or tail through a full cycle.</li>
+          <li>Use <strong>Add to model</strong> to keep a clip. Review clips under <strong>Added</strong>, play them on the target and inspect ground contacts and joint bends. <strong>My animations</strong> holds reusable personal motions when a motion-generation component is installed.</li>
+        </ol>
+        <figure>
+          <img src="guide-media/studio-animation.jpg" width="1022" height="974" loading="lazy"
+               alt="The Creatures workspace shows quadruped walk and trot presets next to a rigged fox with timeline and playback controls.">
+          <figcaption>Use the target model and the floor grid to inspect a motion before adding it. The fox shown is the Khronos Fox sample.</figcaption>
+        </figure>
+        <p>For a compatible rigged humanoid, <strong>Edit rig</strong> lets you adjust joints and compare deformations. <strong>Save rig copy</strong> creates a linked result with the current weights and clips. An isolated Character Part must first be assembled into the character you intend to animate.</p>
+      </section>
+
+      <section id="terrain" aria-labelledby="terrain-title">
+        <h2 id="terrain-title">Create terrain</h2>
+        <p>Open <strong>Terrain</strong> and choose a procedural landscape such as hills, a basin or plateaus. Set the side length, maximum elevation and palette. Keep the seed to reproduce a variation and click <strong>Create terrain</strong>. Inspect the slope and scale in the preview before exporting.</p>
+      </section>
+
+      <section id="export" aria-labelledby="export-title">
+        <h2 id="export-title">Export and transfer</h2>
+        <p>Select the model in the viewer or select several items in Collection, open <strong>Export</strong>, then choose a destination. Review the export checks, prepare the package and download it when ready.</p>
+        <dl>
+          <dt><strong>Portable GLB</strong></dt><dd>One self-contained file with embedded materials and any available skin and clips. Use it to move a model between compatible viewers and editors.</dd>
+          <dt><strong>Blender</strong></dt><dd>An editable Blender source with packed textures, the model and its available animation actions.</dd>
+          <dt><strong>Unity / Unreal Engine</strong></dt><dd>An FBX with available rig and clips plus textures and import aids for the selected engine. Unreal uses packed occlusion, roughness and metallic maps and a DirectX normal map. Configure materials and animation controls in the destination project.</dd>
+          <dt><strong>3D printing</strong></dt><dd>Exports the prepared print copy with a millimetre-scale STL and its report.</dd>
+          <dt><strong>Collection archive</strong></dt><dd>Transfer model files, source images, recipes and metadata together. Restore the archive into a new collection on the receiving installation.</dd>
+        </dl>
+      </section>
+
+      <section id="faq" aria-labelledby="faq-title">
+        <h2 id="faq-title">Common questions</h2>
+        <details><summary>Why is a profile missing or unavailable?</summary><p>Open <strong>Components</strong> and read the reason shown for the selected profile. Some recipes need optional generation or finishing components. On Server, the host administrator manages components, account approval, storage and credits. Workshop can import and display a GLB even on a host without generation installed.</p></details>
+        <details><summary>Do I need separate multiview images to use UltraTex?</summary><p>UltraTex can synthesise material views from the front reference. The additional images required by a multiview geometry profile guide reconstruction. Follow the input slots of the profile you chose.</p></details>
+        <details><summary>Why is a generation-graph preview blank?</summary><p>Open the graph for the selected job and check whether it reached that operator. A crop can appear before the mesh, and the atlas appears after baking. Earlier jobs and some profile stages have fewer stored previews. For a failed run, the log identifies the last stage reached.</p></details>
+        <details><summary>The geometry looks right but the texture looks soft. Where should I look?</summary><p>Compare the coloured front, the aligned reference, the generated albedo views and the final atlas. A blurry reference limits the available colour detail. A small or stretched UV island also gets few texture pixels. Use <strong>Textures &amp; UV</strong> to locate the affected surface before changing atlas size.</p></details>
+        <details><summary>How can I compare two recipes fairly?</summary><p>Keep subject, views, framing, height and seed fixed. Change one setting, generate a linked variant and use <strong>Compare</strong> at the same camera angle. Check both clay and textured views, the measured triangle count and the defects that matter for your intended use.</p></details>
+        <p><a href="#contents-title">Back to contents</a> · <a href="/developers">API and MCP documentation</a> · <a href="/">Return to Studio</a></p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

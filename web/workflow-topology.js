@@ -60,16 +60,121 @@ const gameMulti = {
     ['reference','375','image']],
 };
 
+const turnaround = {
+  columns: [
+    ['reference','12','44'], ['turn-cameras','turn-checkpoint','turn-structure'],
+    ['turn-low','turn-upsample','turn-high','pixal'], ['41','11','14'], ['20','42','22','23'],
+    ['25','hd-ultratex','export'],
+  ],
+  stages: {
+    'turn-cameras': {title: '4 views · 90° orbit · 20° FOV', type: 'reference'},
+    'turn-checkpoint': {title: 'Pixal3D multiview · INT8', type: 'geometry'},
+    'turn-structure': {title: 'Sparse structure · 12 Euler steps', type: 'geometry'},
+    'turn-low': {title: 'Shape at 512 · 20 Euler steps', type: 'geometry'},
+    'turn-upsample': {title: 'Upsample shape · 512 → 1536', type: 'geometry'},
+    'turn-high': {title: 'Shape at 1536 · 12 Euler steps', type: 'geometry'},
+    pixal: {title: 'Decode 1536 surface', type: 'mesh'},
+    'hd-ultratex': detail.stages['hd-ultratex'],
+  },
+  links: [
+    ['reference','12','image'], ['reference','turn-cameras','image'], ['turn-cameras','turn-structure','condition'],
+    ['turn-checkpoint','turn-structure','model'], ['turn-checkpoint','turn-low','model'], ['turn-checkpoint','turn-high','model'],
+    ['turn-structure','turn-low','latent'], ['turn-low','turn-upsample','latent'],
+    ['turn-upsample','turn-high','latent'], ['turn-high','pixal','latent'], ['pixal','41','mesh'],
+    ...detail.links.filter(([from,to]) => !['reference','pixal','17'].includes(from) && !['pixal','17'].includes(to)
+      && !(from === '25' && to === 'export')),
+    ['reference','hd-ultratex','image'],
+  ],
+};
+
 const endpoints = {
   reference: {title: 'Reference image', type: 'reference'},
   export: {title: 'Model GLB', type: 'output'},
 };
 
-export function workflowTopology(stages, recipe = stages.some(stage => stage.id === '316' && stage.multiview_only) ? gameMulti : stages.some(stage => stage.id === '316') ? game : detail) {
+// The retired native recipe is still readable on its saved jobs. Values come from the job.
+const archivedGameStages = {
+  "316": "Geometry engine",
+  "312": "Reference crop",
+  "193": "Background model (geometry)",
+  "15": "Image encoder",
+  "55": "Camera model",
+  "56": "Camera estimation",
+  "242": "Field of view",
+  "3": "Sparse structure sampling",
+  "108": "Structure timestep shift",
+  "125": "Structure guidance rescale",
+  "87": "Initial structure",
+  "119": "Structure decoding",
+  "18": "Shape sampling · first pass",
+  "126": "Shape guidance rescale",
+  "199": "Guidance override · first pass",
+  "23": "Shape sampling · second pass",
+  "94": "Shape upsampling",
+  "279": "Guidance override · second pass",
+  "40": "TRELLIS.2 checkpoint",
+  "319": "Pixal3D checkpoint",
+  "117": "Geometry decoder",
+  "325": "QuadDC reconstruction",
+  "327": "WTiVo surface closure",
+  "328": "Dense donor reduction",
+  "335": "Game mesh reduction",
+  "337": "UV unwrapping",
+  "338": "Smooth normals",
+  "341": "Normal and material bake",
+  "342": "Texture-safe weld",
+  "368": "Background model (texture)",
+  "354": "UltraTex diffusion model",
+  "355": "UltraTex VAE",
+  "356": "UltraTex text encoder",
+  "357": "UltraTex positive prompt",
+  "376": "UltraTex negative prompt",
+  "374": "Texture UVs",
+  "375": "Texture reference alignment",
+  "358": "UltraTex albedo views",
+  "364": "UltraTex metallic and roughness views",
+  "377": "Texture atlas bake",
+  "384": "Material assembly",
+  "387": "Texture memory and tiling",
+};
+function archivedGameWorkflow(settings) {
+  const values = settings.workflow_options || {};
+  const advanced = Object.entries(archivedGameStages).map(([id,title]) => ({
+    id,title,fields:Object.keys(values[id] || {}).map(name=>({name,label:name.replaceAll('_',' ')})),
+  }));
+  return {advanced,topology:game,available:false};
+}
+
+// Saved native jobs predate the separate ComfyUI profile IDs. Their settings
+// and previews still refer to the topology shipped with the native worker.
+export function recordedWorkflow(workflow, settings) {
+  if (!workflow && settings?.workflow_id === 'game_asset_native') workflow = archivedGameWorkflow(settings);
+  if (!workflow || settings?.view_mode !== 'multi') return workflow;
+  if (settings.workflow_id === 'game_asset_native') {
+    const advanced = workflow.advanced.filter(stage => gameMultiNodes.has(stage.id))
+      .map(stage => stage.id === '316' ? {...stage, multiview_only:true} : stage);
+    return {...workflow, advanced, topology:gameMulti};
+  }
+  if (settings.workflow_id === 'high_detail_native' && settings.pixal3d_recipe === 'turnaround_1536_v1') {
+    return {...workflow, topology:turnaround, advanced:workflow.advanced.filter(stage=>stage.id!=='17').map(stage =>
+      stage.id === '44' ? {...stage, pixal3d_recipe:settings.pixal3d_recipe} : stage)};
+  }
+  return workflow;
+}
+
+export function workflowTopology(stages, recipe) {
+  if (!recipe) {
+    const gameSwitch = stages.find(stage => stage.id === '316');
+    const pixalRecipe = stages.find(stage => stage.id === '44')?.pixal3d_recipe;
+    recipe = pixalRecipe === 'turnaround_1536_v1' ? turnaround : gameSwitch?.multiview_only ? gameMulti : gameSwitch ? game : detail;
+  }
   const placed = new Set(recipe.columns.flat());
   const nodes = new Map(Object.entries({...Object.fromEntries(Object.entries(endpoints).filter(([id]) => placed.has(id))),
     ...recipe.stages}).map(([id, node]) => [id, {id, ...node}]));
-  for (const stage of stages) nodes.set(stage.id, stage);
+  for (const stage of stages) {
+    if (recipe === turnaround && stage.id === '17') continue;
+    nodes.set(stage.id, stage);
+  }
   const columns = recipe.columns.map(column => column.filter(id => nodes.has(id)));
   const remainder = [...nodes.keys()].filter(id => !placed.has(id));
   if (remainder.length) columns.push(remainder);

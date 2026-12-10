@@ -520,6 +520,28 @@ dialog p, .studio-dialog .field, .studio-dialog-head p { color: var(--control-mu
 .workflow-graph-header > div:first-child { flex: 1 1 160px; min-width: 0; }
 .workflow-graph-header p { margin: 4px 0 0; color: var(--control-muted); overflow-wrap: anywhere; }
 .workflow-graph-overview { background: var(--panel-card); }
+/* Published workflows use the same Studio cards, pan/zoom viewport and live editors. */
+.workflow-graph-flow[hidden], .workflow-graph-loading[hidden] { display: none; }
+.workflow-graph-loading { padding: 14px 20px; color: var(--control-muted); }
+.workflow-graph-complete, .workflow-graph-panel[data-monitor] .workflow-graph-complete { align-items: flex-start; }
+.workflow-graph-source-section { position: relative; flex: none; pointer-events: none; }
+.workflow-graph-section-name, .workflow-graph-group-name { margin: 0; color: var(--control-muted); font-weight: 600; }
+.workflow-graph-section-name { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; font-size: 13px; }
+.workflow-source-download { color: var(--control-muted); font-size: 10px; text-decoration: underline; pointer-events: auto; }
+.workflow-graph-source-columns { display: flex; align-items: flex-start; gap: 72px; }
+.workflow-graph-source-columns .workflow-graph-lane { align-content: start; width: 224px; }
+.workflow-graph-source-columns .workflow-graph-node { pointer-events: auto; }
+.workflow-graph-group-name { font-size: 11px; margin-bottom: -12px; overflow-wrap: anywhere; }
+.workflow-graph-group-jump { margin-inline-start: auto; width: auto; max-width: min(230px,48%); min-width: 7em; }
+.workflow-graph-lines path[data-kind="studio-handoff"] { stroke-dasharray: 6 4; }
+.workflow-graph-lines path[data-kind="subgraph-boundary"] { stroke-dasharray: 3 3; }
+.workflow-graph-complete .workflow-graph-node > .option-help-heading { margin: 0; padding: 8px 10px 0; color: var(--control-muted); font-weight: 600; }
+.workflow-graph-complete .workflow-saved-values[data-direction] dt { position: relative; }
+.workflow-saved-values[data-direction] dt > [data-slot] { position: absolute; top: .4em; width: 7px; height: 7px; border-radius: 50%; }
+.workflow-saved-values[data-direction] [data-slot].connected { background: var(--node-color); }
+.workflow-saved-values[data-direction=input] [data-slot] { left: -14px; }
+.workflow-saved-values[data-direction=output] [data-slot] { right: -14px; }
+.workflow-graph-source-section a:focus-visible { outline: 2px solid var(--accent); }
 .workflow-graph-phases {
   display: flex;
   flex-wrap: wrap;

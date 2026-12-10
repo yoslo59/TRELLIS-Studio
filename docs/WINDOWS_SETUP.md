@@ -207,8 +207,7 @@ mesh finishing and UltraTex runtimes, downloads verified model weights and
 configures the installation. It requires an eligible NVIDIA GPU with CUDA
 capability 8.6 or 8.9 and at least 12,000 MiB of VRAM. Start with at least
 75 GiB free for a fresh TRELLIS.2 installation with both native workflows.
-Review the disk check on **Check this PC** before continuing. ComfyUI is
-unnecessary for these workflows.
+Review the disk check on **Check this PC** before continuing.
 The Setup page links to the FLUX.2 model terms and the non-commercial MeshLib
 license for the bundled geometry recipe.
 
@@ -218,6 +217,14 @@ files. To resume a download or retry a verification, open **Repair or resume
 components** from the Start menu. Consult `logs/component-setup.log` for the
 failed stage. See [Native profiles](NATIVE_PROFILES.md) for storage and advanced
 configuration.
+
+The PixelArtistry profiles use the managed ComfyUI installation shared with
+Hi3D. For the two **Pixal3D Multi-view** profiles, install Pixal3D, Hi3D and
+**High Detail and Game Asset**. The High Detail variant uses the original
+GGUF refinement nodes. The Game Asset variant and **Character Part** use
+WTiVo and Blender for mesh finishing. **High Detail · Pixal3D Four-view turnaround**
+uses Pixal3D and Hi3D's UltraTex components. Studio lists the installed
+profiles and reports any missing components in the profile selector.
 
 ## Download certificate errors
 
@@ -291,5 +298,7 @@ that SmartScreen will immediately recognise a newly distributed binary.
 ### Hi3D generation and Blender
 
 **Hi3D generation** installs the isolated CUDA 13 engine used by Hi3D 1024 and 1536, plus the experimental Low Poly graph. It is not the older optional Hi3D Detail Refinement component. No separate ComfyUI application, server or Git installation is required. Review the model terms before selecting it. First Setup tests the selected GPU, then checks the model inventory and validates the graphs. See the [component detail and terms](COMFY_HI3D.md).
+
+**Direct3D V3** prepares Max Detail, Multiview, Low Poly and Low VRAM with one optional installation. Low Poly targets 20,000 triangles. Low VRAM reduces the refinement memory budget to 75,000 tokens. The upstream 8 GB result used a software limit on a 16 GB GPU. Setup checks the selected Windows x64 NVIDIA GPU and shows the DINOv3 and FLUX.2 Klein 9B agreements. It verifies existing files under `models` before preparing missing components. To resume an interrupted installation, choose Direct3D V3 in **Repair or resume components**. [Direct3D requirements and profiles](DIRECT3D_V3.md)
 
 On the hardware page, interactive Setup reuses your Blender executable or downloads a verified private Blender if missing. On systems missing it, Setup can also retrieve Microsoft’s signed Visual C++ x64 runtime; Windows may ask for administrator approval. Blender is needed for Hi3D Low Poly and some mesh/export tools; it is not required for dense Hi3D. A new Workshop-only installation is still supported. Silent installs do not accept model terms or select new optional components. On upgrade, select the components you want in the Setup window; your existing project data, compatible weights and historical recipes are retained.

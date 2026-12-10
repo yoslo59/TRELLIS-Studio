@@ -5,6 +5,27 @@ import {generationVisuals} from '../web/workflow-visuals.js';
 const nativeJob = extra => ({id:'saved-job', state:'running', progress:42,
   settings:{workflow_id:'high_detail_native', view_mode:'single'}, ...extra});
 
+test('turnaround shows four prepared cameras and the real decode and finishing previews', () => {
+  const views = ['front','left','back','right'].map((role, i) => ({role,azimuth:[0,90,180,-90][i]}));
+  const visuals = generationVisuals(nativeJob({
+    settings:{workflow_id:'high_detail_native',view_mode:'multi',pixal3d_recipe:'turnaround_1536_v1',views},
+    workflow_previews:[
+      {stage:'pixal',file:'workflow-geometry.png',label:'Decoded surface'},
+      {stage:'12',file:'workflow-reference-conditioning.png',label:'Refinement model input'},
+      {stage:'hd-ultratex',file:'workflow-base-color.png',label:'Baked atlas'},
+    ],
+  }));
+  assert.deepEqual(visuals.reference.groups.map(group=>group.label), ['Original']);
+  const prepared = visuals['turn-cameras'].groups[0].images;
+  assert.equal(prepared.length,4);
+  assert.equal(prepared[1].label,'Left · 90°');
+  assert.match(prepared[3].url,/prepared-right\.png$/);
+  assert.match(visuals.pixal.groups[0].images[0].url,/workflow-geometry\.png$/);
+  assert.match(visuals['12'].groups[0].images[0].url,/workflow-reference-conditioning\.png$/);
+  assert.match(visuals['hd-ultratex'].groups[0].images[0].url,/workflow-base-color\.png$/);
+  assert.equal(visuals['turn-high'],undefined);
+});
+
 test('native High Detail exposes the exact saved foreground and model input beside the original', () => {
   const visuals=generationVisuals(nativeJob({workflow_previews:[
     {stage:'reference', file:'workflow-reference-cutout.png', group:'Foreground cutout', label:'Foreground cutout'},

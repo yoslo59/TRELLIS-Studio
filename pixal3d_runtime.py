@@ -15,6 +15,7 @@ VIEW_FILES = {
 }
 CAMERA_RADIUS = 3.1192
 CAMERA_FOV = math.radians(20)
+TURNAROUND_RECIPE = 'turnaround_1536_v1'
 FACE_SETUP_HINT = "Run Install Pixal3D.cmd --face-only to enable face reprojection."
 SINGLE_IMAGE_SETUP_HINT = "Run Install Pixal3D.cmd --single-image to enable single-image Pixal3D."
 SINGLE_IMAGE_MARKER = 'single-image-verified.json'
@@ -134,6 +135,35 @@ def validate_views(views):
     if 'front' not in indexed:
         raise ValueError('The front view is required.')
     return [indexed[role] for role in VIEW_FILES if role in indexed]
+
+
+def turnaround_resolution(recipe):
+    if recipe is None:
+        return 1024
+    if recipe != TURNAROUND_RECIPE:
+        raise ValueError('Unknown Pixal3D multi-view sampling recipe.')
+    return 1536
+
+
+def turnaround_description(resolution, target_faces, texture_size):
+    return (f'Four orthogonal references guide Pixal3D at {resolution} with a 20° field of view. '
+            f'High Detail targets {target_faces:,} triangles. UltraTex bakes {texture_size // 1024}K '
+            'materials from the front reference.')
+
+
+def validate_turnaround_views(views):
+    expected = {'front': 0, 'left': 90, 'back': 180, 'right': -90}
+    actual = {view['role']: view['azimuth'] for view in validate_views(views)}
+    if actual != expected:
+        raise ValueError('Turnaround needs four matching front, left, back and right views at 90-degree intervals.')
+
+
+def validate_turnaround_profile(recipe, workflow_id, options, multiview):
+    turnaround_resolution(recipe)
+    if recipe is not None and not (workflow_id == 'high_detail_native' and multiview
+                                   and options['44']['geometry_backend'] == 'pixal3d'
+                                   and options['25']['texture_method'] == 'ultratex'):
+        raise ValueError('Turnaround requires High Detail with Pixal3D multi-view geometry and UltraTex.')
 
 
 def camera_matrix(azimuth):

@@ -515,13 +515,15 @@ def _child(task_path):
     task, work = _read(task_path), task_path.parent
     _adapt_vision_paths(task['prompt'])
     comfy_directory = Path(task['runtime']['comfy'])
+    headless_web = work / 'headless-web'
+    headless_web.mkdir(exist_ok=True)
     sys.path.insert(0, str(comfy_directory))
     sys.argv = [str(comfy_directory / 'main.py'), '--base-directory', str(work),
         '--input-directory', str(work / 'input'), '--output-directory', str(work / 'output'),
         '--temp-directory', str(work / 'temp'), '--user-directory', str(work / 'user'),
         '--extra-model-paths-config', task['runtime']['model_paths'],
         '--reserve-vram', '3.0', '--fast-disk', '--cache-ram', '8', '8',
-        '--disable-auto-launch', '--offline', '--disable-all-custom-nodes',
+        '--disable-auto-launch', '--offline', '--front-end-root', str(headless_web), '--disable-all-custom-nodes',
         '--whitelist-custom-nodes', *task['runtime'].get('nodes', [key for key in PINS if key != 'comfy'])]
     import comfyui_version
     if comfyui_version.__version__ != COMFY_VERSION:

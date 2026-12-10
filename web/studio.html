@@ -13,8 +13,8 @@
 <script type="module" src="/web/release-notification.js?v=1"></script>
 <link rel="stylesheet" href="/web/rig-refinement.css?v=3">
 <link rel="stylesheet" href="/web/animation-studio.css?v=creature-fish-insect"><link rel="stylesheet" href="/web/details.css?v=studio-visual-refresh"><link rel="stylesheet" href="/web/studio-tools.css?v=hd-character-inputs-1"><link rel="stylesheet" href="/web/lighting.css?v=studio-timing"><link rel="stylesheet" href="/web/workbench.css?v=board-retexture"><link rel="stylesheet" href="/web/face-refine.css?v=face-refine"><link rel="stylesheet" href="/web/personal-animation.css?v=creature-presets"><link rel="stylesheet" href="/web/texture-projection.css?v=3.9.0">
-<link rel="stylesheet" href="/web/studio-panels.css?v=hd-character-inputs-1">
-<link rel="stylesheet" href="/web/studio-shell.css?v=local-goal-polish">
+<link rel="stylesheet" href="/web/studio-panels.css?v=studio-full-graph-1">
+<link rel="stylesheet" href="/web/studio-shell.css?v=studio-guide-1">
 <link rel="stylesheet" href="/web/reference-retexture.css?v=local-retexture-polish">
 <link rel="stylesheet" href="/web/sculpt-workshop.css?v=sculpt-selective-1">
 <link rel="stylesheet" href="/web/components.css?v=1">
@@ -47,6 +47,7 @@
   <button id="openLibrary" aria-pressed="false" class="rail-button"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#grid"/></svg><span class="nav-text">Collection</span><b id="count">0</b></button>
   <button id="terrainTab" aria-pressed="false" class="rail-button"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#terrain"/></svg><span class="nav-text">Terrain</span></button>
   <button id="rigTab" aria-pressed="false" class="rail-button"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#motion"/></svg><span class="nav-text">Animate</span></button>
+  <a id="openStudioGuide" class="rail-button studio-guide-link" href="/web/studio-guide.html" target="_blank" rel="noopener" title="Open the Studio user guide in a new tab"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#bookmark"/></svg><span class="nav-text">User guide</span></a>
   <div class="rail-bottom"><span class="local-badge">● 100 % local</span><small>Your images and models<br>stay on this computer.</small><span id="hardware">Local compute</span></div>
 </nav>
 <aside class="creation" id="creationPanel">
@@ -54,7 +55,7 @@
 <form id="form">
 <p class="creation-intro">Create a 3D model from a reference image.</p>
 <details class="create-goal-guide"><summary><span>Start with a goal</span><small>Optional</small><svg class="ui-icon create-goal-chevron" aria-hidden="true"><use href="/web/icons.svg#chevron-right"/></svg></summary><div id="createGoalGuide"></div></details>
-<input id="parentId" name="parent_id" type="hidden" value=""><input id="preset" name="preset" type="hidden" value="game_d"><input id="profileId" name="profile_id" type="hidden" value="game_d">
+<input id="parentId" name="parent_id" type="hidden" value=""><input id="preset" name="preset" type="hidden" value=""><input id="profileId" name="profile_id" type="hidden" value="">
 <section class="reference-card creation-step" aria-labelledby="referenceTitle">
 <div class="creation-step-header">
   <h2 id="referenceTitle"><span class="creation-step-number" aria-hidden="true">1</span> Source Image</h2>
@@ -68,8 +69,18 @@
   <button id="cropReference" type="button" class="reference-crop-entry" aria-label="Crop reference" title="Crop reference" hidden disabled><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v15h15M3 6h15v15M10 14 21 3"/></svg></button>
   <button type="button" class="reference-slot-remove" aria-label="Remove main reference" title="Remove main reference" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#close"/></svg></button>
 </div>
+<fieldset id="directClayField" class="mode-fields" hidden disabled>
+  <legend class="sr-only">Clay geometry reference</legend>
+  <div class="reference-slot reference-slot-extra" data-reference-slot="clay">
+    <label class="reference-slot-picker"><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Add clay geometry reference"><img alt="Clay geometry reference" hidden><span class="reference-slot-placeholder" data-slot-prompt><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#camera"/></svg></span><strong>Clay reference</strong></label>
+    <button type="button" class="reference-slot-remove" aria-label="Remove clay reference" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#close"/></svg></button>
+  </div>
+</fieldset>
+<p id="directInputHint" class="hint" aria-live="polite" hidden></p>
 <fieldset id="supplementalViews" class="mode-fields" hidden disabled>
     <legend class="sr-only">Additional references</legend>
+    <button id="pickTurnaroundSheet" type="button" class="secondary">Import four-view sheet</button>
+    <input id="turnaroundSheetFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
     <div class="multiview-slots">
       <div class="reference-slot reference-slot-extra" data-reference-slot="left">
         <label class="reference-slot-picker"><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Add left reference"><img alt="Left reference preview" hidden><span class="reference-slot-placeholder" data-slot-prompt><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#camera"/></svg></span><strong>Left</strong></label>
@@ -181,7 +192,7 @@
   <label id="keepFinishingSourceField" class="check"><input id="keepFinishingSource" name="keep_finishing_source" type="checkbox" value="true"><span>Keep source for finishing variants</span></label>
   <p id="finishingSourceHelp" class="hint">Stores the decoded geometry and materials so finishing can be repeated.</p>
   <fieldset id="generationSampling" class="mode-fields">
-    <label class="field">Base preset<select id="profileBase"><option value="high_detail">High Detail (Props)</option><option value="figure_master">Figure Master</option></select></label>
+    <label class="field">Base preset<select id="profileBase"></select></label>
     <div id="advancedControls"></div>
     <div id="detailTexturingField" class="detail-texturing-field" hidden>
       <label class="check option-boolean"><input id="retextureAfterRefinement" type="checkbox" aria-describedby="detailTexturingStatus"><span>Retexture after Hi3D</span></label>
@@ -429,7 +440,7 @@
 </dialog>
 <dialog id="imageDialog"><button class="dialog-close" id="closeImage">Close ×</button><img id="largeImage" alt="Full-size texture or UV layout"></dialog>
 <footer><span>TRELLIS STUDIO</span><span>Reference → generation → review → Blender</span><span>UV & PBR · local compute</span></footer>
-<script type="module" src="/web/studio.js?v=hi3d-create-default-2"></script><script type="module" src="/web/validation-en.js?v=3.4.0"></script>
+<script type="module" src="/web/studio.js?v=english-user-guide-1"></script><script type="module" src="/web/validation-en.js?v=3.4.0"></script>
 <div id="refinishDialog" class="refinish-popover" popover="auto" role="dialog" aria-labelledby="refinishTitle">
 <form id="refinishForm">
   <header class="refinish-head">

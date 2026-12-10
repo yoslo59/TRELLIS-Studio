@@ -137,6 +137,8 @@ function Invoke-GuidedSetup {
         [switch]$SkipHi3d,
         [switch]$AcceptComfyHi3dModelLicenses,
         [switch]$SkipComfyHi3d,
+        [switch]$AcceptDirect3dModelLicenses,
+        [switch]$SkipDirect3d,
         [switch]$SkipStandardAnimations,
         [switch]$AcceptMultiviewTextureModelLicenses,
         [switch]$SkipMultiviewTexture,
@@ -150,7 +152,7 @@ function Invoke-GuidedSetup {
     $env:UV_LINK_MODE='copy'
     $env:UV_NO_CACHE='1'
     . (Join-Path $PSScriptRoot 'Setup-Preflight.ps1')
-    $setupOrder=@('workshop','blender','animations','trellis','topos','native-workflows','pixal3d','hi3d','comfy-hi3d','multiview-texture','ultratex','unirig','kimodo','unimate')
+    $setupOrder=@('workshop','blender','animations','trellis','topos','native-workflows','pixal3d','hi3d','comfy-hi3d','direct3d','multiview-texture','ultratex','unirig','kimodo','unimate')
     $setupStatePath=Join-Path $InstallRoot 'config\component-install.json'
     $setupState=Read-GuidedSetupJson $setupStatePath
     if ($setupState.Count -and $setupState.schema -ne 1) { throw 'Unsupported component setup receipt. Existing settings were preserved.' }
@@ -190,6 +192,10 @@ function Invoke-GuidedSetup {
     if ($SkipHi3d) {
         $requested=@($requested | Where-Object { $_ -ne 'hi3d' })
         $setupState.requested=@($setupState.requested | Where-Object { $_ -ne 'hi3d' })
+    }
+    if ($SkipDirect3d) {
+        $requested=@($requested | Where-Object { $_ -ne 'direct3d' })
+        $setupState.requested=@($setupState.requested | Where-Object { $_ -ne 'direct3d' })
     }
     if ($SkipMultiviewTexture) {
         $requested=@($requested | Where-Object { $_ -ne 'multiview-texture' })
@@ -404,6 +410,39 @@ function Invoke-GuidedSetup {
         Invoke-GuidedComponent 'comfy-hi3d' {Install-GuidedVcRuntime $InstallRoot; Invoke-GuidedSetupCommand $nativePython $comfyArgs} {
             Invoke-GuidedSetupCommand $nativePython ($comfyArgs+@('--verify-only'))
         } $comfyReason
+    }
+    if ('direct3d' -in $selected) {
+        $directReason=if ($probe.Direct3D.Supported) {''} else {$probe.Direct3D.Status}
+        try {
+            $terms=Get-SetupDirectTerms
+            foreach ($item in $terms.Values) {
+                $file=Join-Path $InstallRoot $item.Path
+                if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -cne $item.Hash) {
+                    throw 'Direct3D model terms differ from the Setup manifest.'
+                }
+            }
+            $needConsent=-not (Test-SetupDirectConsent $setupState.licenses $terms)
+            if ($ReviewLicenses -and -not $directReason -and $needConsent) {
+                Write-Host "DINOv3 model agreement: $(Join-Path $InstallRoot $terms.direct3d_dino.Path)"
+                Write-Host "FLUX.2 Klein 9B non-commercial terms: $(Join-Path $InstallRoot $terms.direct3d_flux.Path)"
+                $AcceptDirect3dModelLicenses=Read-GuidedConsent 'Read both agreements and type ACCEPT to install Direct3D V3'
+            }
+            if ($AcceptDirect3dModelLicenses -and -not $directReason) {
+                $setupState.licenses.dinov3=$terms.direct3d_dino.Hash
+                $setupState.licenses.ultratex=$terms.direct3d_flux.Hash
+                Save-GuidedSetupJson $setupStatePath $setupState
+            } elseif ($needConsent -and -not $directReason) {
+                $directReason='Review the DINOv3 and FLUX.2 Klein 9B terms before installing Direct3D V3.'
+            }
+        } catch { $directReason=$_.Exception.Message }
+        $directArgs=@('-I','-B','-u',(Join-Path $InstallRoot 'installer\install_direct3d.py'),'--root',$InstallRoot,'--accept-model-terms')
+        $priorCuda=$env:CUDA_VISIBLE_DEVICES
+        try {
+            if ($probe.Gpu.Uuid) { $env:CUDA_VISIBLE_DEVICES=$probe.Gpu.Uuid }
+            Invoke-GuidedComponent 'direct3d' {Install-GuidedVcRuntime $InstallRoot; Invoke-GuidedSetupCommand $nativePython $directArgs} {
+                Invoke-GuidedSetupCommand $nativePython ($directArgs+@('--verify-only'))
+            } $directReason
+        } finally { $env:CUDA_VISIBLE_DEVICES=$priorCuda }
     }
     if ('multiview-texture' -in $selected) {
         $textureReason=if ($probe.MultiviewTexture.Supported) {''} else {$probe.MultiviewTexture.Status}

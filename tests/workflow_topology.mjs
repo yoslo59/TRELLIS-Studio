@@ -15,7 +15,8 @@ test('Game Asset multi-view graph connects Pixal3D directly to native finishing 
   assert.ok(graph.links.some(([from,to])=>from==='reference'&&to==='pixal'));
   assert.ok(graph.links.some(([from,to])=>from==='pixal'&&to==='325'));
   assert.ok(graph.links.some(([from,to])=>from==='342'&&to==='384'));
-  assert.deepEqual(generationVisualStages({workflow_id:'game_asset_native',view_mode:'multi'}),['reference','export','pixal']);
+  assert.deepEqual(generationVisualStages({workflow_id:'game_asset_native',view_mode:'multi'}),
+    ['reference','export','pixal','335','337','341','375','358','364','377']);
 });
 
 for (const profile of ['game_asset_native', 'high_detail_native']) {

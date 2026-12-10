@@ -179,6 +179,8 @@ def texture_mesh(source, image, mask, output, work, progress=None, *, options=No
 
 def run_profile(image_path, output_path, job_dir, options=None, progress=None, *, pixal_multiview=None):
     from generation_geometry import record as record_geometry
+    from workflow_previews import BASE_COLOR_FILE, GEOMETRY_FILE, baked_color_atlas, decoded_surface, save_preview
+    from native_game_previews import publish_finish_stage
     from native_workflow_options import geometry_backend, settings
     import numpy as np
 
@@ -197,6 +199,7 @@ def run_profile(image_path, output_path, job_dir, options=None, progress=None, *
                 reference, options, lambda label, percent: progress(label, int(percent * 0.68)),
                 backend=backend, job_dir=scratch, texture_mask=mask,
             )
+            save_preview(work, GEOMETRY_FILE, decoded_surface, vertices, faces)
         else:
             from native_workflow_options import validate_multiview_options
             validate_multiview_options('game_asset_native', options)
@@ -217,9 +220,13 @@ def run_profile(image_path, output_path, job_dir, options=None, progress=None, *
         normal_mesh, finish = finish_geometry(raw_mesh, scratch / 'finishing',
                                               lambda label: progress(label, next(milestones, 81)), options=options,
                                               quad_progress=lambda label: progress(label, quad_percent),
-                                              wtivo_progress=lambda label: progress(label, wtivo_percent))
+                                              wtivo_progress=lambda label: progress(label, wtivo_percent),
+                                              preview_job=work)
+        if options['341']['bake_normal_detail']:
+            publish_finish_stage(work, scratch / 'finishing', 'normal')
         texture = texture_mesh(normal_mesh, reference, mask, output, scratch / 'texture',
-                               lambda label: progress(label, 84), options=options)
+                               lambda label: progress(label, 84), options=options, preview_job=work)
+        save_preview(work, BASE_COLOR_FILE, baked_color_atlas, output)
     name = 'PiXal3D' if backend == 'pixal3d' else 'TRELLIS.2'
     result = dict(engine=name, geometry_backend=backend, texture_method='ultratex',
                 decoded_triangles=geometry_triangles, finishing=finish, texture=texture,

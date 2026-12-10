@@ -27,8 +27,8 @@ browser session and require the appropriate role. [Server setup](SERVER.md)
 ## Request lifecycle
 
 1. Upload a source with multipart `POST /uploads`, field `file`.
-2. Optionally call `/references/preview`. Submit JSON to `/generations` or
-   `/imports`, using the returned `id` as `upload_id`.
+2. For images, choose an explicit `profile_id` from `/profiles` and submit the uploads to
+   `/generations` or `/generations/multiview`. For an uploaded model, pass the returned ID to `/imports`.
 3. Read `/jobs/{id}` until `state` is `done`, `error` or `cancelled`.
 4. Inspect diagnostics, refinish a saved master, or prepare a linked game, print,
    LOD or rig copy.
@@ -56,47 +56,42 @@ response.raise_for_status()
 source = response.json()["id"]
 
 response = session.post(base + "/generations", json={
-    "upload_id": source, "name": "Harbour prop", "profile_id": "game_d",
-    "height_m": 1.2, "seed": 42, "priority": 1
+    "upload_id": source, "name": "Harbour prop", "profile_id": "hi3d_comfy_1024",
+    "height_m": 1.2, "priority": 1
 })
 response.raise_for_status()
 job = response.json()["id"]
 print(session.get(base + "/jobs/" + job).json())
 ```
 
-`game_d` is **Game - Default**, the protected D recipe. `high_detail` is the
-high-poly alternative. Read `/profiles` for the exact recipes and custom IDs.
-Object height and seed belong to the job, not the saved profile. Supported JSON
-overrides are documented in the `Generation` schema; unknown fields are rejected.
+Pass an explicit `profile_id` for every single-image and multiview generation. Read `GET /profiles` for active built-ins and compatible personal recipes. The visual startup preference applies only to Create. Historical jobs retain their settings and outputs.
 
-## Generation methods and master finishing
+## Generation profiles and reference uploads
 
-Read `generation_methods` from `GET /status`. The single-image route
-`POST /generations` accepts `engine: "trellis2"` (the default) and
-`engine: "pixal3d_single"`. Pixal3D Single image estimates the input camera with
-MoGe-2, uses resolution 1024 and supports 1K or 2K atlases. It uses its own sampler
-settings. Read `generation_methods.pixal3d_single` for installation readiness.
-Pixal3D Multi-view uses `POST /generations/multiview` with the front and at least
-one additional image.
+Choose a profile from `GET /profiles` and check its workflow availability and inputs. Send one reference or the Direct3D colour/clay pair to `POST /generations`. Send front, side and back views to `POST /generations/multiview` as required by the selected profile. The profile determines its geometry and material engines.
 
-Use `profile_id: "dense_master"` and a top-level `master_finishing` field to
-finish a master in the generation job. `"studio_768"` selects Balanced
-Reconstruction and `"wtivo_1024"` selects Surface Closure. Read
-`create_master_finishing` in the status response for availability. The
-generation profile supplies the default budget of 1.2M triangles and a 2K
-atlas. Both methods accept the same generation budget fields, with geometry
-resolution 1024 or higher and a triangle ceiling of at most 3M. The
-generation returns one finished model and retains its decoded source for
-later comparison. The existing cached finishing route has its own defaults
-of up to 3M triangles and the largest supported atlas.
+The following built-in profiles use role-specific uploads. Read `GET /profiles`
+for local availability and editable workflow settings. Each row uses UltraTex.
 
-For Hi3D, use `master_finishing: "hi3d_512"` or `"hi3d_1024"` with
-`engine: "trellis2"` and `profile_id: "dense_master"`. The profile or
-`overrides.resolution` sets the TRELLIS.2 generation resolution. Both
-methods refine that native mesh using the prepared reference cutout. The
-method value selects the Hi3D refinement resolution. Read its capability
-entry in `create_master_finishing`.
-[Powered by Hi3D 1.0](http://hi3d.ai/) · [Runtime setup](HI3D.md)
+| Profile ID | Route | Reference uploads |
+| --- | --- | --- |
+| `direct3d_max_detail`, `direct3d_low_poly`, `direct3d_low_vram` | `POST /generations` | `upload_id` for the colored front view and `clay_upload_id` for the aligned clay render |
+| `direct3d_multiview`, `high_detail_pixal3d_turnaround` | `POST /generations/multiview` | `upload_id`, `left_upload_id`, `back_upload_id` and `right_upload_id` for four views at 90° |
+| `high_detail_pixal3d_multiview`, `game_asset_pixal3d_multiview` | `POST /generations/multiview` | `upload_id` plus one to three side or back uploads. Choose 40° or 90° for the sides. |
+| `game_asset_character_part` | `POST /generations` | `upload_id` for one isolated part |
+
+For the three paired Direct3D profiles, upload each image separately. Supply the colour image ID as `upload_id` and the matching matte-grey image ID as `clay_upload_id`. The user guide includes a downloadable example pair. [Colour and clay references](../web/studio-guide.html#clay-reference)
+
+Supply single-view stage overrides under `overrides.workflow_options`. The
+multi-view route accepts `workflow_options` at the top level. Studio records
+the original images by role for retry and for the generation graph. For Character
+Part, omitting `seed` preserves its three authored geometry seeds. An explicit
+global seed applies to all three unless a sampler has its own explicit seed in
+`overrides.workflow_options`.
+
+The Studio graph displays the full workflow in Studio columns, with the original groups, ports and connections. It includes optional source branches. Only fields exposed as editable for the selected profile can be supplied as workflow overrides. The job’s graph shows its running stage and actual previews as they become available.
+
+For a model with a retained finishing source, consult its finishing options and use the refinishing route for supported operations. [Finishing settings](WTIVO.md)
 
 ## Routes
 
@@ -104,7 +99,7 @@ entry in `create_master_finishing`.
 | --- | --- |
 | Studio | `GET /status`, `/profiles`, `/taxonomy`, `/animations`. Desktop also provides `/client-config`. |
 | Sources | `POST /uploads`, `/imports`, `/references/preview`, `/generations` |
-| Pixal3D multi-view | `POST /generations/multiview` with uploaded front and supplemental image IDs |
+| Multiview generation | `POST /generations/multiview` with uploaded front and supplemental image IDs |
 | Library | `GET /models`, `GET /jobs/{id}`, `PATCH /models/{id}/metadata`, `GET /models/{id}/files/{filename}`, `/models/{id}/presentation/{filename}` |
 | Queue | `GET/PATCH /queue`, `PATCH /queue/{id}`, `POST /queue/{id}/retry`, `POST /jobs/{id}/cancel` |
 | Preparation | `GET /models/{id}/diagnostics`, `/models/{id}/diagnostics/report`. `POST /models/{id}/lods`, `/game-copy`, `/print-copy`, `/refinish`. `GET/POST/PATCH /models/{id}/finishing-board`. |
@@ -267,8 +262,7 @@ the record to restorable trash. The explicitly named `/animation-copy` endpoint
 remains available for clients that deliberately request a separate version.
 
 `POST /models/{id}/versions` duplicates imported, rigged and printing models.
-For a generated variant, reuse its source image and stored recipe in `/generations`,
-with `overrides.parent_id` set to the original ID. This schedules a new computation.
+For a new generated variant, choose an active profile and submit its references. Set `overrides.parent_id` on a single-image generation or `parent_id` on a multiview generation to link the new result to its source. A historic job may use a retired recipe.
 
 ## Reusable generated animations
 
@@ -431,13 +425,11 @@ any supplemental views as `left_upload_id`, `back_upload_id` and `right_upload_i
 Each entry in `views` contains the role, source dimensions and three PNG data
 URLs, `original`, `cutout` and `framed`, at up to 240 × 240 pixels each.
 
-Pass the same `reference_edits` to `/generations` or
-`/generations/multiview` to apply the corrections to the job. Edits are keyed
+For a Pixal3D multiview profile, pass the same `reference_edits` to `/generations/multiview` to apply the corrections to the job. Edits are keyed
 by view role, for example `{"front":{"crop":[0.05,0.05,0.95,0.95]}}`. A
 crop is `[left, top, right, bottom]`. Optional `strokes` have a `mode`
 (`keep` or `erase`), a normalized `radius` and a list of normalized `[x, y]`
-points. For single-image generation, use `overrides.remove_bg` to match the
-preview setting. Previewing uses zero generation credits.
+points. For a profile with graph-based background removal, use the reference controls advertised by the selected profile. Previewing uses zero generation credits.
 
 ## Cached finishing and retry
 
@@ -452,10 +444,8 @@ preview setting. Previewing uses zero generation credits.
 - `{"hd_reconstruction":true}` creates a linked HD master from a compatible
   retained cache. It uses a 768 reconstruction grid, band 1, surface projection
   0, small-hole filling and no pre-decimation. The default triangle ceiling is
-  1,200,000. A decoded resolution of at least 768 is required. For a new Dense
-  Master generation, set `overrides.hd_reconstruction` in `/generations`, or
-  `hd_reconstruction` on the top-level `/generations/multiview` recipe. This
-  option and `repair_surface` are mutually exclusive. Reconstruction improves
+  1,200,000. A decoded resolution of at least 768 is required. Choose either this
+  finishing method or `repair_surface` for the variant. Reconstruction improves
   surface continuity on cracked meshes and can soften fine geometry.
 - `{"wtivo_reconstruction":true}` uses the optional [external WTiVo runtime](WTIVO.md)
   to reconstruct a cached 1024-or-higher source. Availability and the reason for
@@ -498,28 +488,19 @@ preview setting. Previewing uses zero generation credits.
   calculation, while a UV-ready donor restarts materials. Checkpoints are private
   to the library, consume disk quota and are removed after successful publication.
   Server uses the normal generation credit reservation/refund rules. A disk-quota
-  interruption can discard the checkpoint to reclaim space. Existing jobs without
-  a checkpoint and other workflows retain full retry, with an explicit reason.
+  interruption can discard the checkpoint to reclaim space. Jobs with an active recipe can request a full retry. Retired recipes remain in job history.
 
 ## Pixal3D multi-view generation
 
-The native `game_asset_pixal3d_multiview` profile is experimental and requires
-separate full-workflow GPU qualification. Submit it through
-`POST /generations/multiview` with two to four uploaded references. The extra
-views guide initial geometry at 1024; native Game Asset finishing is preserved
-and materials use the front reference. `workflow_options` can adjust active
-finishing/material stages. Changed single-image sampling or camera controls are
-rejected for this profile. `GET /profiles` reports availability and the reason
-when this combination has not been qualified.
+The built-in `game_asset_pixal3d_multiview` and `high_detail_pixal3d_multiview` profiles accept two to four matching images. **High Detail · Pixal3D Four-view turnaround** (`high_detail_pixal3d_turnaround`) requires all four cardinal views. These profiles run Pixal3D ComfyUI operators and finish with UltraTex. Use `GET /profiles` for component readiness, the editable graph and the current node IDs. The job records the workflow ID and the selected node settings.
 
-Use `GET /status` to inspect `generation_methods.pixal3d`. Upload the front and complementary images individually with `POST /uploads`, then submit their returned IDs with `POST /generations/multiview`.
+Use `GET /profiles` to inspect the readiness of the selected multiview workflow. Upload the front and complementary images individually with `POST /uploads`, then submit their returned IDs with `POST /generations/multiview`.
 
 - `upload_id` is the front image. Supply at least one of `left_upload_id`, `back_upload_id` and `right_upload_id`.
 - `side_angle` is 40 for three-quarter views or 90 for profiles. Left is positive azimuth, right is negative azimuth and back is 180°. Use the same full-body pose and framing.
-- Optional fields include `name`, `height_m`, `seed`, `triangles`, `texture_size` (1024 or 2048), `asset_type`, `parent_id`, `keep_finishing_source` and queue `priority`. Use `profile_id` from `/profiles`. The original `character_pixal` recipe remains the default for this endpoint. HD Master profiles can also select `master_finishing`.
-- Set `reproject_face` to `true` to transfer the visible face from the original front photo after generation. The default is `false`. Check `pixal3d.face_projection.ready` in `GET /status` before requesting it. Model results report the pass under `result.face_projection`, including a reason if skipped.
+- Common fields include `name`, `height_m`, `seed`, `asset_type`, `parent_id` and queue `priority`. Use a `profile_id` returned by `/profiles`. Select an active multiview profile explicitly.
 
-Select **High Detail · Pixal3D Multi-view** with `profile_id: "high_detail_pixal3d_multiview"`, or use the ID of a saved High Detail copy with Pixal3D geometry. The top-level `seed` controls the initial 1024 Pixal3D geometry. High Detail refinement and the default 2K UltraTex material pass use the front image. Optional `workflow_options` override individual native stage fields while retaining the profile's other settings. For example, `{"20":{"shape_steps":30}}` changes the geometry refinement step count. The native profile rejects top-level `triangles`, `texture_size`, `texture_method`, and `keep_finishing_source`, as well as `master_finishing`, `repair_surface`, `hd_reconstruction`, and `reproject_face` requests. Set native mesh and texture controls through `workflow_options`.
+For these ComfyUI profiles the top-level `seed` controls the initial geometry. Use `workflow_options` to change the editable fields advertised for the selected graph. Mesh targets and texture sizes belong to that graph. The original source images and camera roles are retained for retries.
 
 The response uses the usual job ID, state and status URL. Inspect the completed job's settings for the saved camera roles. The source views can be downloaded via the regular model files route. The optional runtime must be installed before submission.
 

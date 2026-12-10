@@ -17,7 +17,7 @@ from studio_workspace import read, write
 DIRECTORY = 'native-recovery'
 MAX_BYTES = 512 * 1024**2
 BINDING_FIELDS = ('workflow_id', 'workflow_options', 'workflow_input', 'preset', 'view_mode', 'views',
-                  'seed', 'settings_version', 'generation_options', 'reference_edits', 'height_m')
+                  'seed', 'settings_version', 'generation_options', 'reference_edits', 'height_m', 'pixal3d_recipe')
 
 
 def digest(path):

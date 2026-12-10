@@ -634,9 +634,25 @@ def generate_standalone_workflow():
 
     profile_id = settings['workflow_id']
     hi3d = profile_id in HI3D_COMFY_PROFILES
-    if profile_id not in STANDALONE_PROFILES and not hi3d:
+    import direct3d_candidates as direct3d
+    import pixelartistry_comfy as pixel_comfy
+    direct = profile_id in direct3d.PROFILES
+    pixel = profile_id in pixel_comfy.NAMES
+    if profile_id not in STANDALONE_PROFILES and not hi3d and not direct and not pixel:
         raise ValueError('Choose an available standalone generation profile.')
-    if hi3d:
+    if direct:
+        from direct3d_runtime import run_profile as run_direct3d
+
+        def run_profile(image, output, job, recipe, progress=None, **extra):
+            return run_direct3d(profile_id, image, output, job, progress=progress, workflow_options=recipe, **extra)
+    elif pixel:
+        engine = pixel_comfy.adapter(profile_id)
+
+        def run_profile(image, output, job, recipe, progress=None, **extra):
+            if profile_id == pixel_comfy.PART:
+                return engine.run_profile(image, output, job, progress=progress, root=ROOT, workflow_options=recipe)
+            return engine.run_profile(profile_id, image, output, job, recipe, progress=progress, **extra)
+    elif hi3d:
         from comfy_profiles import run_profile as run_comfy_profile
 
         def run_profile(image, output, job, recipe, progress=None, **extra):
@@ -650,7 +666,16 @@ def generate_standalone_workflow():
         from native_high_detail import run_profile
 
     mode = settings.get('view_mode', 'single')
-    if hi3d:
+    if direct:
+        if mode != ('multi' if profile_id == direct3d.MULTIVIEW else 'single'):
+            raise ValueError('The view mode does not match the Direct3D recipe.')
+        recipe = direct3d.settings(profile_id, saved=settings.get('workflow_options'))
+        summary = direct3d.summary(profile_id, recipe)
+    elif pixel:
+        pixel_comfy.require_mode(profile_id, mode)
+        recipe = engine.settings(profile_id, saved=settings.get('workflow_options'))
+        summary = engine.summary(profile_id, recipe)
+    elif hi3d:
         # Empty dictionaries from the original fixed-profile jobs hydrate to
         # the same baseline. The saved graph, not historical summary metadata,
         # is authoritative for edited and replayed jobs.
@@ -669,15 +694,31 @@ def generate_standalone_workflow():
         raise ValueError('The original workflow image is missing.')
 
     pipeline_inputs = {}
+    if direct:
+        from direct3d_inputs import original_files
+        names = original_files(profile_id, settings.get('direct3d_inputs'))
+        sources = {role: JOB / name for role, name in names.items()}
+        if sources['front'] != image_path or any(not p.is_file() or p.is_symlink() for p in sources.values()):
+            raise ValueError('Restore all original Direct3D reference images before retrying.')
+        pipeline_inputs['inputs'] = {role: path for role, path in sources.items() if role != 'front'}
     if settings.get('native_resume'):
         if profile_id != 'high_detail_native':
             raise ValueError('This native workflow does not support UV checkpoint recovery.')
         pipeline_inputs['resume'] = True
     result_seed = summary['seed']
-    if settings.get('view_mode') == 'multi':
+    if profile_id in pixel_comfy.MULTIVIEW:
+        from pixal3d_runtime import validate_views, validate_turnaround_views
+        views = validate_views(settings['views'])
+        if profile_id == pixel_comfy.TURNAROUND:
+            validate_turnaround_views(views)
+        result_seed = settings['seed']
+        pipeline_inputs.update(views=views, seed=result_seed, reference_edits=settings.get('reference_edits'))
+    elif settings.get('view_mode') == 'multi' and not direct:
         if profile_id not in STANDALONE_PROFILES or summary['geometry_backend'] != 'pixal3d':
             raise ValueError('This native workflow does not support multiple references.')
-        keys = ('views', 'seed', 'settings_version', 'generation_options', 'reference_edits')
+        from pixal3d_runtime import validate_turnaround_profile
+        validate_turnaround_profile(settings.get('pixal3d_recipe'), profile_id, recipe, True)
+        keys = ('views', 'seed', 'settings_version', 'generation_options', 'reference_edits', 'pixal3d_recipe')
         pipeline_inputs['pixal_multiview'] = {key: settings[key] for key in keys if key in settings}
         result_seed = settings['seed']
         if 'front' in settings.get('reference_edits', {}):
@@ -730,7 +771,7 @@ def generate_standalone_workflow():
                   texture_size=summary['texture_size'], texture_method=summary['texture_method'],
                   seconds=round(time.time() - started, 1))
     status('done', 'Model ready', 100, result=result)
-    if not hi3d:
+    if not hi3d and not direct and not pixel:
         from native_recovery import clear_completed
         clear_completed(JOB)
 

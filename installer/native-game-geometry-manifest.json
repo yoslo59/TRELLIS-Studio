@@ -171,6 +171,29 @@
       ]
     }
   ],
+  "wtivo_comfy": [
+    {
+      "url": "https://raw.githubusercontent.com/Mstafa-awad/WTiVo-WatertightVoxel-ComfyuiNode/fb9e9ea6a7deec965d3a4bf43ba7a4a9ff3856f3/__init__.py",
+      "bytes": 258,
+      "sha256": "d17daed115ade6a1931a0a81d21fe6c01ab921cdd5db05c403c2e0f5f669c0b0",
+      "filename": "wtivo-comfy-init.py",
+      "destination": ".tools/wtivo/source/__init__.py"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/Mstafa-awad/WTiVo-WatertightVoxel-ComfyuiNode/fb9e9ea6a7deec965d3a4bf43ba7a4a9ff3856f3/comfy_node.py",
+      "bytes": 7241,
+      "sha256": "871bc099296baf626129dc26b91b8cab60fc050d4bb50da6edc8e738d5bb2ecc",
+      "filename": "wtivo-comfy-node.py",
+      "destination": ".tools/wtivo/source/comfy_node.py"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/Mstafa-awad/WTiVo-WatertightVoxel-ComfyuiNode/fb9e9ea6a7deec965d3a4bf43ba7a4a9ff3856f3/inprocess.py",
+      "bytes": 6073,
+      "sha256": "a28b15182aadaa36234cccefe82e571b7b3149ecfb121b2fadc526dbfbdd9293",
+      "filename": "wtivo-comfy-inprocess.py",
+      "destination": ".tools/wtivo/source/inprocess.py"
+    }
+  ],
   "wtivo": [
     {
       "url": "https://raw.githubusercontent.com/Mstafa-awad/WTiVo-WatertightVoxel-ComfyuiNode/fb9e9ea6a7deec965d3a4bf43ba7a4a9ff3856f3/wtivo.py",

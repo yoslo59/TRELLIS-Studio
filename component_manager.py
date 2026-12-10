@@ -20,6 +20,7 @@ COMPONENTS = {
     'animations': ('Animation library', 'Reusable motion clips'),
     'blender': ('Blender', 'Mesh preparation and export'),
     'comfy-hi3d': ('Hi3D generation', 'Isolated image-to-3D engine'),
+    'direct3d': ('Direct3D V3', 'Max Detail, Multiview, Low Poly and Low VRAM generation with UltraTex'),
     'trellis': ('TRELLIS.2', 'Image-to-3D generation'),
     'topos': ('TOPOS', 'Optional geometry generation'),
     'native-workflows': ('High Detail and Game Asset', 'Native generation workflows'),

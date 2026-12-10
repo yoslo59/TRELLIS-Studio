@@ -14,6 +14,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import component_install_state as state
+import pixelartistry_comfy as pixel_comfy
 
 
 def fixture(folder):
@@ -130,9 +131,12 @@ class ComponentStateTests(unittest.TestCase):
             root=Path(directory);path=fixture(root);receipt(path)
             scope=dict(ROOT=root, guided_install=lambda _:True,
                        pixal3d_runtime_status=lambda _:dict(ready=True,message='',single_image=dict(ready=True)),
-                       PIXAL_CHARACTER_PROFILE={'id':'fixture'},PIXAL_PROFILES=[],HUMANOID_EXPERIMENTAL='x',PIXAL_TEXTURE_SIZES=[2048])
+                       pixel_comfy=pixel_comfy, PIXAL_TEXTURE_SIZES=[2048])
             exec(compile(ast.Module(body=functions,type_ignores=[]),'app.py','exec'),scope)
-            self.assertTrue(scope['pixal3d_capabilities']()['ready'])
+            current = scope['pixal3d_capabilities']()
+            self.assertTrue(current['ready'])
+            self.assertIsNone(current['default_profile'])
+            self.assertEqual({profile['id'] for profile in current['profiles']}, pixel_comfy.MULTIVIEW)
             scope['pixal3d_runtime_status']=lambda _:dict(ready=False,message='Current pinned runtime missing.')
             receipt(path,'ready')
             self.assertFalse(scope['pixal3d_capabilities']()['ready'])

@@ -19,6 +19,9 @@ from animation_edits import publish_operation, recover as recover_animation
 from collection_preview import CollectionPreviews, save_preview
 from generation_options import GENERATION_PRESETS
 from generation_profiles import COMFY_INPUT_FILES, STANDALONE_PROFILES, HI3D_COMFY_PROFILES
+from pixelartistry_comfy import NAMES as PIXELARTISTRY_COMFY_PROFILES
+from direct3d_candidates import PROFILES as DIRECT3D_PROFILES
+from direct3d_inputs import REFERENCE_FILES as DIRECT3D_FILES
 from generation_timings import stopped_generation
 from pixal3d_runtime import VIEW_FILES
 from rig_refinement_api import KIND as RIG_REFINEMENT, RECIPE as RIG_REFINEMENT_RECIPE, SCRIPT as RIG_REFINEMENT_WORKER
@@ -30,6 +33,7 @@ from reference_retexture import ORIGINAL_REFERENCE_FILES
 
 ROOT = Path(__file__).resolve().parent
 MIB = 1024**2
+COMFY_GENERATION_PROFILES = frozenset(HI3D_COMFY_PROFILES) | frozenset(DIRECT3D_PROFILES) | frozenset(PIXELARTISTRY_COMFY_PROFILES)
 LOG = logging.getLogger('trellis.server')
 
 SAFE_SCRIPTS = {'worker.py', 'pixal3d_worker.py', 'import_worker.py', 'rig_worker.py', 'print_worker.py', 'asset_work.py', 'animation_worker.py', 'generated_animation_worker.py', 'model_finishing_worker.py', 'face_refine_worker.py', RIG_REFINEMENT_WORKER}
@@ -101,7 +105,7 @@ def reserve_bytes(settings, script, folder):
         return 128 * MIB + copies * source_bytes
     if script == 'asset_work.py' and settings.get('source_kind') == 'reduce':
         return 64 * MIB + 2 * (folder/'source.glb').stat().st_size
-    if settings.get('workflow_id') in HI3D_COMFY_PROFILES:
+    if settings.get('workflow_id') in COMFY_GENERATION_PROFILES:
         # Full-resolution geometry, UV donor and textured output can coexist.
         # This is an accounting reservation, not an allocated disk cache.
         return 4096 * MIB
@@ -427,7 +431,9 @@ class ServerRuntime:
                     generation = (script in ('worker.py', 'pixal3d_worker.py') and settings.get('source_kind') != 'refinish'
                                   and (settings.get('preset') in GENERATION_PRESETS
                                        or settings.get('workflow_id') in STANDALONE_PROFILES
-                                       or settings.get('workflow_id') in HI3D_COMFY_PROFILES))
+                                       or settings.get('workflow_id') in HI3D_COMFY_PROFILES
+                                       or settings.get('workflow_id') in PIXELARTISTRY_COMFY_PROFILES
+                                       or settings.get('workflow_id') in DIRECT3D_PROFILES))
                     generation = generation or (script=='generated_animation_worker.py' and settings.get('generated_animation_action')=='generate')
                     resume = job_id == resume_id and script == 'rig_worker.py' and settings.get('creature_phase') == 'final'
                     jobs.append(dict(job_id=job_id, generation=generation,
@@ -455,6 +461,8 @@ class ServerRuntime:
             preserved = {'manifest.json', 'settings.json', 'status.json', 'generation.log', 'server-work.json'}
         elif folder.parent == workspace.outputs:
             preserved = set(REFERENCE_FILES)
+            if read(folder / 'settings.json', {}).get('workflow_id') in DIRECT3D_PROFILES:
+                preserved.update(DIRECT3D_FILES)
             if read(folder / 'settings.json', {}).get('workflow_id') in HI3D_COMFY_PROFILES:
                 preserved.update({'hi3d-comfy.log', 'hi3d-comfy-prompt.json', 'hi3d-comfy-history.json',
                                   'hi3d-comfy-receipt.json', 'hi3d-memory-stop.json'})

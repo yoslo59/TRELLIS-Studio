@@ -62,7 +62,8 @@ def runtime_status():
     return {'available': True, 'reason': ''}
 
 
-def finish_geometry(raw_mesh, work, progress=None, *, options=None, quad_progress=None, wtivo_progress=None):
+def finish_geometry(raw_mesh, work, progress=None, *, options=None, quad_progress=None, wtivo_progress=None,
+                    preview_job=None):
     """Run QuadDC, WTiVo, LOD, UV and normal bake with the selected recipe."""
     work = Path(work).resolve()
     paths = _runtime()
@@ -86,6 +87,9 @@ def finish_geometry(raw_mesh, work, progress=None, *, options=None, quad_progres
                         quad_progress(line.removeprefix('FINISH_QUAD_PROGRESS ').strip())
                     elif line.startswith('FINISH_WTIVO_PROGRESS ') and wtivo_progress is not None:
                         wtivo_progress(line.removeprefix('FINISH_WTIVO_PROGRESS ').strip())
+                    elif line.startswith('FINISH_PREVIEW ') and preview_job is not None:
+                        from native_game_previews import publish_finish_stage
+                        publish_finish_stage(preview_job, work, line.removeprefix('FINISH_PREVIEW ').strip())
                     elif line.startswith('FINISH_ERROR '):
                         failure = line.removeprefix('FINISH_ERROR ').strip()
                     else:
@@ -130,6 +134,7 @@ def _main():
                 progress=lambda label: print('FINISH_PROGRESS ' + label, flush=True),
                 quad_progress=lambda label: print('FINISH_QUAD_PROGRESS ' + label, flush=True),
                 wtivo_progress=lambda label: print('FINISH_WTIVO_PROGRESS ' + label, flush=True),
+                preview_ready=lambda stage: print('FINISH_PREVIEW ' + stage, flush=True),
             )
     except WTiVoTimeout as error:
         print('FINISH_ERROR ' + str(error), flush=True)

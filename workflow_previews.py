@@ -51,13 +51,28 @@ HI3D_PREVIEWS = (
       for task, group in ULTRATEX_GROUPS.items() for index, label in ULTRATEX_VIEWS.items()),
     dict(stage='377', file=BASE_COLOR_FILE, label='Baked base color atlas', group='Baked atlas'),
 )
-FILES = tuple(dict.fromkeys(preview['file'] for preview in (*PREVIEWS, *HI3D_PREVIEWS)))
+GAME_PREVIEWS = (
+    dict(stage='decode', file=GEOMETRY_FILE, label='Decoded surface', group='Geometry'),
+    dict(stage='335', file='workflow-game-reduced.png', label='Reduced surface', group='Geometry'),
+    dict(stage='337', file='workflow-game-uv.png', label='Unwrapped surface', group='UV checker'),
+    dict(stage='341', file='workflow-game-normal.png', label='Baked normal map', group='Baked normals'),
+    *(item for item in HI3D_PREVIEWS if item['stage'] in {'375', '358', '364', '377'}),
+)
+FILES = tuple(dict.fromkeys(preview['file'] for preview in (*PREVIEWS, *HI3D_PREVIEWS, *GAME_PREVIEWS))) + (
+    'workflow-direct3d-albedo-views.png', 'workflow-pixal-structure.png', 'workflow-pixal-ao.png',
+    *(f'workflow-pixal-{role}.png' for role in ('front', 'left', 'back', 'right')))
 SIZE = 384
 
 
 def available_previews(folder):
     return [preview for preview in PREVIEWS
             if (path := folder / preview['file']).is_file() and not path.is_symlink()]
+
+
+def game_available_previews(folder, view_mode):
+    return [dict(item, stage='pixal') if view_mode == 'multi' and item['stage'] == 'decode' else item
+            for item in GAME_PREVIEWS
+            if (path := folder / item['file']).is_file() and not path.is_symlink()]
 
 
 def hi3d_available_previews(folder, workflow_id):
@@ -87,17 +102,20 @@ def save_preview(job, filename, render, *args):
                 temporary.unlink(missing_ok=True)
 
 
-def decoded_surface(vertices, triangles, *, uvs=None):
+def surface_basis():
     import numpy as np
-    from PIL import Image
-    from cpu_raster import _raster
 
     yaw, pitch = np.deg2rad([28, 17])
     right = np.array([np.cos(yaw), 0, -np.sin(yaw)], dtype=np.float32)
     outward = np.array([np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch)], dtype=np.float32)
-    basis = np.stack((right, np.cross(outward, right), outward))
-    screen = np.einsum('ij,kj->ik', vertices, basis)
-    screen[:, 1] *= -1
+    return np.stack((right, -np.cross(outward, right), outward))
+
+
+def decoded_surface(vertices, triangles, *, uvs=None):
+    import numpy as np
+    from cpu_raster import _raster
+
+    screen = np.einsum('ij,kj->ik', vertices, surface_basis())
     low, high = screen[:, :2].min(axis=0), screen[:, :2].max(axis=0)
     extent = (high - low).max()
     if not np.isfinite(extent) or extent <= 0:
@@ -107,6 +125,13 @@ def decoded_surface(vertices, triangles, *, uvs=None):
     screen[:, 2] *= scale
     attributes = np.empty((len(vertices), 0), dtype=np.float32) if uvs is None else uvs
     depth, mapped = _raster(screen, triangles, attributes, (SIZE, SIZE), False)
+    return shade_surface(depth, mapped if uvs is not None else None)
+
+
+def shade_surface(depth, mapped=None):
+    import numpy as np
+    from PIL import Image
+
     covered = np.isfinite(depth)
     depth[~covered] = 0
 
@@ -117,7 +142,7 @@ def decoded_surface(vertices, triangles, *, uvs=None):
         gradients.append((following - previous) / 2)
     dx, dy = gradients
     light = ((.78 + .35 * dx + .52 * dy) / np.sqrt(1 + dx * dx + dy * dy)).clip(0, 1)
-    if uvs is None:
+    if mapped is None:
         colors = (70 + 155 * light)[..., None] * np.array([.88, .95, 1.0])
     else:
         checker = np.floor(mapped * 16).sum(axis=-1).astype(np.int32) % 2

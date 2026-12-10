@@ -70,6 +70,7 @@ jobs:
           python -B tests/hi3d_stage_previews.py
           python -B tests/cpu_raster.py
           python -B tests/workflow_previews.py
+          python -B tests/direct3d_preview.py
           python -B tests/native_generation_capture.py
           python -B tests/generation_support.py
           TRELLIS_MULTIVIEW_UNIT_ONLY=1 python -B tests/game_asset_multiview.py
@@ -103,6 +104,11 @@ jobs:
           python -B tests/native_reference_mask.py
           python -B tests/hi3d_comfy_profiles.py
           python -B tests/comfy_hi3d_setup.py
+          python -B tests/direct3d_profiles.py
+            python -B tests/direct3d_budget.py
+          python -B tests/direct3d_dino.py
+          python -B tests/pixelartistry_profiles.py
+          python -B tests/split_character.py
           python -B tests/hi3d_preview_catalogue.py
           python -B tests/component_manager.py
 
@@ -119,6 +125,7 @@ jobs:
         run: |
           npm run check
           node --test tests/workflow_hi3d.mjs
+          node --test tests/pixelartistry_visuals.mjs tests/direct3d_inputs.mjs
           node --check web/components.js
           node --check web/workflow-graph.js
           node --check web/standard-workflow-graph.js
@@ -144,6 +151,7 @@ jobs:
         run: |
           ./tests/component_install_state.ps1
           ./tests/comfy_hi3d_setup.ps1
+          ./tests/direct3d_setup.ps1
           ./tests/windows_uninstall.ps1
       - name: Set up Python for the filesystem regression
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0

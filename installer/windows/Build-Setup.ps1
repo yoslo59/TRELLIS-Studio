@@ -29,12 +29,14 @@ $taskDocFiles=@('docs/API.md','docs/MCP.md','docs/DEPENDENCIES.json','docs/WINDO
     'docs/MOTION_GENERATION.md','docs/WTIVO.md','docs/HI3D.md','docs/ULTRATEX.md','docs/NATIVE_PROFILES.md',
     'docs/FACE_REFINEMENT.md','docs/SCULPT_WORKSHOP.md','docs/SCULPT_REPAIR_PLAN.md','docs/GENERATION_REFERENCE_DIAGNOSTICS.md',
     'docs/INSTALLATION_COMPONENTS.md','docs/COMFY_HI3D.md','docs/COMFY_HI3D_PROVENANCE.md',
+    'docs/DIRECT3D_V3.md','docs/SPLIT_CHARACTER.md',
     'docs/screenshots/sculpt-workshop-3.19.0.png',
     'docs/screenshots/mara-hi3d-low-poly-pbr.png','docs/screenshots/mara-hi3d-low-poly-wireframe.png',
     ('docs/RELEASE_'+$taskPackage.version+'.md'))
 $taskFiles=@(git -C $taskRoot -c core.quotePath=false ls-files --cached --others --exclude-standard)
 if ($LASTEXITCODE -ne 0) { throw 'Could not read the TRELLIS Studio public source allowlist.' }
 $taskFiles=@($taskFiles | Sort-Object -Unique | Where-Object {
+    if ($_ -ceq 'web/direct3d-source/originals/High_Quality_GGUF.json') { return $false }
     $parts=$_ -split '/'
     ($parts.Count -eq 1 -and ($_ -match '\.(py|cmd|ps1)$' -or $taskRootFiles -contains $_ -or $_ -match '^requirements-(windows|mcp-lock|mcp)\.txt$')) -or
     ($parts.Count -gt 1 -and ($taskRoots -ccontains $parts[0] -or $_ -in $taskDocFiles -or
@@ -44,6 +46,9 @@ $taskFiles=@($taskFiles | Sort-Object -Unique | Where-Object {
 $taskRequired=@('app.py','package.json','installer/setup.py','installer/windows/check-idle.ps1','installer/windows/Launch.cmd','installer/windows/Launch-Installed.ps1','installer/windows/Manage-Shortcuts.ps1','installer/windows/trellis-studio.ico','Start-Studio.ps1','web/studio.html','animations/library.json','unity/TrellisPackageImporter.cs')
 $taskRequired+=@('server_app.py','server_runtime.py','server_store.py','server_setup.py','Start-Server.ps1','Stop-Server.ps1','Open TRELLIS Server.cmd',
     'installer/windows/Configure-Server.ps1','web/server.html','web/server.css','web/server.js','web/server-shell.js','docs/SERVER.md')
+$taskRequired+=@('web/studio-guide.html','web/studio-guide.css','web/guide-media/studio-workflow.jpg',
+    'web/guide-media/studio-3d.jpg','web/guide-media/studio-animation.jpg',
+    'web/guide-media/reference-colour.webp','web/guide-media/reference-clay.webp')
 $taskRequired+=@('installer/windows/StudioTray.cs','installer/windows/Build-Tray.ps1','installer/windows/Server-Control.ps1',
     'installer/windows/Tray-Control.ps1','installer/windows/Configure-Firewall.ps1','installer/install_caddy.py','installer/caddy-manifest.json','installer/audit_public.py')
 $taskRequired+=@('generated_animations.py','generated_creature_motion.py','generated_bound_preview.py','generated_animation_api.py','generated_animation_runtime.py',
@@ -74,7 +79,13 @@ $taskRequired+=@('multiview_texture_runtime.py','multiview_texture_views.py','mu
     'installer/install_multiview_texture.py','installer/multiview-texture-manifest.json',
     'installer/requirements-multiview-texture.txt','licenses/Stable-Diffusion-2.1-OpenRAIL++-M.txt')
 $taskRequired+=@('web/material-preview.js','web/profile-history.js','web/face-lineage.js','web/workflow-timings.js','generation_timings.py')
-$taskRequired+=@('web/create-guide.js')
+$taskRequired+=@('web/create-guide.js','web/workflow-source-data.js','web/workflow-source-cards.js','web/workflow-source-layout.js',
+    'web/workflow-source-map.js','installer/workflow_source_gguf.py','comfy_workflows/high-detail-gguf.json')
+$taskRequired+=@(Get-ChildItem (Join-Path $taskRoot 'web/direct3d-source') -Filter '*.json' -File | ForEach-Object {
+    'web/direct3d-source/' + $_.Name
+    $source=Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json
+    if($source.file -cne 'High_Quality_GGUF.json'){ 'web/direct3d-source/originals/' + $source.file }
+})
 $taskRequired+=@('native_generation_capture.py','generation_support.py','native_ultratex/reference_evidence.py','docs/GENERATION_REFERENCE_DIAGNOSTICS.md')
 $taskRequired+=@('face_reference_texture.py')
 $taskRequired+=@('component_install_state.py','component_manager.py','native_experimental.py',
@@ -95,6 +106,16 @@ $taskRequired+=@('native_ultratex/dependencies.py','native_ultratex/options.py',
     'web/workflow-graph.js','web/workflow-topology.js','web/standard-workflow-graph.js','web/workflow-run.js',
     'web/workflow-visuals.js','workflow_previews.py')
 $taskRequired+=@('hi3d_handoff.py','hi3d_conditioning.py','hi3d_phases.py','hi3d_stage_previews.py','cpu_raster.py')
+$taskRequired+=@('direct3d_budget.py','direct3d_candidates.py','direct3d_inputs.py','direct3d_phases.py','direct3d_preview.py','direct3d_runtime.py','direct3d_setup.py',
+    'installer/install_direct3d.py','installer/direct3d-assets.json','installer/direct3d_dino.py',
+    'installer/direct3d-dino-manifest.json','installer/requirements-direct3d-windows312.lock.txt','comfy_workflows/direct3d-v3.json',
+    'split_character.py','native_game_previews.py','docs/SPLIT_CHARACTER.md','web/direct3d-inputs.js','web/turnaround-sheet.js')
+$taskRequired+=@('docs/DIRECT3D_V3.md','licenses/PIXELARTISTRY_DIRECT3D_LICENSE.txt')
+$taskRequired+=@('pixelartistry_comfy.py','installer/pixal_hd_comfy_sources.py','split_comfy.py','split_comfy_phases.py','split_comfy_nodes.py',
+    'installer/requirements-pixal-hd-comfy-windows311.lock.txt',
+    'pixal3d_comfy.py','pixal3d_comfy_graph.py','pixal3d_comfy_run.py','pixal3d_comfy_nodes.py','pixal3d_comfy_phases.py',
+    'pixal_game_comfy.py','comfy_workflows/split-character-08.json',
+    'comfy_workflows/pixal3d-multiview.json','comfy_workflows/PIXELARTISTRY-PIXAL3D-LICENSE.txt')
 
 $taskRequired+=@('hi3d_lowpoly.py','hi3d_lowpoly_recipe.sha256','comfy_workflows/hi3d-lowpoly-1024.json',
     'comfy_workflows/PIXELARTISTRY-HI3D-MIT-LICENSE.txt','native_workflows/hi3d_comfy_lowpoly_1024.json')

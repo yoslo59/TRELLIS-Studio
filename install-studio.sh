@@ -25,9 +25,15 @@ ACCEPT_DINOV3_LICENSE=false
 WORKSHOP_ONLY=false
 RIG_ONLY=false
 WITH_HI3D=false
+WITH_PIXAL_COMFY=false
+WITH_PIXAL_COMFY_HD=false
+WITH_DIRECT3D=false
 ACCEPT_HI3D_LICENSES=false
 
 usage() {
+    echo "  --with-pixal-comfy     Add High Detail · Pixal3D Four-view turnaround using the Hi3D engine."
+    echo "  --with-pixal-comfy-hd  Also add the High Detail multiview GGUF refiner."
+    echo "  --with-direct3d  Add the four Direct3D V3 profiles using the managed Hi3D engine."
     echo "Usage: $0 [--skip-rig] [--no-launch] [--plan] [--verify-only] [--accept-dinov3-license] [--workshop-only] [--rig-only] [--with-hi3d] [--accept-hi3d-licenses]"
     exit 1
 }
@@ -42,6 +48,9 @@ while [[ $# -gt 0 ]]; do
         --workshop-only) WORKSHOP_ONLY=true; shift ;;
         --rig-only) RIG_ONLY=true; shift ;;
         --with-hi3d) WITH_HI3D=true; shift ;;
+        --with-pixal-comfy) WITH_PIXAL_COMFY=true; WITH_HI3D=true; shift ;;
+        --with-pixal-comfy-hd) WITH_PIXAL_COMFY_HD=true; WITH_PIXAL_COMFY=true; WITH_HI3D=true; shift ;;
+        --with-direct3d) WITH_DIRECT3D=true; WITH_HI3D=true; shift ;;
         --accept-hi3d-licenses) ACCEPT_HI3D_LICENSES=true; shift ;;
         --with-kimodo) echo "Kimodo is not supported on Linux yet." >&2; exit 1 ;;
         *) echo "Unknown option: $1"; usage ;;
@@ -150,6 +159,25 @@ if [ "$WITH_HI3D" = true ]; then
         echo "Hi3D installation or verification failed. Existing Studio data was left in place." >&2
         exit 1
     fi
+fi
+
+if [ "$WITH_DIRECT3D" = true ]; then
+    DIRECT3D_ARGS=("$ROOT/installer/install_direct3d.py" --root "$ROOT")
+    if [ "$VERIFY_ONLY" = true ]; then
+        DIRECT3D_ARGS+=(--verify-only)
+    elif [ "$ACCEPT_HI3D_LICENSES" = true ]; then
+        # The Hi3D agreement prompt names both DINOv3 and the FLUX base model.
+        DIRECT3D_ARGS+=(--accept-model-terms)
+    fi
+    "$ROOT/.venv/bin/python" -I -B "${DIRECT3D_ARGS[@]}"
+fi
+
+if [ "$WITH_PIXAL_COMFY" = true ]; then
+    PIXAL_ARGS=("$ROOT/installer/install_pixal_comfy_linux.py" "--root" "$ROOT")
+    [ "$WITH_PIXAL_COMFY_HD" = true ] && PIXAL_ARGS+=("--hd")
+    [ "$VERIFY_ONLY" = true ] && PIXAL_ARGS+=("--verify-only")
+    [ "$ACCEPT_HI3D_LICENSES" = true ] && PIXAL_ARGS+=("--accept-model-licenses")
+    "$ROOT/.venv/bin/python" -I -B "${PIXAL_ARGS[@]}"
 fi
 
 # Launch

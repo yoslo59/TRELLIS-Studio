@@ -12,6 +12,7 @@ from installer.native_workflow_install_common import (
     fetch_asset, install_packages, safe_path, verify_asset, verify_packages,
 )
 from installer.setup import digest, extract
+from installer.workflow_source_gguf import ensure_gguf_canvas
 from native_high_detail import WEIGHT_REVISION, _runtime
 from native_high_detail_portable import MANIFEST, PIPELINE_REVISION, QUANT_REVISION, prepare_portable_package
 
@@ -104,10 +105,10 @@ def _package_receipt(package):
             raise ValueError(f'High Detail source license is missing: {name}')
 
 
-def _verify_cuda_packages(folder, patches, *, require_patched_offsets=False):
+def _verify_cuda_packages(folder, patches, *, require_patched_offsets=False, expected=EXPECTED_DISTRIBUTIONS):
     variants = {item.metadata.get('Name', '').lower().replace('_', '-'): item.version
                 for item in importlib.metadata.distributions(path=[str(folder)])}
-    if variants != EXPECTED_DISTRIBUTIONS:
+    if variants != expected:
         raise ValueError(f'Existing High Detail CUDA packages differ and were preserved: {folder}')
     for patch in patches:
         if digest(safe_path(folder, patch['destination'])) != patch['sha256']:
@@ -118,10 +119,12 @@ def _verify_cuda_packages(folder, patches, *, require_patched_offsets=False):
                 raise ValueError(f'High Detail requires the pinned FlexGEMM output indexing fix: {name}')
 
 
-def patch_flex_gemm_output_offsets(folder):
+def patch_flex_gemm_output_offsets(folder, pins=None):
     """Apply the upstream 64-bit output indexing fix to known FlexGEMM sources."""
+    if pins is None:
+        pins = FLEX_GEMM_OUTPUT_OFFSETS
     changes = []
-    for name, (original, patched) in FLEX_GEMM_OUTPUT_OFFSETS.items():
+    for name, (original, patched) in pins.items():
         path = safe_path(folder, FLEX_GEMM_SPCONV / name)
         source = path.read_bytes()
         checksum = hashlib.sha256(source).hexdigest()
@@ -264,6 +267,7 @@ with tempfile.TemporaryDirectory(prefix='studio-hd-smoke-') as temporary:
 def verify(root: Path):
     """Check the configured High Detail source, locked assets, and native imports."""
     root = Path(root).resolve(strict=True)
+    ensure_gguf_canvas(root, verify_only=True)
     python = _toolchain(root)
     config = safe_path(root, CONFIG)
     runtime = _runtime(config)
@@ -287,6 +291,7 @@ def verify(root: Path):
 def install(root: Path):
     """Install and exercise the native GGUF runtime before making it available."""
     root = Path(root).resolve(strict=True)
+    ensure_gguf_canvas(root)
     python = _toolchain(root)
     config = safe_path(root, CONFIG)
     selected = _config()

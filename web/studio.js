@@ -1,11 +1,11 @@
 import {faceSource, refinedFaceLabel} from './face-lineage.js';
-import {createStudioWorkbench} from './studio-workbench.js?v=reduce-mesh-1';
+import {createStudioWorkbench} from './studio-workbench.js?v=studio-full-graph-1';
 import {createViewerLighting,createViewerStage} from './viewer-lighting.js?v=visual-refresh-2';
 import {createMaterialPreview} from './material-preview.js?v=studio-timing';
 import {createHologramViewer} from './hologram-viewer.js?v=visual-refresh-2';
 import {createGenerationWait} from './generation-wait.js?v=studio-visual-refinement';
-import {createGenerationMonitor} from './workflow-run.js?v=hi3d-atlas-sync-1';
-import {createStudioTools} from './studio-tools.js?v=hd-character-inputs-1';
+import {createGenerationMonitor} from './workflow-run.js?v=studio-full-graph-1';
+import {createStudioTools} from './studio-tools.js?v=studio-full-graph-1';
 import {createAssetDetails,assetTypeName} from './asset-details.js?v=detail-study';
 import {createPrintCopy} from './print-copy.js?v=3.4.0';
 import {createAnimationStudio} from './animation-studio.js?v=imported-clips';
@@ -15,15 +15,15 @@ import {captureRigRestPose,createRigRefinementViewer} from './rig-refinement-vie
 import {createCreatureRigViewer} from './creature-rig-viewer.js?v=rig-upgrades';
 import {isCreatureRig,isCreatureRigDraft} from './creature-rig-editor.js?v=creature-centaur';
 import {createModelImport} from './import-model.js?v=3.4.0';
-import {createMultiviewInputs} from './multiview-inputs.js?v=native-pixal-multiview';
+import {createMultiviewInputs} from './multiview-inputs.js?v=comfy-asset-profiles';
 import {createReferencePreview} from './reference-preview.js?v=studio-visual-refinement';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { createAdvancedControls } from './advanced-controls.js?v=hi3d-atlas-sync-1';
-import { createProfileControls } from './profiles.js?v=hi3d-create-default-2';
-import {createCreateGuide} from './create-guide.js?v=local-goal-polish';
+import { createAdvancedControls } from './advanced-controls.js?v=studio-full-graph-1';
+import { createProfileControls } from './profiles.js?v=studio-full-graph-1';
+import {createCreateGuide} from './create-guide.js?v=studio-full-graph-1';
 import { textureMethodAvailability, textureMethodChoices } from './texture-methods.js?v=figure-master-ultratex';
 import {createCardMenu,updateCardStatus,icon} from './card-menu.js?v=texture-variant';
 import {createCardTurntables} from './card-turntable.js?v=figure-master-ultratex';
@@ -131,7 +131,7 @@ profileControls=await createProfileControls(advancedControls,{
   setWorkflow:multiview.setWorkflow,
 });
 createGuide=createCreateGuide({
-  host:$('createGoalGuide'),getProfiles:()=>profileControls.catalogue,
+  host:$('createGoalGuide'),getProfiles:()=>profileControls.guideProfiles,
   selectProfile:profileControls.selectProfile,
   openImport:()=>$('openImport').click(),openCollection:()=>$('openLibrary').click(),
   openAdvanced:()=>{
@@ -622,10 +622,10 @@ function updateButtons(){
   const resolutions=multiview.usesPixal?[1024]:availableResolutions;
   for(const option of $('textureSize').options)option.disabled=Number(option.value)!==0&&!textures.includes(Number(option.value));
   multiview.sync(budget?.texture_size);
-  const supported=workflow?workflow.available===true&&(!multiview.active||multiview.ready):multiview.ready&&advancedControls.ready&&profileControls?.ready&&profileControls.finishingReady
+  const supported=workflow?workflow.available===true&&(!(multiview.active||multiview.direct3d)||multiview.ready):multiview.ready&&advancedControls.ready&&profileControls?.ready&&profileControls.finishingReady
     && resolutions.includes(budget?.resolution)&&textures.includes(budget?.texture_size);
   $('generate').disabled=!multiview.hasFront||!supported||shutDown||submittingGeneration||restoringReferences;
-  const hideReferencePreview=!!workflow&&!multiview.active;
+  const hideReferencePreview=!!workflow&&(!multiview.active||multiview.direct3d);
   referencePreview.sync(hideReferencePreview||shutDown||submittingGeneration||restoringReferences);
   $('openReferencePreview').hidden=hideReferencePreview;
   if(hideReferencePreview){$('cropReference').hidden=true;$('referenceEditSummary').hidden=true;}
@@ -641,7 +641,10 @@ $('copyReferencePrompt').onclick=async()=>{
   const views=multiview.active
     ? `Create separate front, left, back and right images. Use a straight-on front view, side views ${$('sideAngle').value}° from the front, and a straight-on back view. Keep the same subject, pose, scale, framing, camera height, distance and lighting in every image. Move the camera around the subject on a horizontal arc. Deliver one view per image file.`
     : 'Create one straight-on front view.';
-  const brief=pixal
+  const directBrief=multiview.active
+    ? 'Create four separate matching color references: front, left profile, back and right profile. Keep pose, scale, camera height, framing and lighting consistent.'
+    : 'Create a colored front reference and a matching neutral clay render. Keep exactly the same geometry, pose, scale, camera and framing in both images.';
+  const brief=multiview.direct3d?directBrief:pixal
     ? `${views} Keep the camera level, looking horizontally, with no upward or downward tilt or roll. Centre the complete subject on a plain neutral grey background with space around it. If the subject stands or rests, keep all feet visible and show the intended contact points on a flat surface. Keep thin parts readable. Use soft diffuse light, minimal shadow and readable materials. No surrounding scene, text, logo or multi-view sheet.`
     : 'One complete object fully visible and centred, isolated on a plain neutral grey background, single three-quarter view. Credible construction, readable detail and carefully worked materials. Soft diffuse light and minimal shadow. No surrounding scene, text, logo or multi-view sheet. Keep thin parts readable and show the whole subject without cropping. The grey background is not part of the object.';
   const prompt=`${subject}\n${brief}`;
@@ -671,7 +674,9 @@ $('form').onsubmit=async event=>{
         if(current.has(field))form.set(field,current.get(field));
       }
       if(!profileControls.appendWorkflow(form))return;
-      if(multiview.active){
+      if(multiview.direct3d){
+        multiview.appendRequest(form);
+      }else if(multiview.active){
         if(current.has('seed'))form.set('seed',current.get('seed'));
         multiview.appendRequest(form);
         referencePreview.append(form);
@@ -728,19 +733,21 @@ async function reuseJob(j){
   updateButtons();
   try{
     await multiview.restore(j);
-    referencePreview.restore(s.reference_edits,s.remove_bg);
+    referencePreview.restore(multiview.direct3d?undefined:s.reference_edits,s.remove_bg);
     setMode(false);
     $('parentId').value=j.id;
     $('name').value=(nameOf(j)+' version').slice(0,80);
     $('height').value=String(s.height_m);
     $('assetType').value=s.asset_type||'object';
     $('referencePrompt').value=j.metadata?.reference_prompt||'';
-    if(profileControls.restoreWorkflow(s)){
-      if(s.view_mode==='multi')$('seed').value=String(s.seed??42);
+    const restoredWorkflow=profileControls.restoreWorkflow(s);
+    if(restoredWorkflow){
+      if(s.view_mode==='multi'&&!multiview.direct3d)$('seed').value=String(s.seed??42);
       detailControls.hint();
-      $('notice').textContent='Reference and workflow settings restored.';
+      $('notice').textContent=typeof restoredWorkflow==='string'?restoredWorkflow:'Reference and workflow settings restored.';
       return;
     }
+    if(!profileControls.canReuse(s))throw Error('This generation profile was retired. Choose a current profile to generate from these references.');
     if(s.workflow_id)throw Error('This model’s workflow is missing from the current profile catalogue.');
     for(const [id,v] of Object.entries({preset:s.preset,seed:s.seed,triangles:s.triangles,textureSize:s.texture_size,resolution:s.resolution||j.result?.resolution||512}))$(id).value=String(v);
     profileControls.restoreFinishing(s);

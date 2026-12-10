@@ -1,47 +1,34 @@
-# Standalone generation profiles
+# Studio generation profiles
 
-In **Create**, the optional **Start with a goal** panel suggests an existing built-in profile for a game asset, a detailed model or a character to animate. Selecting a goal previews the suggestion; **Use profile** explicitly applies it to the current form. Saved profiles, history and the startup profile keep their existing controls. The selected recipe's observed times remain in **Generation Settings**, and **Advanced settings & current graph** opens its usual editor. A character still needs a reviewed mesh and a separate rigging step in **Animate**.
+In **Create**, open **Start with a goal** and choose a game asset, a detailed model, a model from multiple views, or a character to animate. **Profile for this goal** lists the matching built-in profiles available to your account and installation. **Model from multiple views** includes both Pixal3D Multi-view profiles, High Detail · Pixal3D Four-view turnaround and Direct3D Multiview when ready. Each choice shows the inputs it needs. Press **Use profile** to apply your choice and close the guide. Character Part produces one piece for assembly before rigging. For a whole character, review the mesh and rig it in **Animate**.
 
 **Improve an existing model** opens the same import dialog as the collection, or takes you to models already in your collection. Component readiness and missing-component explanations come from Studio's current catalogue. Native UltraTex recipes link to the existing component notices and distinguish the separate **UltraTex · 2K (local preview)** compatibility option.
 
-Select **High Detail** or **Game Asset** in **Create → Generation profile**. Both profiles organise **Advanced Settings** into Reference, Geometry, Mesh finishing and Texturing. Each stage has its own settings and contextual help. **Reset workflow settings** restores the tested recipe. The batch and retry editors use the same groups.
+Select a profile in **Create → Generation profile**. Studio organises **Advanced Settings** into Reference, Geometry, Mesh finishing and Texturing. Each stage has its own settings and contextual help. **Reset workflow settings** restores the tested recipe. The batch and retry editors use the same groups.
 
-Create opens with **High Detail** when its local geometry runtime is ready, with **High Detail (Props)** as the fallback. **Use at startup** saves a browser-specific choice.
+**Use at startup** saves a browser-specific choice. Without an available saved choice, Create prefers **High Detail · Hi3D 1024**, followed by native **High Detail** or another ready profile from the current catalogue. REST and MCP require an explicit profile ID for each single-image or multiview generation. The catalogue contains twelve built-ins and any compatible personal copies. The three Hi3D profiles are **High Detail · Hi3D 1024**, **High Detail · Hi3D 1536** and **Low Poly · Hi3D**. The low-poly recipe requires Blender, plus administrator access on Server. [Hi3D profiles](COMFY_HI3D.md)
 
-**High Detail · Pixal3D Multi-view** is an additional built-in profile for every workspace in Desktop and Server. Selecting it opens multi-view input: supply a front image and at least one matching side or back image, with up to four views in total. Its 1024 Pixal3D geometry is followed by the native High Detail refinement and a 2K UltraTex material pass, targeting 2,000,000 triangles. The additional images guide the initial geometry; native refinement and UltraTex use the front reference. The default profile and startup selection remain unchanged. **Save a copy** creates an editable personal multi-view recipe.
+**Direct3D V3** offers Max Detail, Low Poly and Low VRAM for a colored front image and an aligned clay render, plus Multiview for four references. Low Poly targets 20,000 output triangles. Low VRAM uses a 75,000-token refinement budget for smaller GPUs. These profiles use a VecShape coarse mesh, Direct3D refinement and an UltraTex base-color atlas. [Direct3D inputs, graphs and installation](DIRECT3D_V3.md)
 
-**Game Asset · Pixal3D Multi-view** is an additional **experimental** profile.
+**Game Asset · Character Part** generates one low-poly piece from an isolated image, with baked normals and UltraTex materials. Its editable target starts at 4,500 triangles. Export the pieces individually for assembly in Blender. [Character Part workflow and example](SPLIT_CHARACTER.md)
 
-**Linux and WSL:** The 12K-triangle profile is currently unsupported because its mesh finishing requires Studio’s Windows-only WTiVo build. This is a limitation of the Game Asset recipe, not of Pixal3D multi-view geometry itself.
+**High Detail · Pixal3D Multi-view** accepts a front image and one to three matching side or back views. Choose 40° or 90° for the side views. The Pixal3D ComfyUI nodes build the 1024 geometry. The High Detail GGUF nodes refine that mesh using the front reference, with a default target of 2,000,000 triangles. UltraTex bakes the 2K materials. **Save a copy** keeps your graph settings as a personal profile.
 
-It uses two to four matching images for Pixal3D geometry at 1024. Its distinct
-multi-view defaults use QuadDC at 1024, WTiVo input/output grids at 768 and
-4,000,000 WTiVo proxy points, followed by Game Asset reduction, PEC UV and normal
-baking. Dense donor reduction keeps voxel rebuilding and triangulation enabled,
-with a relative voxel size of 0.0015 instead of the single-image recipe's 0.001.
-This coarser donor voxel can soften fine geometry and the detail transferred into
-normal maps. The 12,000-triangle game-reduction settings are unchanged. UltraTex uses 768 px
-internal color and metallic/roughness views, baked to a 2K atlas. The triangle
-target remains 12,000 and texture token chunks remain 4096. Materials use the front image;
-UltraTex synthesizes its own material views. The graph exposes the active finishing
-and material controls. Single-image geometry controls are unavailable for this
-profile and changed values are rejected rather than ignored. **Save a copy**,
-**Reuse settings** and **Retry** retain multi-view mode, references and angles.
-Installed components and full GPU qualification are separate states. The owner
-or Server administrator can explicitly enable an unqualified combination in
-**Components → Experimental workflows**, after reviewing its warning. This does
-not create a qualification receipt or bypass missing dependencies. Compared with the
-single-image Game Asset defaults (1536 grids, 12,000,000 WTiVo proxy points and
-1024 px texture views), the smaller grids, fewer proxy samples, coarser donor voxels and smaller views
-may soften geometry, surface closure and texture detail. They do not
-guarantee a VRAM ceiling or a successful run on every GPU. The single-image
-recipe, `game_d` and startup selection remain unchanged. Existing explicit
-settings in personal recipes and saved jobs take precedence over the new
-multi-view defaults; copying the builtin or filling missing fields uses its
-distinct defaults. Reset restores the selected recipe. No general quality or
-runtime improvement is claimed.
+**High Detail · Pixal3D Four-view turnaround** is an experimental four-view profile. Supply front, left, back and right images of the same subject at 90-degree intervals. Studio accepts a four-panel horizontal sheet or individual images. Check the four previews before starting. The sheet importer expects one subject per panel. Swap the sides if the source uses the opposite convention.
 
-Select **Open workflow graph** to display connected nodes in the central workspace. Drag the grid to pan, scroll to zoom, and expand a node to edit its parameters directly. The graph and the form share the same values. Escape or **Close workflow graph** returns to the 3D preview. **Figure Master** and **High Detail (Props)** have a shorter graph with the sections used by Studio's standard pipeline. Their nodes edit the same settings as Advanced Settings, and **Save a copy** stores the resulting recipe.
+The Pixal3D ComfyUI nodes use the multiview INT8 checkpoint, a 20° field of view, a 512-to-1536 shape cascade and 12/20/12 Euler steps. Studio seed 42 reproduces the upstream geometry sampler seeds of 60, 47 and 44. PixelArtistry's 768 UDF reconstruction, 700,000-triangle decimation and PEC unwrap prepare the surface. The graph bakes tangent-space normals and ambient occlusion and uses UltraTex for the 4K materials. The graph displays the conditioned inputs, decoded geometry, reconstructed mesh, UVs and material previews.
+
+The source workflow can generate a front view from text and a four-view sheet from that front using Qwen-Image 2.1. Studio starts from the supplied images. UltraTex provides the color and metallic/roughness materials in place of the upstream voxel-material bake. [PixelArtistry source graph](https://github.com/pixelartistry/PixelArtistry-Pixal3D-Multiview/blob/130b99e44c15e92a9934b53f955eac8e14626831/workflows/PixelArtistry_Qwen2.1_Turnaround_to_Pixal3D_Multiview.json)
+
+The upstream Qwen image-authoring weights have separate terms. The model licence requires a separate grant for commercial use. [Qwen-Image 2.1 licence](https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE)
+
+**Game Asset · Pixal3D Multi-view** builds geometry in ComfyUI from two to four matching images. Supply a front view and at least one side or back view. Choose the side angle that matches the references (40° or 90°). The front image also supplies the color reference for UltraTex.
+
+The 1024 Pixal3D mesh feeds the Character 05 finishing graph. QuadDC reconstructs at 1024 and WTiVo closes the surface at 768 with four million proxy points. LODTailor rebuilds the dense normal-bake donor at a relative voxel size of 0.0015, then targets 12,000 triangles for the game mesh. PEC unwraps the reduced mesh. The normal bake transfers detail from the donor onto these UVs. UltraTex generates twelve color views and six metallic/roughness views at 768 px and bakes the 2K atlas. The graph exposes the reduced surface, UVs, baked normal and generated materials as their operators finish. [Character 05 source](https://github.com/pixelartistry/PixelArtistry-Animated-Characters/blob/77f1462dab427cb95a7b1585a65c8f286a2c3898/workflows/PixelArtistry_05_Image_to_LowPoly_Character_UltraTex.json)
+
+The WTiVo runtime used by this profile requires Windows. Technical and visual qualification of the new ComfyUI multiview execution remains pending.
+
+Select **Open workflow graph** to see the complete workflow as native Studio cards. The graph preserves each source node, its group, ports and connections. Studio arranges the cards in columns following their source order. It includes alternatives present in the source. For Direct3D, for example, the recipe selects VecShape for the coarse surface. Expand a card with editable fields to change the same settings shown in the form. Drag the background to pan, scroll to zoom, and press Escape to return to the viewer. **Save a copy** stores your settings. On a running or completed job, the same graph shows its recorded progress and available previews.
 
 Pixal3D reconstructs in the input camera's frame, so an elevated or tilted reference can produce an inclined model. Studio's Pixal3D reference brief recommends a level front camera and consistent framing across separate multi-view images. See the [Pixal3D coordinate convention](https://arxiv.org/html/2605.10922v1#S3.SS2.SSS1).
 
@@ -60,7 +47,7 @@ and choose **Resume UV and materials** or **Resume materials** when available.
 Recovery creates a linked attempt with the original references, seeds, height and
 recipe; only priority can change. Pre-UV recovery restarts chart calculation and
 does not resume inside xatlas. It loads no GGUF/DINO generation models. Other
-workflows and historical jobs without a checkpoint retain full retry and explain
+active workflows without a checkpoint offer a full retry and explain
 why recovery is unavailable. Checkpoints count toward Server disk quota, follow
 the existing generation credit rules and are removed after successful output.
 
@@ -71,48 +58,29 @@ and a decoded-surface preview before reconstruction. UltraTex exposes its own
 reference preparation separately. See [reference and generation diagnostics](GENERATION_REFERENCE_DIAGNOSTICS.md)
 for inspecting these stages and downloading a private support ZIP.
 
-Use **Save a copy** to name your own **Game Asset** or **High Detail** recipe. It stores the geometry engine and workflow settings. The reference image, model name, height and seeds belong to each generation. Select the saved recipe to restore its settings, or choose **Edit this profile** to update it. Existing jobs retain the recipe they used.
+Use **Save a copy** to name a personal recipe from an active workflow. It stores the geometry engine and workflow settings. The reference image, model name, height and seeds belong to each generation. Select the saved recipe to restore its settings, or choose **Edit this profile** to update it. Existing jobs retain the recipe they used.
 
-**High Detail** uses TRELLIS.2 4B GGUF Q4_K_M, 1024 cascade, a second shape pass, two QuadDC and MeshLib iterations, and a target of 2,000,000 triangles. **Geometry engine** selects the first mesh generator. For single-image jobs using PiXal3D, Studio generates the first mesh at 1536 and uses the same QuadDC, refinement and material stages afterward. Seed values are saved per stage. Model scale and ground placement are applied as a scene transform to the completed GLB. When UltraTex is installed, new runs default to the same 2K multiview pass as Game Asset, applied to the finished High Detail mesh and its existing UVs. Under **Texturing → Texture generation**, **TRELLIS.2 PBR** uses a 4K atlas and 25 texture steps by default. Saved generations retain the method in their recorded recipe.
+**High Detail** uses TRELLIS.2 4B GGUF Q4_K_M, 1024 cascade, a second shape pass, two QuadDC and MeshLib iterations, and a target of 2,000,000 triangles. **Geometry engine** selects the first mesh generator. For single-image jobs using PiXal3D, Studio generates the first mesh at 1536 and uses the same QuadDC, refinement and material stages afterward. Seed values are saved per stage. Model scale and ground placement are applied as a scene transform to the completed GLB. When UltraTex is installed, new runs default to a 2K UltraTex material pass on the finished High Detail mesh and its existing UVs. Under **Texturing → Texture generation**, **TRELLIS.2 PBR** uses a 4K atlas and 25 texture steps by default. Saved generations retain the method in their recorded recipe.
 
 With **UltraTex**, High Detail prepares its foreground mask on the CPU while the geometry pipeline runs. For opaque meshes that need UVs, Studio unwraps the finished surface and sends its UVs and normals directly to UltraTex. UltraTex generates the final colour, roughness and metallic maps at the selected atlas size.
 
-**High Detail · Characters** is a built-in single-image character recipe with
-BiRefNet foreground isolation and UltraTex 4K materials. It keeps High Detail's
-geometry settings and requires the installed BiRefNet and UltraTex components.
-Inspect hair, crowns and accessories in the saved cutout before judging the final
-model. The original **High Detail** remains selected at startup. Profile copies,
-object-specific seeds and saved generation recipes keep their existing behavior.
-
-Characters also enables **Texturing → Reference facial colors**. After UltraTex,
-this optional CPU pass matches one clear frontal face in the original image and
-the generated model, then blends local reference colors into the existing atlas.
-It preserves geometry, UVs, placement, alpha and other PBR channels. It can retain
-the reference image's lighting; compare the result under the same viewing light.
-Turn the option off to keep the generated UltraTex colors. Ordinary High Detail
-and older recipes keep it off.
-
-An unavailable local face detector, uncertain or nonfrontal face, unsupported
-surface or failed safety check leaves the generated materials intact and records
-an explicit skipped result. No component is downloaded by this step. It can add
-CPU processing time after the materials pass; the progress text reports the
-current substep. This changes appearance only and does not correct facial shape.
+In native High Detail, **Texturing → Reference facial colors** optionally blends local reference colours into the UltraTex atlas after matching a clear frontal face in the original image and model. The default is off. Geometry, UVs and the other PBR channels are preserved. Compare the result under the same light because reference colours may include the original lighting. The job records a skipped pass when the detector or suitable face is unavailable.
 
 High Detail completes geometry and UV preparation in a separate process that exits before UltraTex starts. This releases its model weights, CUDA context and native allocation pools at the phase boundary. During native UltraTex, only the active VAE encoder or decoder occupies GPU memory; both are offloaded during diffusion. These changes preserve the saved sampling settings, seeds, geometry and material recipe.
 
-High Detail runs in the Studio worker with an optional portable GGUF component and local model weights. The component uses the CUDA backend. The settings mark unavailable backends and inputs ignored by the upstream recipe. **High Detail (Props)** uses the earlier Studio recipe for objects.
+High Detail runs in the Studio worker with an optional portable GGUF component and local model weights. The component uses the CUDA backend. The settings mark unavailable backends and inputs ignored by the upstream recipe.
 
-**Game Asset** takes an image through PiXal3D or TRELLIS.2 at 1536, QuadDC, WTiVo, LOD Tailor, PEC UV unwrapping and a 2K normal bake. UltraTex generates twelve colour views and six metal/roughness views by default. The target is 12,000 triangles. Advanced controls include reference framing, shape sampling, reconstruction, UVs, normal baking, and UltraTex settings for prompts, views, atlas and memory. Component names and options specific to the original graph host show the values required by the installed native runtime.
+### Historical native recipes
 
-During WTiVo, Studio shows the current operation, elapsed time and the 40-minute limit for that step. The full generation also includes shape generation, reduction, baking and texturing.
+The retired **High Detail · Characters** recipe used High Detail geometry, BiRefNet foreground isolation, the optional reference facial-colour pass and UltraTex 4K. **High Detail (Props)** used the earlier Studio object workflow. **Game - Default** and the standard single-image and multiview Pixal3D recipes are also historical. Their jobs keep their outputs and recorded settings. Use a current profile for new image generation or another attempt.
 
-The profile picker shows the availability of each verified local component. Game Asset uses an isolated Python environment, optional native geometry and UltraTex packages, local weights and the Blender installation already detected by Studio. Existing standard generation methods have their own component requirements.
+The original single-image **Game Asset** recipe used Pixal3D or TRELLIS.2 at 1536, QuadDC, WTiVo, LODTailor and PEC UVs. It targeted 12,000 triangles, baked a 2K normal map, and generated twelve colour views and six metallic/roughness views with UltraTex. Its WTiVo stage had a 40-minute timeout. Current Game Asset · Pixal3D Multi-view and Game Asset · Character Part use the ComfyUI recipes documented above.
 
 For completed native models, **Prepare → Texture Projection** uses the model's scene placement and its existing UVs. **Finishing board** can create an UltraTex 2K texture copy from the saved reference. **Game Copy from HD** can bake a separate lower-detail model. **HD Master Finishing** appears for assets with a reusable generation cache.
 
 ## Windows Setup
 
-Select **TRELLIS.2 image-to-3D**, then **High Detail and Game Asset**. After you accept the FLUX.2 Klein 9B and MeshLib terms, Setup prepares PiXal3D and TRELLIS.2 geometry, mesh finishing and the native UltraTex runtime. The Studio worker runs these workflows locally. The **UltraTex · 2K preview** entry in Setup is a separate six-view compatibility component. Use **Repair or resume components** to finish an interrupted native installation. See the [Windows Setup guide](WINDOWS_SETUP.md#standalone-generation-profiles).
+Select **TRELLIS.2 image-to-3D**, then **High Detail and Game Asset**. After you accept the FLUX.2 Klein 9B and MeshLib terms, Setup prepares PiXal3D and TRELLIS.2 geometry, mesh finishing and the native UltraTex runtime. These native components support High Detail and local material preparation. The Pixal3D multiview and Character Part profiles also require their managed ComfyUI components. The **UltraTex · 2K preview** entry in Setup is a separate six-view compatibility component. Use **Repair or resume components** to finish an interrupted native installation. See the [Windows Setup guide](WINDOWS_SETUP.md#standalone-generation-profiles).
 
 ## Runtime configuration
 
@@ -124,45 +92,9 @@ For local diagnostics, `TRELLIS_PIXAL3D_TRACE=1` enables synchronized timings of
 
 ### Game Asset multi-view qualification
 
-By default this experimental combination requires a complete local GPU test of
-the current multi-view recipe, or an explicit host opt-in in **Components**.
-Required runtime/component checks still apply with opt-in. The command uses the same distinct
-1024 QuadDC, 768 WTiVo grids, 4,000,000 proxy points, relative donor voxel size
-0.0015 and 768 px UltraTex defaults as the builtin profile, not the
-single-image recipe. Installing the monoview components does not qualify it. A local Desktop
-owner or Server administrator can run the following command from the installation
-folder in PowerShell, with two matching references and the installed components:
+The current ComfyUI profile checks for its installed Pixal3D, WTiVo, Blender and UltraTex components. Its finished GLB is checked for triangles, UV coordinates, embedded base color and metallic/roughness maps, plus the normal map when normal baking is enabled. A complete run of this new combination still needs review from the Studio queue. Check silhouette, openings, UV seams and normal detail on your own object.
 
-```powershell
-.\.venv\Scripts\python.exe installer\install_native_workflows.py --qualify-game-multiview "front.png" "left.png" --side-angle 90 --seed 42
-```
-
-The second image depicts the subject's left side; use `--side-angle 40` for a
-matching three-quarter view. Keep other Studio/Server computations idle. This
-command is an explicit full GPU generation outside the Server queue and credit
-system. It reuses installed runtimes and weights and downloads nothing. The
-normal FLUX.2 Klein 9B and other component terms still apply.
-
-Inputs, effective recipe, progress log, exported GLB and the technical result
-remain in a new private `temp/game-multiview-qualification-*` folder for review.
-Use `--qualification-output temp/my-qualification` to choose another new private
-subfolder of `temp` or `qa`. Existing output folders are never overwritten.
-Only a completed generation with a structurally valid textured GLB and baked
-normal map records the separate `pixal3d_multiview` entry and its recipe-bound
-receipt in `config/native-game-asset-verified.json`. Failure or interruption
-preserves the previous receipt. Reload Studio's profile catalogue afterward.
-The recorded hash is computed from the effective recipe passed to the worker.
-An older receipt for different defaults does not qualify this recipe, and a
-geometry-only finishing replay never activates the complete workflow.
-
-This qualifies technical execution, not visual quality. Review silhouette,
-openings, UVs, baked normals and material fidelity in the retained GLB. The profile
-remains experimental. A guided qualification through the normal product queue is
-a future ergonomics improvement. A component repair that recreates the native
-verification receipt can require qualification again. Experimental consent is
-stored separately in `config/native-workflow-opt-ins.json`, scoped to the
-geometry backend, view mode and current default recipe. It is revocable and does
-not accept any model licence. A changed default recipe requires a new opt-in.
+Historical jobs with `workflow_id=game_asset_native` retain the standalone Game Asset graph and the recipe saved with that run. Existing native qualification receipts in `config/native-game-asset-verified.json` describe that older implementation. The maintenance command `installer/install_native_workflows.py --qualify-game-multiview` exercises that implementation.
 
 ### High Detail geometry
 
@@ -170,13 +102,15 @@ Run `python native_high_detail_portable.py PIPELINE_SOURCE GGUF_OPERATORS_SOURCE
 
 The `config/native-high-detail.json` file uses schema `1` and defines `package` for the generated package, `models` for the weights root and `u2net` for the directory containing `u2net.onnx`. The weights root contains `Trellis2` and the local DINOv3 files. Optional `python_paths` points to local dependency directories where needed. All paths can be relative to the configuration directory.
 
-### Game Asset and standalone UltraTex
+<a id="game-asset-and-standalone-ultratex"></a>
+
+### Native dependencies for existing Game Asset jobs and standalone UltraTex
 
 - Geometry uses `config/native-pixal3d.json` for the isolated Python interpreter, portable shape architecture, BiRefNet source, MoGe source, dependencies and the weights root. The standalone UltraTex foreground step uses the configured Python, local BiRefNet source and its checkpoint.
-- Game Asset finishing uses `runtime/native-game-geometry/runtime.json` and its adjacent `character-05-recipe.json`. This runtime points to the verified QuadDC and CuMesh dependencies, UV operators, and the mesh finishing toolkit. It also requires WTiVo and a Blender installation detected by Studio.
+- Historical native Game Asset finishing used `runtime/native-game-geometry/runtime.json` and its adjacent `character-05-recipe.json`. This runtime points to the verified QuadDC and CuMesh dependencies, UV operators, and the mesh finishing toolkit. It also requires WTiVo and a Blender installation detected by Studio.
 - Standalone UltraTex uses the isolated Python under `.tools/wtivo/runtime` and the pinned operators in `runtime/native-game-texture`. It reads compatible Game Asset Python packages from their installed paths. Setup adds any UltraTex packages that are missing from those paths. The worker checks its sources and checkpoints before inference.
 - The native and compatibility components can use the same PiXal3D or UltraTex checkpoint when their manifests pin the same path, size and SHA-256. Both readers use the installed weight directly. New shared downloads use `models/native-pixal3d` or `models/native-game-texture`, and existing compatible weights can stay at their original locations.
-- Game Asset readiness depends on local engine verification and installed prerequisites. Full workflow qualification remains distinct from explicit experimental opt-in; enabling an unqualified workflow never marks it qualified. The native adapters do not launch a ComfyUI server.
+- The native Game Asset qualification receipt describes the earlier standalone implementation. The current Pixal3D Multi-view and Character Part entries report the readiness of their managed ComfyUI components.
 
 ### Optional High Detail background model
 
@@ -191,19 +125,30 @@ for it before loading its model weights. Existing geometry/material settings do
 not otherwise change. Inspect the captured cutout and conditioning image: masks
 can still remove fine features. Save a profile copy to retain an explicit choice.
 
-### Linux Pixal3D development staging
+### Linux Pixal3D and Character Part
 
-On Linux x86_64, use the Studio CPython 3.11 interpreter in an isolated test
-checkout to stage the pinned Pixal3D source and wheel overlay:
+On Ubuntu 24.04 x86_64, install the profile you need from the Studio directory. Both choices reuse the private Hi3D ComfyUI 0.45.4 program and the UltraTex weights. Read the bundled Hi3D, DINOv3 and FLUX.2 Klein model agreements before accepting them. [Hi3D hardware and driver requirements](COMFY_HI3D.md#linux-source-preview)
 
 ```bash
-./.venv/bin/python -B pixal3d_setup.py --prepare-linux-runtime
+# High Detail · Pixal3D Four-view turnaround
+./install-studio.sh --with-pixal-comfy --no-launch
+
+# High Detail · Pixal3D Multi-view and High Detail · Pixal3D Four-view turnaround
+./install-studio.sh --with-pixal-comfy-hd --no-launch
 ```
 
-This step installs no model weights, does not alter Studio's Python environment,
-and does not qualify or enable any generation profile. The Linux overlay pins
-the upstream wheel hashes separately. It uses PyAV 18.1.1 because 18.1.0 was
-yanked; the existing Windows installer and pins are unchanged. The native
-CUDA/O-Voxel environment, the standalone UltraTex path and mesh finishing still
-require separate qualification. The pinned Windows WTiVo build is not a Linux
-runtime; do not treat the low-poly merge fallback as equivalent.
+Add `--workshop-only` for a Studio installation that skips the separate Foundation generation and UniRig components. With the same original selection, add `--verify-only` to check the installed files and dependencies offline. Jobs execute operators privately in both Studio editions. The graph and previews are displayed in Studio.
+
+| Profile | Linux components |
+| --- | --- |
+| High Detail · Pixal3D Four-view turnaround | The Hi3D runtime performs all four phases. The three geometry weights are indexed by SHA-256. A fresh Hi3D install already supplies DINO and the shape VAE. Turnaround adds the multiview transformer (5,584,555,824 bytes). |
+| High Detail · Pixal3D Multi-view | The same geometry and UltraTex phases share the Hi3D interpreter. The GGUF refinement phase runs the same Comfy program with a private CPython 3.12, PyTorch 2.9.1 CUDA 12.8, xFormers, MeshLib and six pinned geometry/rasterizer extensions. Quad reconstruction runs twice on the original node implementation. |
+| Game Asset · Pixal3D Multi-view and Game Asset · Character Part | Both graphs require the WTiVo watertight operation. The pinned WTiVo distribution ships Windows PYD/DLL files. Its CMake project references native source files absent from the published tree. A Linux WTiVo package or its buildable sources are required for these two profiles. [WTiVo source tree](https://github.com/Mstafa-awad/WTiVo-WatertightVoxel-ComfyuiNode/tree/fb9e9ea6a7deec965d3a4bf43ba7a4a9ff3856f3) · [WTiVo CMake requirements](https://github.com/Mstafa-awad/WTiVo-WatertightVoxel-ComfyuiNode/blob/fb9e9ea6a7deec965d3a4bf43ba7a4a9ff3856f3/CMakeLists.txt) |
+
+**HD GPU selection.** The CuMesh and rasterizer binaries contain sm86 code and forward-compatible PTX. The four Linux CUDA wheels selected from the GGUF author's recommended index contain cubins for sm86, sm89, sm90, sm100 and sm120, among others. Setup accepts compute capabilities 8.6, 8.9, 9.0, 10.0 and 12.0. The Hi3D phases also require a CUDA 13-compatible NVIDIA driver. On minimal Ubuntu installations install the system OpenGL runtime used by PyMeshLab (`libgl1`, `libopengl0`, `libegl1`) and a C compiler for Triton. This coverage comes from inspection of the Linux libraries. The new Pixal3D paths await Linux installation and generation testing. [VisualBruno Linux wheels](https://github.com/visualbruno/ComfyUI-Trellis2/tree/14597418bbe33a440ead4667e2966408f0524a21/wheels/Linux/Torch291) · [GGUF upstream installer](https://github.com/Aero-Ex/ComfyUI-Trellis2-GGUF/blob/b3b9e951874c5fb5c936566c93b908299be08b2c/install.py) · [Studio wheel hashes](../installer/pixal-hd-comfy-linux.json)
+
+The shared Pixal and UltraTex checkpoints stay in Studio's model directories. The HD installer places its Q4 checkpoints under `models/trellis2-gguf/weights` and U2Net under `models/rembg`. On Windows and Linux the refiner resolves the pinned GGUF files locally and passes its selected, verified DINOv3 directory directly to the image encoder. It reuses the Foundation checkpoint at `engine/MODELS/dinov3` or the checkpoint already present in the GGUF installation. With a Workshop-only Linux installation, a new DINOv3 download is extracted into the GGUF model directory.
+
+<a id="linux-pixal3d-development-staging"></a>
+
+For maintenance of the earlier standalone adapter, `./.venv/bin/python -B pixal3d_setup.py --prepare-linux-runtime` stages its original CPython 3.11 sources and dependency overlay. The two profile installers above use the shared Hi3D engine.

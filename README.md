@@ -35,7 +35,7 @@ See how to choose a generation profile, inspect and refine a model, make a light
 
 1. Download Windows Setup and verify the unsigned executable against `SHA256SUMS.txt`. [Latest release](https://github.com/yoslo59/TRELLIS-Studio/releases/latest)
 2. Choose **Desktop** for one user or **Server** for separate, approved browser accounts. Both include **Workshop** for GLB import, viewing and library management. Standard animation clips and UniRig are optional. [Windows Setup](docs/WINDOWS_SETUP.md) · [Server setup](docs/SERVER.md)
-3. **Try the viewer** by importing a GLB, or **generate from an image** with the recommended **Hi3D generation** component on a compatible NVIDIA system. Use **Check this PC** to check your GPU, driver and disk space, and review the model terms before installing. **TRELLIS.2 Standard** is a separate generation path. Blender is required for Hi3D Low Poly, baked game copies and Blender-dependent imports and exports. [Hardware and optional components](docs/WINDOWS_SETUP.md#standalone-generation-profiles)
+3. **Try the viewer** by importing a GLB, or **generate from an image** with the recommended **Hi3D generation** component on a compatible NVIDIA system. Use **Check this PC** to check your GPU, driver and disk space, and review the model terms before installing. The **TRELLIS.2 Standard** Setup component supplies Foundation dependencies. Select a current generation profile in Create. Blender is required for Hi3D Low Poly, baked game copies and Blender-dependent imports and exports. [Hardware and optional components](docs/WINDOWS_SETUP.md#standalone-generation-profiles)
 
 **Text-to-motion is optional.** Setup offers **Kimodo** on CPU and **UniMate** on compatible NVIDIA CUDA hardware. Both use WSL2. The UniMate checkpoint is licensed for non-commercial use under CC BY-NC 4.0. Check the hardware, storage and model terms before selecting either component. [Motion generation setup](docs/MOTION_GENERATION.md)
 
@@ -77,7 +77,7 @@ the same prerequisites, run
 | Profile or component | Linux preview status |
 | --- | --- |
 | Hi3D 1024, Hi3D 1536, Low Poly · Hi3D · 12K tris | Textured GLB export tested on an RTX 4070 Ti 12 GB under Ubuntu 24.04 **WSL2**. Native Ubuntu GPU testing is still pending. |
-| High Detail · 2M and High Detail · Pixal3D Multi-view · 2M | Not yet qualified end to end on Linux. Pixal3D multiview geometry and standalone UltraTex texturing were tested separately under WSL2. |
+| High Detail · 2M and High Detail · Pixal3D Multi-view · 2M | Not yet qualified end to end on Linux. Earlier standalone Pixal3D geometry and UltraTex texturing were exercised separately under WSL2. The current ComfyUI combination awaits Linux qualification. |
 | Game Asset · Pixal3D Multi-view · 12K tris | Not currently supported on Linux or WSL because its finishing requires the Windows-only WTiVo build used by Studio. |
 | Animation | Not covered by the Hi3D preview command above. See the [native Linux guide](INSTALLATION.md#linux-native-nvidia) for the separate TRELLIS.2/CUDA 12.8 and UniRig path. |
 
@@ -93,8 +93,8 @@ for the full prerequisites and troubleshooting.
 
 | Workspace | Features |
 | --- | --- |
-| **Create** | Local TRELLIS.2 and Pixal3D generation with shared profiles, selectable texture methods and master finishing. Preview the cutout and framing, then crop or correct the mask while keeping the original. |
-| **Queue** | Schedule batches of up to 30 images. Correct the recipe of a failed job and create a linked retry with the same references and seed. The original failure remains available for review. |
+| **Create** | Generate from reference images with Hi3D, Direct3D, Pixal3D, Character Part or native High Detail. Each profile lists its required inputs and editable stages. Preview the cutout and framing, then crop or correct the mask while keeping the original. |
+| **Queue** | Schedule batches of up to 30 images. For an active profile, correct a failed job and create a linked retry with its saved references. The original failure remains available for review. |
 | **Collection** | Textured and clay card previews, search, category/type/review filters, favourites, tags, notes, nested folders, saved views, multiple selection and restorable trash. |
 | **Review** | PBR/clay/normals/wireframe views, camera presets, adjustable lighting, roughness and metallic controls, synchronised before/after comparison, topology/UV/material/dimension diagnostics. |
 | **Animate** | UniRig skeleton and skin-weight prediction, post-rig joint editing for compatible humanoids, 84 authored humanoid motions, creature presets and optional local text-to-motion. |
@@ -120,11 +120,7 @@ Choose **Prepare → Refine face** on a textured character before rigging. Check
 
 Refined copies show the saved intensity and provide a shortcut to their source model. If a copy fails, open **Refine face on source** in the queue to try again.
 
-Select **HD Master** in single-image or multi-view mode to retain the full decoded geometry and material volume. Its working GLB has a default ceiling of 1.2 million triangles. Studio measures surface deviation after simplification and keeps a lighter mesh when it meets the tolerance. Increase the ceiling in the generation settings to allow more geometry when needed. Use **Keep source for finishing variants** with other profiles and **Preview reference** to check how thin parts, hands and feet survive the cutout.
-
-Choose **Repair Holes** under **Advanced Settings → Finishing override** with HD Master to rebuild the surface before the first GLB export. Remesh displays the triangle counts of the current GLB and the cached source when known. Each variant is generated from that cache, which can contain many more triangles than the working GLB.
-
-Choose **Balanced Reconstruction** with HD Master, or **HD Reconstruction (768)** in **Remesh** for a compatible saved source, to rebuild a cracked surface at the HD budget. The recipe uses a 768 reconstruction grid, band 1, surface projection 0, small-hole filling, and no pre-decimation. Check close-ups of seams, fingers and openings because reconstruction can soften fine geometry.
+Models saved with the retired **HD Master** profile may still have the full decoded geometry and material volume. Its original working mesh had a default ceiling of 1.2 million triangles. **Remesh** shows the triangle counts of the working model and cached source when available. Choose **HD Reconstruction (768)** on a compatible source to rebuild a cracked surface. Inspect seams, fingers and openings because reconstruction can soften fine geometry.
 
 Open **Prepare → HD Master Finishing** on a model with a 1024 or 1536 cached source to create a linked dense PBR master. Choose **WTiVo 1024** with the external runtime and Blender, or **Studio 768** with the built-in reconstruction. Both methods cap the master at 3 million triangles and default to 4K textures where enabled. Studio unwraps the finished geometry and samples the cached material volume without rerunning generation. Use **Texture Projection** for further color work or **Game Copy from HD** to build a separate low-poly copy. [Workflow and engine details](docs/WTIVO.md)
 
@@ -161,18 +157,22 @@ The source cache can take hundreds of megabytes per model. Studio stores it once
 
 ### Generation profiles
 
-Choose a profile in **Create**. Studio prefers **High Detail · Hi3D 1024** when
-it is available, unless you saved another profile with **Use at startup**.
-Install the generation components required by each profile.
+Choose a profile in **Create**. The browser remembers an available profile chosen with **Use at startup**. Otherwise it prefers **High Detail · Hi3D 1024**, then another ready profile in the current catalogue. REST and MCP require an explicit profile ID for each generation. The catalogue contains twelve built-in profiles across Desktop and Server. Availability depends on installed components and account permissions.
 
-| Profile | What it produces |
-| --- | --- |
-| **High Detail · Hi3D 1024** and **Hi3D 1536** | Dense meshes from one reference, with UVs and UltraTex materials. Default textures are 2K; there is no automatic low-poly reduction. |
-| **Low Poly · Hi3D · 12K tris** | Experimental workflow with an editable triangle target, baked normals and 2K materials. Requires Blender and administrator access in Server mode. |
-| **High Detail · 2M** and **High Detail · Pixal3D Multi-view · 2M** | Dense assets with a two-pass refinement workflow. Multiview uses additional references for the initial geometry and the front image for refinement and materials. |
-| **Game Asset · Pixal3D Multi-view · 12K tris** | Experimental multiview recipe with WTiVo reconstruction, reduction, baked normals and UltraTex. Not supported on Linux or WSL. |
+| Generation profile | Required references | Default result |
+| --- | --- | --- |
+| High Detail · Hi3D 1024 and High Detail · Hi3D 1536 | One colour image | Dense surface at the selected geometry resolution, with UVs and UltraTex 2K. |
+| Low Poly · Hi3D | One colour image | 12,000-triangle target with a normal bake and UltraTex 2K. Requires Blender and administrator access on Server. |
+| Direct3D V3 · Max Detail and Direct3D V3 · Low VRAM | Front colour image and an aligned clay render | 1024 refinement and an UltraTex 2K base-colour atlas. Low VRAM limits the refinement token budget. |
+| Direct3D V3 · Multiview | Front, left, back and right images at 90° intervals | Four-view geometry with Direct3D refinement and an UltraTex 2K base-colour atlas. |
+| Direct3D V3 · Low Poly | Front colour image and an aligned clay render | 20,000-triangle target and an UltraTex 2K base-colour atlas. |
+| High Detail · Pixal3D Multi-view | Front plus one to three side or back images | 1024 geometry, a second detail pass, a two-million-triangle target and UltraTex 2K. |
+| Game Asset · Pixal3D Multi-view | Front plus one to three side or back images | 12,000-triangle target with baked normals and UltraTex 2K. Its WTiVo step requires Windows. |
+| High Detail · Pixal3D Four-view turnaround | Four orthogonal views or one horizontal four-panel sheet | 512-to-1536 geometry, a 700,000-triangle target, baked normals, ambient occlusion and UltraTex 4K. |
+| Game Asset · Character Part | One isolated head, garment or limb | One textured part for assembly. The head target starts at 4,500 triangles. Its WTiVo step requires Windows. |
+| High Detail | One front image | Native GGUF refinement and a two-million-triangle target, with UltraTex or TRELLIS.2 PBR materials. |
 
-[Hi3D guide](docs/COMFY_HI3D.md) · [Native workflow profiles](docs/NATIVE_PROFILES.md)
+[Hi3D guide](docs/COMFY_HI3D.md) · [Studio generation workflows](docs/NATIVE_PROFILES.md)
 
 Edit supported stages in the form or the connected workflow graph. **Save a
 copy** keeps your settings as a personal recipe, and **Reset profile settings**
@@ -180,52 +180,22 @@ restores its defaults. While a job runs, **View generation graph** shows the
 active stage and its elapsed time. Where available, the saved graph shows
 previews of the actual cutout, geometry, UV layout and materials.
 
-**Existing jobs and recipes keep their settings.** The older High Detail
-(Props), Figure Master and single-image Game Asset presets are hidden from the
-normal picker, not removed from saved recipes or the API. With only standard
-generation installed, the Create fallback is **TRELLIS.2 Standard**. The API
-default `game_d` is unchanged.
+Select **Open workflow graph** to see the complete workflow in Studio. The node cards follow the original column order and retain the source groups, ports and connections, including optional branches. Expand a supported card to edit its settings. The same graph shows the active operation and the previews produced by a job.
 
-**HD Master** and **Detail Refinement** are separate finishing options.
-[HD Master Finishing](docs/WTIVO.md#hd-master-finishing) ·
-[Hi3D Detail Refinement](docs/HI3D.md)
+<a id="texture-methods"></a>
+<a id="optional-pixal3d-generation"></a>
 
-### Texture methods
+### Textures and Pixal3D references
 
-In **Create → Output Quality**, choose **Native PBR** for the engine's materials,
-**Multiview refinement** to harmonize color and blend six views on compatible
-single-image jobs, or **UltraTex · 2K (local preview)** for six color and six
-metallic/roughness views baked to the existing 2K UV atlas. Multiview and UltraTex
-require their optional runtimes. UltraTex is for private, non-commercial and
-non-production evaluation under the FLUX.2 Klein 9B terms. [Windows Setup](docs/WINDOWS_SETUP.md) · [UltraTex guide](docs/ULTRATEX.md)
+The workflow graph shows the material stages and atlas size for each profile. Direct3D uses UltraTex for base colour. Pixal3D and Character Part also bake metallic and roughness information. Native High Detail offers UltraTex on the finished mesh or TRELLIS.2 PBR. The separately installed **UltraTex · 2K (local preview)** component serves compatible texture-refinement operations. See the component terms for non-commercial evaluation. [Windows Setup](docs/WINDOWS_SETUP.md) · [UltraTex guide](docs/ULTRATEX.md)
 
-### Optional Pixal3D generation
+For either Pixal3D Multi-view profile, match pose, framing and scale across two to four images. Choose 40° or 90° to match the side views. Left and right are relative to the subject. **Swap sides** exchanges them and the back view corresponds to 180°. For Four-view turnaround, supply all four orthogonal views in front, left, back, right order. Review each preview before generation. [Pixal3D inputs and platform requirements](docs/NATIVE_PROFILES.md)
 
-Windows Setup offers Pixal3D multi-view. On a source installation, run
-**Install Pixal3D.cmd**. Add the optional single-image checkpoint and MoGe-2
-camera estimator by running `"Install Pixal3D.cmd" --single-image` in Command
-Prompt from the Studio folder. See [optional setup](INSTALLATION.md#optional-pixal3d-generation).
+### Historical models
 
-In Create, use **Change** next to **Generation method**. **Pixal3D · Single image**
-uses one image of an object or a character. MoGe-2 estimates its camera framing.
-**Pixal3D · Multi-view** uses a front view and one to three complementary views
-at consistent pose and scale. Choose the side angle that matches the references.
-The left and right slots are relative to the subject. **Swap sides** switches
-those images. The back slot represents 180°. References accept PNG, JPEG and
-WebP up to 25 MB each. Studio prepares the cutouts and framing locally.
+Older **Game - Default**, **High Detail (Props)**, **High Detail · Characters**, **HD Master**, and standard Pixal3D jobs retain their settings and output in the collection. Open a model’s history to inspect its recipe. For new image generation or another attempt, choose a current profile. Compatible saved personal profiles remain available in **Create**.
 
-Both Pixal3D modes use the 1024 cascade and Studio's local queue. New monoview
-jobs use 12 steps per pass. New multi-view jobs use 12 structure steps, 20 steps
-in each geometry pass and 12 material steps, with guidance 7.5 / 7.5 / 1.
-Replaying a saved version 1 or 2 job retains its historical 12-step
-high-resolution pass. Keep the references, seed and finishing settings fixed
-when comparing recipes.
-
-Enable **Reproject the original face photo** to transfer the visible face from the original front photo into the generated base color. Use a sharp, unobstructed front view with the face large enough to see the eyes, nose and mouth. The pass runs locally after generation and keeps the existing mesh and other material maps. Check its status in the model details. If the faces cannot be aligned reliably, Studio keeps the generated texture.
-
-The multi-view runtime uses about 8.25 GiB of pinned downloads before Python
-dependencies. Single-image generation adds about 6.4 GiB. Review the
-orientation, silhouette and fine details in the 3D preview.
+The retired standard Pixal3D recipes used 1024 geometry. Early multiview versions used twelve steps in the high-resolution pass, later versions used twenty, and some jobs applied face-photo reprojection after texturing. Their stored recipes identify which settings produced each result. A compatible source cache still supports **HD Master Finishing**, **Detail Refinement** or a game copy. [HD Master Finishing](docs/WTIVO.md#hd-master-finishing) · [Hi3D Detail Refinement](docs/HI3D.md)
 
 ### Import and review
 

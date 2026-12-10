@@ -116,14 +116,12 @@ Sources: [MCP setup](https://learn.chatgpt.com/docs/extend/mcp?surface=cli),
 
 1. `studio_status`, `list_profiles`, `list_models`, `get_model`.
 2. `upload_source` with a caller-selected absolute local image/model path.
-3. `queue_generation` or `import_model` with its returned source ID.
+3. Choose `recipe.profile_id` from `list_profiles` and submit the uploads with `queue_generation` or `queue_multiview_generation`. For an uploaded model, use `import_model`.
 4. Poll `get_model`; inspect `state`, progress and any `operation_error`.
 5. Use `get_finishing_options` to read the retained master and available
    budgets. Queue a linked variant with `queue_refinish`, including surface
    repair or normal-map baking when needed. Set `hd_reconstruction: true` to
-   reconstruct a supported saved source with the 768 grid. For new Dense Master
-   jobs use `overrides.hd_reconstruction` on `queue_generation`, or the
-   top-level option on `queue_multiview_generation`.
+   reconstruct a supported saved source with the 768 grid.
 6. Use `get_job_recovery` to inspect a failed job for a verified native UV/material
    checkpoint. If available, pass `{"resume_from_checkpoint":true}` as the
    `changes` argument of `retry_job` to skip completed geometry with the unchanged
@@ -258,16 +256,20 @@ These records stay in the generation log and do not replace progress stages.
 The mode, internal view resolution, output atlas and effective runtime options are saved with the new reference provenance
 and result.
 
-`studio_status` lists each `generation_methods` entry and the
-`create_master_finishing` methods installed on this host.
-`queue_generation` accepts `engine: "pixal3d_single"` for one reference image,
-with automatic MoGe-2 framing. It defaults to TRELLIS.2.
-`queue_multiview_generation` uses Pixal3D with the front and additional views.
-Both tools accept `profile_id: "dense_master"` and
-`master_finishing: "studio_768"` (Balanced Reconstruction) or `"wtivo_1024"`
-(Surface Closure) to publish one finished master. The generation profile
-sets the triangle and atlas budgets. The default HD Master budget is 1.2M
-triangles and 2K.
+Use `list_profiles` to check availability, required references and editable stages before submitting a generation. The chosen profile determines the geometry and texture engines.
+`queue_multiview_generation` supports Pixal3D and Direct3D Multiview.
+Direct3D Multiview and High Detail · Pixal3D Four-view turnaround require front, left, back and
+right uploads. For Direct3D Max Detail, Low Poly or Low VRAM, use `queue_generation` with
+the colored front in `upload_id` and an aligned clay render in `clay_upload_id`.
+The High Detail and Game Asset Pixal3D Multi-view profiles take two to four matching
+views. Character Part takes one isolated piece. These profiles run in ComfyUI
+and expose their editable settings and component availability through `list_profiles`.
+Studio shows the complete workflow in one graph, using native cards, source column order, groups, ports and connections. Optional branches remain visible and recorded previews appear on the corresponding stages. For automation, use the editable field IDs returned by `list_profiles`.
+
+Pass single-view graph edits in `recipe.overrides.workflow_options` and
+multi-view graph edits in `recipe.workflow_options`. The returned job ID works
+with `get_model` throughout generation.
+Supply `recipe.profile_id` on both tools. Use an identifier from `list_profiles` and check its required inputs. A retired profile cannot create a new generation or retry.
 
 `get_finishing_options` reports `wtivo_reconstruction` and `wtivo_reason`.
 When available, `queue_refinish` accepts `{"wtivo_reconstruction":true}` along
@@ -281,12 +283,8 @@ master. Pass `{"master_finishing":"wtivo_1024","texture_size":4096}` or
 the actual default atlas size and available methods on the host. Both create
 linked variants from the saved source with a 3M triangle ceiling.
 
-For Detail Refinement, pass `master_finishing: "hi3d_512"` or
-`"hi3d_1024"` to `queue_generation` with `engine: "trellis2"` and
-`profile_id: "dense_master"`. The profile or `overrides.resolution` sets the
-generation resolution. For a model with a retained native TRELLIS.2
-single-image source and cutout, check
-`get_finishing_options` and pass the same method to `queue_refinish`.
+For Detail Refinement on a model with a retained native TRELLIS.2 single-image source and cutout, check
+`get_finishing_options` and pass a supported `master_finishing` method to `queue_refinish`.
 [Powered by Hi3D 1.0](http://hi3d.ai/) · [Runtime setup](HI3D.md)
 
 `get_texture_projection_options` lists compatible references, camera modes and
