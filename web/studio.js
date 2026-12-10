@@ -22,8 +22,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createAdvancedControls } from './advanced-controls.js?v=hi3d-atlas-sync-1';
-import { createProfileControls } from './profiles.js?v=hi3d-create-default-2';
-import {createCreateGuide} from './create-guide.js?v=local-goal-polish';
+import { createProfileControls } from './profiles.js?v=goal-profiles-1';
+import {createCreateGuide} from './create-guide.js?v=goal-profiles-1';
 import { textureMethodAvailability, textureMethodChoices } from './texture-methods.js?v=figure-master-ultratex';
 import {createCardMenu,updateCardStatus,icon} from './card-menu.js?v=texture-variant';
 import {createCardTurntables} from './card-turntable.js?v=figure-master-ultratex';
@@ -131,7 +131,7 @@ profileControls=await createProfileControls(advancedControls,{
   setWorkflow:multiview.setWorkflow,
 });
 createGuide=createCreateGuide({
-  host:$('createGoalGuide'),getProfiles:()=>profileControls.catalogue,
+  host:$('createGoalGuide'),getProfiles:()=>profileControls.guideProfiles,
   selectProfile:profileControls.selectProfile,
   openImport:()=>$('openImport').click(),openCollection:()=>$('openLibrary').click(),
   openAdvanced:()=>{

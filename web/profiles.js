@@ -506,13 +506,16 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     profiles=data.profiles;
     serverStartup=defaultCreateProfile(profiles,data.startup_profile,data.default_profile);
   }
+  function displayName(profile){
+    if(profile.builtin && profile.id==='high_detail' && serverStartup===profile.id) return 'TRELLIS.2 Standard';
+    return (profile.builtin && profileNames[profile.id]) || profile.name;
+  }
   function options(){
     $('profileChoice').replaceChildren();
     for(const builtin of [true,false]){
       const group=document.createElement('optgroup');group.label=builtin?'Built-in profiles':'My profiles';
       for(const p of profiles.filter(p=>isSelectableCreateProfile(p,serverStartup)&&p.builtin===builtin)){
-        const name=p.builtin&&p.id==='high_detail'&&serverStartup===p.id
-          ? 'TRELLIS.2 Standard' : (p.builtin&&profileNames[p.id])||p.name;
+        const name=displayName(p);
         const count=p.workflow?.target_faces??p.settings.triangles;
         const target=p.settings.master_finishing==='none'?'Full mesh':count>0
           ? new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(count)+' tris':'Dense mesh';
@@ -648,7 +651,10 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     finally{saving=false;$('confirmProfile').disabled=false;}
   };
   return {sync,selectProfile:apply,updateHistory:history.update,reset:()=>apply(selected?.id||startupProfile),
-    get catalogue(){return selectableProfiles();},
+    get guideProfiles(){
+      return selectableProfiles().filter(p=>p.builtin && (p.id==='game_asset_native' || isSelectableCreateProfile(p,serverStartup)))
+        .map(p=>({...p,name:displayName(p)}));
+    },
     setFinishingCapabilities(available, hdAvailable, methods, texturing, textureMethods){
       const supported=methods||{};
       const texturingSupport=texturing||{};

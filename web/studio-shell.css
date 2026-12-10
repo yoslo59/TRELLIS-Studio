@@ -379,6 +379,9 @@ body {
 .create-goal-choice[aria-pressed=true] .create-goal-mark { color: var(--accent); }
 .create-goal-detail { margin-top: 12px; padding: 12px 3px 2px; border-top: 1px solid #3a4936; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
 .create-goal-detail > strong { display: block; color: #edf5e6; font-size: 12px; }
+.create-goal-detail [hidden] { display: none; }
+.create-goal-profile:not([hidden]) { display: grid; gap: 5px; }
+.create-goal-profile select { width: 100%; min-width: 0; }
 .create-goal-detail > p { margin: 9px 0; color: var(--muted); }
 .create-goal-detail > button { width: 100%; margin-top: 8px; min-height: 36px; border-radius: 8px; }
 .create-goal-detail > button.secondary { background: var(--accent); border-color: var(--accent) !important; color: #172310; }
