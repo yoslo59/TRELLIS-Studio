@@ -51,6 +51,10 @@ ul, ol { padding-inline-start: 1.5rem; }
 figure { margin: 1.4rem 0; }
 figure img { width: 100%; max-width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: .55rem; }
 figcaption { margin-top: .5rem; color: var(--muted); font-size: .88rem; }
+.guide-reference-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1.25rem; margin-block: 1.25rem; }
+.guide-reference-pair figure { margin: 0; min-width: 0; }
+.guide-reference-pair img { background: #e2e5e0; }
+.guide-reference-pair a { display: inline-block; margin-top: .4rem; font-size: .88rem; }
 .table-wrap, .guide-table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .94rem; line-height: 1.45; }
 th, td { padding: .7rem .75rem; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }

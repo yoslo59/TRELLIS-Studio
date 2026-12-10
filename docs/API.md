@@ -80,6 +80,8 @@ for local availability and editable workflow settings. Each row uses UltraTex.
 | `high_detail_pixal3d_multiview`, `game_asset_pixal3d_multiview` | `POST /generations/multiview` | `upload_id` plus one to three side or back uploads. Choose 40° or 90° for the sides. |
 | `game_asset_character_part` | `POST /generations` | `upload_id` for one isolated part |
 
+For the three paired Direct3D profiles, upload each image separately. Supply the colour image ID as `upload_id` and the matching matte-grey image ID as `clay_upload_id`. The user guide includes a downloadable example pair. [Colour and clay references](../web/studio-guide.html#clay-reference)
+
 Supply single-view stage overrides under `overrides.workflow_options`. The
 multi-view route accepts `workflow_options` at the top level. Studio records
 the original images by role for retry and for the generation graph. For Character

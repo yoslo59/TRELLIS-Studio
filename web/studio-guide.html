@@ -7,15 +7,13 @@
   <title>User guide · TRELLIS Studio</title>
   <link rel="icon" href="trellis-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="studio-guide.css">
-  <link rel="alternate" href="studio-guide.fr.html" hreflang="fr">
 </head>
 <body class="guide-page">
   <a class="skip-link" href="#content">Skip to guide</a>
   <header class="guide-header">
     <a class="brand guide-brand" href="/"><img src="trellis-mark.svg" alt="" width="32" height="32"> TRELLIS Studio</a>
-    <nav aria-label="Studio and language">
+    <nav aria-label="Studio">
       <a href="/">Open Studio</a>
-      <a href="studio-guide.fr.html" lang="fr" hreflang="fr">Français</a>
     </nav>
   </header>
   <div class="guide-layout">
@@ -25,6 +23,7 @@
         <li><a href="#start">Create your first model</a></li>
         <li><a href="#profiles">Choose a profile</a></li>
         <li><a href="#references">Prepare the references</a></li>
+        <li><a href="#clay-reference">Colour and clay for Direct3D</a></li>
         <li><a href="#graph">Read the workflow graph</a></li>
         <li><a href="#queue">Queue and retry</a></li>
         <li><a href="#library">Inspect and organise models</a></li>
@@ -62,7 +61,7 @@
         <div class="guide-table-wrap" role="region" aria-label="Profile comparison" tabindex="0">
         <table>
           <caption>Inputs and default output for the Hi3D, Pixal3D, Direct3D and Character Part workflows</caption>
-          <thead><tr><th scope="col">Profile</th><th scope="col">Supply</th><th scope="col">Choose it for</th></tr></thead>
+          <thead><tr><th scope="col">Profile</th><th scope="col">Required images</th><th scope="col">Choose it for</th></tr></thead>
           <tbody>
             <tr><th scope="row">High Detail</th><td>One front reference.</td><td>Studio’s native profile uses GGUF refinement and a default target of two million triangles.</td></tr>
             <tr><th scope="row">High Detail · Hi3D 1024 / 1536</th><td>One colour reference.</td><td>A dense master with UVs and UltraTex materials. 1536 uses a higher geometry resolution. Both default to a 2K atlas.</td></tr>
@@ -85,12 +84,31 @@
       <section id="references" aria-labelledby="references-title">
         <h2 id="references-title">Prepare the references</h2>
         <p>Use PNG, JPEG or WebP, up to 25 MB per image. Frame the whole object and keep a little margin around the silhouette. For multiple views, use the same object, pose, proportions, scale and camera height. Keep the camera level if the finished object should stand upright.</p>
+        <h3 id="clay-reference">When is a clay reference required?</h3>
+        <p><strong>Direct3D V3 · Max Detail, Low Poly and Low VRAM each require two images from the same camera angle.</strong> Drop the colour image into the main <strong>Source Image</strong> slot and the matching grey image into <strong>Clay reference</strong>. If you have added the colour image and the counter reads <strong>1 / 2 references</strong>, add the clay image to complete the pair.</p>
+        <div class="guide-reference-pair">
+          <figure>
+            <img src="guide-media/reference-colour.webp" width="1254" height="1254" loading="lazy"
+                 alt="Teal watering can with a yellow painted stripe, an arched handle and a brass sprinkler head angled to the left.">
+            <figcaption><strong>Source Image — colour.</strong> VecShape uses the silhouette and image to build the initial mesh. UltraTex uses this same view for the surface colours, including the painted stripe.</figcaption>
+            <a href="guide-media/reference-colour.webp" download="watering-can-colour.webp">Download colour reference</a>
+          </figure>
+          <figure>
+            <img src="guide-media/reference-clay.webp" width="1254" height="1254" loading="lazy"
+                 alt="Matching watering can in matte grey with an open handle, sprinkler holes, a raised base rim and a smooth side wall.">
+            <figcaption><strong>Clay reference — shape.</strong> Direct3D uses this view to refine the mesh. The handle opening, spout and raised rim are visible in relief. The painted stripe disappears on the smooth side wall.</figcaption>
+            <a href="guide-media/reference-clay.webp" download="watering-can-clay.webp">Download clay reference</a>
+          </figure>
+        </div>
+        <h3>How to make a matching clay image</h3>
+        <p>If you have a 3D scene, keep the camera and pose fixed, apply one matte grey material to the whole subject and render again at the same size. Use soft light that shows edges, seams and recesses. A greyscale filter keeps painted patterns and shiny reflections in the image. Those can look like surface detail to the refiner.</p>
+        <p>If you have a photo, you can ask an image editor to generate the clay view from it. Ask it to keep the silhouette, camera angle, pose, scale and crop. Overlay the two images at half opacity to check alignment. On this watering can, the tip of the spout, the opening under the handle and the bottom rim should line up. Correct any shifted features before uploading. To generate directly from a single colour image, choose <strong>High Detail · Hi3D 1024</strong>.</p>
+        <p>The <strong>Clay</strong> control in Studio’s 3D viewer changes how an existing mesh is displayed. The <strong>Clay reference</strong> slot supplies an image before generation.</p>
         <h3>Separate views</h3>
+        <p><strong>Direct3D V3 · Multiview</strong> requires four colour images, one from each side. VecShape starts from the front and Direct3D uses all four to refine the shape. UltraTex takes its colour reference from the front, so a marking visible only on the back has no direct colour reference in this workflow.</p>
         <p>The side labels refer to the <strong>subject’s own left and right</strong>. In the two-to-four-view Pixal3D profiles, choose <strong>Three-quarter · ±40°</strong> or <strong>Profile · ±90°</strong> to match the side images. The back is 180°. Use <strong>Swap sides</strong> when the side labels on the source follow the opposite convention. For a turnaround, supply views at 0°, 90°, 180° and −90°.</p>
         <h3>A turnaround sheet</h3>
-        <p>Choose <strong>Import four-view sheet</strong>. The editor expects a single horizontal row in front, left, back, right order. Start with <strong>Equal quarters</strong>, or choose <strong>PixelArtistry example</strong> for a sheet matching that template. Adjust the left and right pixel boundaries of each panel, inspect all four previews, then choose <strong>Use four views</strong>. For an irregular or stacked sheet, supply the four images separately.</p>
-        <h3>A coloured front and a clay image</h3>
-        <p>For Direct3D Max Detail, Low Poly and Low VRAM, supply a neutral render of the same subject for <strong>Clay reference</strong>. Match pose, camera, scale and framing to the coloured front. Use the clay image to describe geometry. Keep the front in colour so UltraTex has the intended material reference.</p>
+        <p>For <strong>High Detail · Pixal3D Four-view turnaround</strong>, choose <strong>Import four-view sheet</strong>. The editor expects a single horizontal row in front, left, back, right order. Start with <strong>Equal quarters</strong>, or choose <strong>PixelArtistry example</strong> for a sheet matching that template. Adjust the left and right pixel boundaries of each panel, inspect all four previews, then choose <strong>Use four views</strong>. For Direct3D Multiview, supply the four images separately.</p>
         <h3>Check the silhouette</h3>
         <p>Open the reference preview and inspect the cutout against its background. Restore missing edges or erase unwanted background with the mask controls where offered. Check spaces between fingers and limbs, chair legs and handles. A reference with a cropped foot or a merged opening is worth correcting before starting a long run.</p>
       </section>

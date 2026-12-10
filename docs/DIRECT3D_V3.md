@@ -1,8 +1,8 @@
 # Direct3D V3 profiles
 
-Studio runs the Direct3D refiner with a VecShape coarse mesh and finishes the result with UltraTex. The four profiles use the default VecShape branch selected in the source graphs. The generator reads the original front color image for VecShape and for UltraTex. Studio records each additional input by its role.
+All four profiles build a coarse mesh with VecShape, refine its geometry with Direct3D V3 and texture the finished mesh with UltraTex. The profiles differ in the images that guide refinement.
 
-| Studio profile | Refinement inputs | Geometry and output |
+| Studio profile | Required uploads | Geometry and output |
 | --- | --- | --- |
 | Direct3D V3 · Max Detail | Front color and separately supplied, aligned clay image | Single stage at 1024, 16 steps, FDG scale 9. The texture mesh targets 500,000 triangles before unwrapping. |
 | Direct3D V3 · Multiview | Front, subject’s left, back and subject’s right | Cascade through 512 and 1024 with 16 steps per stage and four-view facing weights. VecShape uses the front view. The extra three views condition the refiner. The texture mesh targets 500,000 triangles. |
@@ -11,11 +11,17 @@ Studio runs the Direct3D refiner with a VecShape coarse mesh and finishes the re
 
 The pinned source graphs request 1536 for refinement. Studio caps refinement at 1024. Max Detail, Multiview and Low Poly retain the authored 150,000-token budget. Low VRAM halves that budget for smaller GPUs. Shrink-to-fit can reduce fine geometry when a subject exceeds the token budget. All four prepare UVs at 4096 and use UltraTex to generate ten 1024-pixel albedo views in 25 steps for a 2048 base-color atlas. The graph exposes editable controls for sampling, target triangles, text prompts, output atlas and refinement resolution.
 
-A clay input is a neutral render of the same subject in the same position, orientation and framing as the color input. A multiview input set depicts one object under consistent framing. The displayed left and right correspond to the subject. [PixelArtistry’s workflow descriptions and comparisons](https://github.com/pixelartistry/PixelArtistry-Direct3D-V3/tree/d67fb1b7c4e59c46968ae32d13131fe2d48662e8)
+## Color and clay references
+
+**Max Detail, Low Poly and Low VRAM require two front images.** VecShape reads the original color image and its BiRefNet foreground mask to build the coarse mesh. Direct3D then receives that mesh, the separate clay image and a second mask computed from the clay image. UltraTex returns to the original color image and its mask for the final texture. The smaller triangle budget in Low Poly and the smaller token budget in Low VRAM use the same pair of references as Max Detail.
+
+For the clay image, render the same object with a plain matte material. Keep the camera, pose, scale and framing aligned with the color view. A painted stripe belongs in the color image. A raised ridge should still be visible through light and shadow in the clay render. Simply desaturating a photograph preserves painted markings and reflections. [How to prepare a clay reference in Studio](../web/studio-guide.html#clay-reference)
+
+**Multiview requires four color views** spaced 90° apart in front, subject’s left, back and subject’s right order. It has no clay input. VecShape still builds the coarse mesh from the front image and its mask alone. Direct3D refines that mesh using all four views, each with its own foreground mask. UltraTex takes the original front color image as its sole image reference. A marking visible only on the back therefore has no direct image input to the texture bake. [PixelArtistry’s workflow descriptions and comparisons](https://github.com/pixelartistry/PixelArtistry-Direct3D-V3/tree/d67fb1b7c4e59c46968ae32d13131fe2d48662e8)
 
 ## Graphs and previews
 
-Studio derives these graphs from the connected operators that produce the textured GLB. The stored recipes preserve operator IDs, material settings and the selected side of each lazy switch. Each job binds only its uploaded images and managed local resources. On the active path, the raw VecShape mesh enters the refiner directly. The inactive TRELLIS.2, WTiVo and alternate coarse-model branches in the editable upstream canvas need their own operator and resource qualification before they could become Studio choices.
+The Studio graph displays the full source workflow, including its optional branches, as expandable Studio cards. The stored recipe records which operators produce the textured GLB. Follow the colour reference to VecShape for the initial mesh, then inspect the Direct3D refiner’s image input to see where the clay or multiview references enter. Previews appear on the corresponding cards as the job produces them.
 
 Geometry generation, Direct3D refinement, mesh reduction and UVs, text prompt encoding and material generation run as five isolated processes. The refiner may create its own child worker. Cancellation and the Windows memory limit cover the owned process tree. Intermediate arrays remain private to the job. The resulting GLB must contain a base-color texture before Studio publishes it. The graph displays the VecShape reference and mesh, the refined surface, the final reduced surface before unwrapping, the UV checker, the aligned color reference, the generated albedo contact sheet and the baked atlas as each becomes available.
 
