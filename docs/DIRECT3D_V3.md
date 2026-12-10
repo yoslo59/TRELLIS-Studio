@@ -17,13 +17,45 @@ A clay input is a neutral render of the same subject in the same position, orien
 
 Studio derives these graphs from the connected operators that produce the textured GLB. The stored recipes preserve operator IDs, material settings and the selected side of each lazy switch. Each job binds only its uploaded images and managed local resources. On the active path, the raw VecShape mesh enters the refiner directly. The inactive TRELLIS.2, WTiVo and alternate coarse-model branches in the editable upstream canvas need their own operator and resource qualification before they could become Studio choices.
 
-Geometry generation, Direct3D refinement, mesh reduction and UVs, text prompt encoding and material generation run as five isolated processes. The refiner may create its own child worker. Cancellation and the Windows memory limit cover the owned process tree. Intermediate arrays remain private to the job. The resulting GLB must contain a base-color texture before Studio publishes it. The graph can display the actual VecShape reference and mesh, the refined surface, the UV checker, the aligned color reference, the generated albedo contact sheet and the baked atlas when each becomes available.
+Geometry generation, Direct3D refinement, mesh reduction and UVs, text prompt encoding and material generation run as five isolated processes. The refiner may create its own child worker. Cancellation and the Windows memory limit cover the owned process tree. Intermediate arrays remain private to the job. The resulting GLB must contain a base-color texture before Studio publishes it. The graph displays the VecShape reference and mesh, the refined surface, the final reduced surface before unwrapping, the UV checker, the aligned color reference, the generated albedo contact sheet and the baked atlas as each becomes available.
+
+The published multiview graph sends its cropped front reference to Direct3D as an RGB image. Studio also passes the BiRefNet foreground mask through the same crop and resize and supplies straight-alpha RGBA to the refiner. The left, back and right images each use their own BiRefNet mask. This allows all four views to run offline with Studio’s installed segmentation model.
+
+The two original Low Poly reductions can stop above their target on complex surfaces. Studio measures the second output and, when needed, applies bounded CPU edge collapses before unwrapping. It preserves small disconnected parts during this pass. The reduced-surface preview and UltraTex bake both use the resulting mesh. Studio also checks the exported triangle count against the requested budget.
 
 Workflow 05's canvas contains 78 nodes. Its selected switches connect the VecShape decoder directly to the refiner and use the segmented front mask for UltraTex. Studio adapts the 21 operators on the path to the textured GLB. The saved source recipe records the original file's SHA-256 and the active switch ports. [Pinned Low VRAM workflow](https://github.com/pixelartistry/PixelArtistry-Direct3D-V3/blob/d67fb1b7c4e59c46968ae32d13131fe2d48662e8/workflows/PixelArtistry_Direct3D_05_Low_VRAM.json)
 
 The source author ran workflow 05 in 574 seconds on a small character with TRELLIS.2, WTiVo and a cascade through 1536. A second process limited the free memory of a 16 GB RTX 5080 to about 8 GB. The reported stage peak was 7.2 GB. Studio uses the saved VecShape branch, which the author listed as untested for 05. Local Studio qualification uses a physical 12 GB RTX 4070 Ti. Physical 8 GB cards still require testing with Studio. [Upstream measurements and tested branches](https://github.com/pixelartistry/PixelArtistry-Direct3D-V3/blob/d67fb1b7c4e59c46968ae32d13131fe2d48662e8/README.md#how-much-vram)
 
 The source pack includes three additional recipes. Default 01 uses a 16-step cascade and allows a separate clay image. Your Mesh 06 takes a pre-existing mesh and ends after refinement. Clay Image 07 uses Qwen Image 2.1 to produce a separate clay reference. Studio accepts a supplied clay render directly. The author tested workflow 01 with VecShape and lists the current 02–04 graphs as awaiting end-to-end testing upstream. [Upstream results and qualification scope](https://github.com/pixelartistry/PixelArtistry-Direct3D-V3/blob/d67fb1b7c4e59c46968ae32d13131fe2d48662e8/README.md)
+
+## Windows qualification
+
+A radio workstation rendered from known front, left, back and right cameras served as the reference. The clay input used the same camera and geometry as the front color reference. Each finished GLB was rendered again with the original cameras and with neutral clay for geometry inspection.
+
+| Profile at 1024 | Refined triangles before reduction | Triangles in GLB | Embedded color atlas | Processing time |
+| --- | ---: | ---: | --- | ---: |
+| Max Detail | 24,995,610 | 494,996 | 2048 × 2048 | 17 min 54 s |
+| Multiview | 23,589,533 | 493,300 | 2048 × 2048 | 31 min 57 s |
+| Low Poly | 22,573,968 | 19,332 | 2048 × 2048 | 18 min 01 s |
+| Low VRAM | 12,949,414 | 491,678 | 2048 × 2048 | 14 min 52 s |
+
+These are measurements from a single RTX 4070 Ti with 12 GiB of VRAM. Max Detail reused the verified VecShape output of the 1536 trial. Multiview resumed its own VecShape checkpoint after the front-mask correction. Low Poly reused its original refined surface and text conditioning when the corrected reduction, UVs and UltraTex bake were rerun. The times count each real processing phase once and exclude queue waits and superseded attempts.
+
+At 1536, the initial Max Detail trial completed six of sixteen steps in roughly fifteen minutes of refinement with about 6.1 GiB of shared GPU memory. A second trial using native block streaming reached three steps before the 1024 trial took priority. Neither 1536 trial produced a final GLB.
+
+The Low VRAM cascade used 27,648 tokens at 512 and fitted 131,561 candidate tokens into 73,725 at 1024. The resulting mesh scale for this stage was 0.778. Windows process-tree samples for this complete Low VRAM job gave the following peak dedicated and shared allocations, in GiB.
+
+| Memory | VecShape | Direct3D | Reduction and UV | Text encoding | UltraTex |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dedicated | 5.32 | 7.83 | 5.16 | 7.06 | 8.96 |
+| Shared | 0.49 | 3.16 | 0.08 | 0.08 | 0.61 |
+
+Sampling every few seconds can miss short allocation peaks. The material pass used the most dedicated memory. A complete run also succeeded with the 1536 transformer physically absent from the model directory. Physical 8 GiB cards have not been tested with these Studio profiles.
+
+On this subject, Max Detail and Low VRAM retained the lamp, desk and chair most clearly in the front clay render. All three high-density results misplaced parts of the chair in the side views, and UltraTex added lettering to the back. Multiview consumed all four input masks and increased processing time without a measurable overall silhouette improvement over Max Detail. Their left-side silhouette overlaps with the reference were 0.549 and 0.548 respectively, and their right-side overlaps were 0.522 and 0.527.
+
+Low Poly met its 20,000-triangle budget, but the neutral clay renders reveal large folded facets and apparent tears across the chair, a distorted lamp and lost cabinet shapes. The original two QEM reductions already produced these defects on their 53,052-triangle output. A second run of those reductions stopped at 53,309 triangles before Studio finished the reduction to 19,332 and baked a fresh atlas. Front silhouette overlap was 0.847, versus 0.900 for Max Detail. The Low Poly GLB contained 1,885 boundary edges and 3,828 edges shared by more than two faces after exact-position welding. This radio needs topology repair or another mesh before game use.
 
 ## Installation and terms
 
@@ -34,9 +66,9 @@ python -I -B installer/install_direct3d.py --root . --accept-model-terms
 python -I -B installer/install_direct3d.py --root . --verify-only
 ```
 
-Review the model agreements before installing. The approved DINOv3 ViT-H+ snapshot belongs in `models/direct3d-v3/image_encoder`. The three public INT8 transformers share the parent `models/direct3d-v3` directory. The source VecShape weights are downloaded under `models/direct3d-vecshape-source` and converted on the CPU to `models/VecShape_int8`. The installer retains the verified conversion inputs. Existing BiRefNet, DINOv2 and UltraTex weights are resolved from Studio’s shared model locations. The FLUX base 9B and Qwen3 8B Q6_K checkpoints are distinct assets. [DINOv3 ViT-H+ and Meta terms](https://huggingface.co/facebook/dinov3-vith16plus-pretrain-lvd1689m) · [FLUX.2 Klein base model terms](../licenses/FLUX.2-klein-base-9B-LICENSE.md)
+Review the model agreements before installing. The approved DINOv3 ViT-H+ snapshot belongs in `models/direct3d-v3/image_encoder`. The public INT8 transformers for 512 and 1024 share the parent `models/direct3d-v3` directory. The source VecShape weights are downloaded under `models/direct3d-vecshape-source` and converted on the CPU to `models/VecShape_int8`. The installer retains the verified conversion inputs. Existing BiRefNet, DINOv2 and UltraTex weights are resolved from Studio’s shared model locations. The FLUX base 9B and Qwen3 8B Q6_K checkpoints are distinct assets. [DINOv3 ViT-H+ and Meta terms](https://huggingface.co/facebook/dinov3-vith16plus-pretrain-lvd1689m) · [FLUX.2 Klein base model terms](../licenses/FLUX.2-klein-base-9B-LICENSE.md)
 
-On the Windows qualification machine, the isolated runtime occupied 8.68 GiB, the three Direct3D transformers and DINOv3 encoder 7.05 GiB, and the converted VecShape files 4.62 GiB. The retained VecShape conversion source occupied another 16.24 GiB. These figures exclude shared Studio models, optional download caches and per-job working space. Studio verifies changed weight contents before generation and reuses the recorded hashes of unchanged files, as it does for Hi3D.
+On the Windows qualification machine, the isolated runtime occupied 8.68 GiB, the two required Direct3D transformers and DINOv3 encoder 5.75 GiB, and the converted VecShape files 4.62 GiB. The retained VecShape conversion source occupied another 16.24 GiB. These figures exclude shared Studio models, optional download caches and per-job working space. Studio verifies changed weight contents before generation and reuses the recorded hashes of unchanged files, as it does for Hi3D.
 
 The runtime has its own Python 3.12 environment, ComfyUI 0.45.4 and PyTorch 2.8 with CUDA 12.8. Source archives, public weights and Windows dependency wheels have pinned digests. The bundled native voxelizers contain CUDA cubins for SM 7.5, 8.6, 8.9 and 12.0. Verification checks the installed files and native modules. A complete textured inference and visual review on a particular GPU establish separate results. [Direct3D node package](https://github.com/Mstafa-awad/Direct3D-V3_Comfyui_Nodes/tree/bb4cdc9ef50b00e5278b9755cb777c4a46a017ad)
 
