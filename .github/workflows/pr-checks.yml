@@ -113,6 +113,8 @@ jobs:
           python -B tests/split_character.py
           python -B tests/hi3d_preview_catalogue.py
           python -B tests/component_manager.py
+          python -B tests/image_clay.py
+          python -B tests/image_clay_api.py
 
       - name: Set up Node.js
         uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
@@ -136,6 +138,9 @@ jobs:
           node --test tests/reference_crop.mjs
           node --test tests/motion_operation.mjs
           node --test tests/create_guide.mjs
+          node --check web/image-clay.js
+          node --check web/reference-integrity.js
+          node --test tests/image_clay_ui.mjs tests/reference_integrity.mjs
           node --test tests/collection_previews.mjs
           node --test tests/sculpt_geometry.mjs tests/sculpt_raycast.mjs tests/sculpt_tangents.mjs tests/sculpt_upload.mjs
 

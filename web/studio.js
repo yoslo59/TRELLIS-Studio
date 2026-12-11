@@ -15,8 +15,9 @@ import {captureRigRestPose,createRigRefinementViewer} from './rig-refinement-vie
 import {createCreatureRigViewer} from './creature-rig-viewer.js?v=rig-upgrades';
 import {isCreatureRig,isCreatureRigDraft} from './creature-rig-editor.js?v=creature-centaur';
 import {createModelImport} from './import-model.js?v=3.4.0';
-import {createMultiviewInputs} from './multiview-inputs.js?v=comfy-asset-profiles';
+import {createMultiviewInputs} from './multiview-inputs.js?v=image-clay-1';
 import {createReferencePreview} from './reference-preview.js?v=studio-visual-refinement';
+import {createImageClay} from './image-clay.js?v=1';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -34,7 +35,7 @@ const collectionPreviews=createCollectionPreviews();
 let cardTurntablesAvailable=false;
 const cardMenu=createCardMenu({version:reuseJob,remove:requestDelete,details:openDetails,print:j=>printCopy.open(j),compare:j=>studioTools.compare.open(j),diagnostics:j=>studioTools.diagnostics.open(j),export:j=>studioTools.exports.open(j),history:j=>workbench.history.open(j),folder:j=>workbench.workspace.move(j),lod:j=>workbench.prepare.open(j,'lod'),game:j=>workbench.prepare.open(j,'game'),refinish:openRefinish,finishingBoard:j=>workbench.finishingBoard.open(j)});
 const labels={done:'Completed',running:'Generating',error:'Failed',cancelled:'Cancelled',queued:'Queued'},reviews={review:'To review',retouch:'Needs changes',retained:'Retained',rejected:'Rejected'};
-let materialPreview,studioTools,viewerLighting,viewerStage,hologramViewer,workbench,rigSetupViewer,creatureRigViewer;
+let materialPreview,studioTools,viewerLighting,viewerStage,hologramViewer,workbench,rigSetupViewer,creatureRigViewer,clayTool;
 let rigRefinementViewer,rigRestPose;
 let selectedId=null,loadedId=null,loadingId=null,activeId=null,records=[],busy=false,ready=false,shutDown=false,features=false;
 let page=0,trashMode=false,trashRecords=[],metadataId=null,inspectId=null,inspectVersion=0,textureOpen=false,refreshing=false;
@@ -81,6 +82,7 @@ const multiview=createMultiviewInputs({
   invalid:message=>errorAt('notice',message),
 });
 const referencePreview=createReferencePreview({api,multiview,removeBackground:$('removeBg')});
+clayTool=createImageClay({api,multiview,blocked:()=>shutDown||restoringReferences,changed:updateButtons});
 $('removeBg').addEventListener('change',()=>{referencePreview.discard();updateButtons();});
 function applyDefaultGeneration(){const d=advancedControls.defaults;if(!d)return;for(const[id,value]of Object.entries({preset:d.preset,resolution:d.resolution,triangles:d.triangles,textureSize:d.texture_size}))$(id).value=String(value);}
 applyDefaultGeneration();
@@ -615,6 +617,7 @@ function openImage(url,alt){$('largeImage').src=url;$('largeImage').alt=alt;$('i
 function setView(textures){textureOpen=textures;viewport.hidden=textures;$('texturePanel').hidden=!textures;$('view3d').classList.toggle('active',!textures);$('viewTextures').classList.toggle('active',textures);if(textures)inspectTextures();}$('view3d').onclick=()=>setView(false);$('viewTextures').onclick=()=>setView(true);
 async function inspectTextures(){const j=jobOf();if(!j||j.state!=='done'||!features)return;const id=j.id;if(inspectId===id)return;inspectId=id;const version=++inspectVersion;$('textureSummary').textContent='Extracting texture maps and UV layouts…';$('textureGallery').replaceChildren();try{const d=await api(`/api/jobs/${id}/inspect`);if(version!==inspectVersion||selectedId!==id)return;$('textureSummary').textContent=`${d.meshes.length} mesh(es) · ${d.has_uv?'UVs present':'UVs missing'} · ${d.has_pbr?'roughness and metalness present':'PBR maps incomplete'} · ${d.normals_map_present?'normal map present':'no normal map in this GLB'}`;const items=[...d.textures.map(t=>({...t,detail:`${t.width} × ${t.height} · ${t.color_space}`})),...d.meshes.filter(m=>m.uv_preview).map(m=>({file:m.uv_preview,label:'UV layout · '+m.name,detail:m.uv_warning||'Painting guide · PNG / SVG included in the package'}))];for(const t of items){const b=node('button','texture-card');b.type='button';const img=node('img');img.src=`/api/jobs/${id}/blender/${t.file}`;img.alt=t.label;b.append(img,node('strong','',t.label),node('small','',t.detail));b.onclick=()=>openImage(img.src,t.label);$('textureGallery').append(b);}if(!items.length)$('textureGallery').append(node('p','hint','This model contains no image textures.'));}catch(e){if(version===inspectVersion){inspectId=null;errorAt('textureSummary',e);}}}
 function updateButtons(){
+  clayTool?.sync();
   const workflow=profileControls?.workflow;
   if(!jobOf())$('engineLabel').textContent=workflow?(multiview.active?multiview.methodLabel:workflow.label):'TRELLIS.2';
   const budget=profileControls?.budget();
@@ -624,7 +627,7 @@ function updateButtons(){
   multiview.sync(budget?.texture_size);
   const supported=workflow?workflow.available===true&&(!(multiview.active||multiview.direct3d)||multiview.ready):multiview.ready&&advancedControls.ready&&profileControls?.ready&&profileControls.finishingReady
     && resolutions.includes(budget?.resolution)&&textures.includes(budget?.texture_size);
-  $('generate').disabled=!multiview.hasFront||!supported||shutDown||submittingGeneration||restoringReferences;
+  $('generate').disabled=!multiview.hasFront||!supported||shutDown||submittingGeneration||restoringReferences||clayTool?.busy;
   const hideReferencePreview=!!workflow&&(!multiview.active||multiview.direct3d);
   referencePreview.sync(hideReferencePreview||shutDown||submittingGeneration||restoringReferences);
   $('openReferencePreview').hidden=hideReferencePreview;

@@ -35,7 +35,7 @@ def check_finishing_reservations():
     estimator = next(node for node in source.body if isinstance(node, ast.FunctionDef)
                      and node.name == 'reserve_bytes')
     imports = [node for node in source.body if isinstance(node, ast.ImportFrom)
-               and node.module in ('generation_profiles', 'direct3d_candidates', 'pixelartistry_comfy')]
+               and node.module in ('generation_profiles', 'direct3d_candidates', 'pixelartistry_comfy', 'image_clay_storage')]
     comfy_profiles = next(node for node in source.body if isinstance(node, ast.Assign)
                           and any(isinstance(target, ast.Name) and target.id == 'COMFY_GENERATION_PROFILES'
                                   for target in node.targets))
@@ -45,6 +45,9 @@ def check_finishing_reservations():
     reserve = scope['reserve_bytes']
     with TemporaryDirectory(prefix='trellis-finishing-reservation-') as directory:
         folder = Path(directory)
+        assert reserve({'width': 1024, 'height': 1024}, scope['CLAY_SCRIPT'], folder) == 76 * mib
+        assert reserve({'width': 4000, 'height': 5000, 'workflow_id': 'direct3d_max_detail'},
+                       scope['CLAY_SCRIPT'], folder) == 64 * mib + 12 * 4000 * 5000
         source = folder / 'source.glb'
         # Only stat() is needed: reserve a representative logical size, not a
         # dense mesh allocation or a large in-memory binary fixture.

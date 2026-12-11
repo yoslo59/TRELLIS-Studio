@@ -86,6 +86,7 @@
         <p>Use PNG, JPEG or WebP, up to 25 MB per image. Frame the whole object and keep a little margin around the silhouette. For multiple views, use the same object, pose, proportions, scale and camera height. Keep the camera level if the finished object should stand upright.</p>
         <h3 id="clay-reference">When is a clay reference required?</h3>
         <p><strong>Direct3D V3 · Max Detail, Low Poly and Low VRAM each require two images from the same camera angle.</strong> Drop the colour image into the main <strong>Source Image</strong> slot and the matching grey image into <strong>Clay reference</strong>. If you have added the colour image and the counter reads <strong>1 / 2 references</strong>, add the clay image to complete the pair.</p>
+        <p>With the native texture component installed, <strong>Generate clay</strong> creates the clay reference from the loaded colour image. It runs in the computation queue and fills the clay slot when complete. Use <strong>View clay</strong> to compare the pair: image editing may change small parts or surface details. Replacing the colour image clears a clay reference generated from the previous source. Manual clay uploads remain available.</p>
         <div class="guide-reference-pair">
           <figure>
             <img src="guide-media/reference-colour.webp" width="1254" height="1254" loading="lazy"

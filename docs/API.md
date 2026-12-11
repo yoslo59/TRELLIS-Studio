@@ -700,4 +700,6 @@ export preflight to Studio. Server offers library export, while collection ZIP
 restore remains a Desktop operation. Motion editing is available in both editions. See the running
 edition's OpenAPI contract for the full list of exposed v1 operations.
 
+Studio also offers temporary image-to-clay operations through its authenticated `/api/image-clay` UI routes. These reuse the installed texture weights, share the computation queue and do not create 3D model cards. They are separate from v1 model-generation requests. [Clay reference workflow and HTTP routes](IMAGE_CLAY.md).
+
 Review printability, deformation and game readiness in the target tools.

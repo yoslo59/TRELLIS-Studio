@@ -338,6 +338,12 @@ export function createMultiviewInputs({ changed, invalid }) {
   setCapabilities();
   return {
     accept, restore, referenceRequest, appendRequest, setCapabilities, setWorkflow, sync, applyMethod,
+    discardClay(file) {
+      if (slots.get('clay').file !== file) return;
+      setFile('clay', null);
+      renderReferences();
+      changed({role: 'clay', file: null});
+    },
     referencePreviews() {
       const angle = directRoles ? 90 : Number($('sideAngle').value);
       const azimuths = {front: 0, left: angle, back: 180, right: -angle};
@@ -352,6 +358,9 @@ export function createMultiviewInputs({ changed, invalid }) {
     get methodLabel() { return methodLabel(); },
     get viewCount() { return countViews(); },
     get hasFront() { return !!slots.get('front').file; },
+    get frontFile() { return slots.get('front').file; },
+    get clayFile() { return slots.get('clay').file; },
+    get needsClay() { return directRoles?.includes('clay') === true; },
     get ready() { return directRoles ? countViews() === directRoles.length
       : (comfyWorkflow || !!capability(activeMethod())?.ready) && (!isMulti() || countViews() >= (orthogonalViews ? 4 : 2)); },
     pasteRole(target) {

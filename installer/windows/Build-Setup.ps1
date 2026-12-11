@@ -111,6 +111,8 @@ $taskRequired+=@('direct3d_budget.py','direct3d_candidates.py','direct3d_inputs.
     'installer/direct3d-dino-manifest.json','installer/requirements-direct3d-windows312.lock.txt','comfy_workflows/direct3d-v3.json',
     'split_character.py','native_game_previews.py','docs/SPLIT_CHARACTER.md','web/direct3d-inputs.js','web/turnaround-sheet.js')
 $taskRequired+=@('docs/DIRECT3D_V3.md','licenses/PIXELARTISTRY_DIRECT3D_LICENSE.txt')
+$taskRequired+=@('image_clay.py','image_clay_api.py','image_clay_storage.py','image_clay_job.py',
+    'web/image-clay.js','web/image-clay.css','web/reference-integrity.js','docs/IMAGE_CLAY.md')
 $taskRequired+=@('installer/install_generation_profiles.py','installer/install_profile_high_detail.py',
     'installer/generation-profile-options.json')
 $taskRequired+=@('pixelartistry_comfy.py','installer/pixal_hd_comfy_sources.py','split_comfy.py','split_comfy_phases.py','split_comfy_nodes.py',

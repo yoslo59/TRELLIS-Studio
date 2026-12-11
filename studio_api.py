@@ -169,6 +169,9 @@ class StudioServices:
         self.register(app)
     def queued(self,identifier):return self.workspace.pending(identifier)
     def job_folder(self,identifier):
+        clay=(self.workspace.root/'image-clay').resolve()/identifier
+        if ID.fullmatch(identifier) and clay.is_dir() and clay.resolve()==clay:
+            return clay
         generated=(self.workspace.root/'generated-animations').resolve()/identifier
         if ID.fullmatch(identifier) and generated.is_dir() and generated.resolve()==generated:
             return generated
@@ -216,10 +219,12 @@ class StudioServices:
             self.task=asyncio.create_task(self.scheduler())
     async def expire_face_previews(self):
         from face_refine_api import prune
+        from image_clay_api import prune as prune_clay
         while True:
             async with self.g['LOCK']:
                 try:
                     prune(self.g, time.time())
+                    prune_clay(self.g, time.time())
                 except (OSError, ValueError):
                     pass
             await asyncio.sleep(600)
@@ -249,6 +254,8 @@ class StudioServices:
                     try:
                         if settings.get('generated_animation_action') in ('generate','apply'):
                             self.g['launch_worker'](folder,'generated_animation_worker.py')
+                        elif settings.get('source_kind') == 'image_clay':
+                            self.g['launch_worker'](folder, 'image_clay_job.py')
                         elif settings.get('source_kind') in ('face_refine_preview', 'face_refinement'):
                             self.g['launch_worker'](folder, 'face_refine_worker.py', source_id=settings.get('parent_id'))
                         elif settings.get('source_kind') == RIG_REFINEMENT:
@@ -888,6 +895,13 @@ class StudioServices:
         def queue():
             items=[]
             for entry in self.workspace.ordered():
+                clay=self.workspace.root/'image-clay'/entry['id']
+                if clay.is_dir() and clay.resolve()==clay:
+                    state=read(clay/'status.json', {})
+                    settings=read(clay/'settings.json', {})
+                    if state.get('state') in ('queued','running'):
+                        items.append({**entry, **state, 'name':'Clay image', 'settings':settings})
+                    continue
                 generated=(self.workspace.root/'generated-animations').resolve()/entry['id']
                 if generated.is_dir() and generated.resolve()==generated:
                     from generated_animations import record as motion_record
@@ -928,6 +942,8 @@ class StudioServices:
                 entry=next((i for i in self.workspace.queue['items'] if i['id']==identifier),None)
                 if not entry:raise HTTPException(404)
                 data=await request.json()
+                if data.get('retry') and read(self.job_folder(identifier) / 'settings.json', {}).get('source_kind') == 'image_clay':
+                    raise HTTPException(409, 'Generate clay again from the current source image.')
                 if data.get('retry') and self.g.get('WORKSPACE_CONFIG'):
                     raise HTTPException(400, 'Use Retry with corrections to create a new queue item.')
                 if data.get('retry'):
