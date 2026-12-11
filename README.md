@@ -11,13 +11,13 @@
 
 Generate textured characters, props and architecture. Refine materials and geometry, rig humanoids and creatures, then export to Blender, Unity or Unreal Engine. TRELLIS Studio is an independent community application built around **Microsoft TRELLIS.2** and **UniRig**. The Studio code is [MIT licensed](LICENSE).
 
-## What’s new in 3.21.0
+## What’s new in 3.22.0
 
-- Choose from twelve generation profiles, including four Direct3D V3 workflows, a four-view Pixal3D turnaround and a low-poly Character Part workflow.
-- Open the complete workflow as Studio cards. Inspect the inputs, follow the active stages and see the previews recorded for your model.
-- Select your generation profiles in Windows Setup. Shared weights can be reused across profiles and on upgrades. The English **User guide** includes downloadable colour and clay references.
+- Generate a clay reference directly from the loaded colour image for profiles that need one, using the installed FLUX texture weights.
+- Generate missing left, back and right views, then inspect and select the candidates before applying them to a Multi-view profile.
+- Choose from twelve consistently named profiles. The three Pixal3D entries use their earlier native workflows again; the Pixal3D ComfyUI adaptations are deferred. Existing jobs keep their recipes and outputs.
 
-[3.21.0 release notes](docs/RELEASE_3.21.0.md) · [Generation profile reference](docs/NATIVE_PROFILES.md) · [User guide in a running Windows Desktop installation](http://127.0.0.1:7870/web/studio-guide.html)
+[3.22.0 release notes](docs/RELEASE_3.22.0.md) · [Clay reference workflow](docs/IMAGE_CLAY.md) · [Generate and review views](docs/IMAGE_VIEWS.md) · [Generation profile reference](docs/NATIVE_PROFILES.md)
 
 <a id="30-second-demo"></a>
 
@@ -31,8 +31,8 @@ See how to choose a generation profile, adjust its settings, follow the workflow
 
 1. Download Windows Setup and verify the unsigned executable against `SHA256SUMS.txt`. [Latest release](https://github.com/yoslo59/TRELLIS-Studio/releases/latest)
 2. Choose **Desktop** for one user or **Server** for separate, approved browser accounts. Both include **Workshop** for GLB import, viewing and library management. Standard animation clips and UniRig are optional. [Windows Setup](docs/WINDOWS_SETUP.md) · [Server setup](docs/SERVER.md)
-3. Check your GPU, driver and disk space on **Check this PC**. On **Generation profiles**, leave all twelve unchecked to use Workshop alone, or select the profiles you plan to run. Setup suggests **High Detail · Hi3D 1024** on a new compatible NVIDIA system. Low Poly · Hi3D, Game Asset · Pixal3D Multi-view and Game Asset · Character Part also require Blender. [Hardware and profile requirements](docs/WINDOWS_SETUP.md#standalone-generation-profiles)
-4. Review **Model agreements** before downloading weights. All twelve profiles use DINOv3 and FLUX.2 Klein Base 9B for UltraTex. The FLUX weights have non-commercial terms. The three Hi3D profiles also require the Hi3D agreement. **High Detail** and **High Detail · Pixal3D Multi-view** additionally require the MeshLib agreement. Setup verifies existing files and shares weights across selected profiles. [Model agreements and sources](THIRD_PARTY_NOTICES.md)
+3. Check your GPU, driver and disk space on **Check this PC**. On **Generation profiles**, leave all twelve unchecked to use Workshop alone, or select the profiles you plan to run. Setup suggests **High Detail · Hi3D · 1024** on a new compatible NVIDIA system. Low Poly · Hi3D · 1024, Game Asset · Pixal3D · Multi-view and Game Asset · TRELLIS.2 · Character Part also require Blender. [Hardware and profile requirements](docs/WINDOWS_SETUP.md#standalone-generation-profiles)
+4. Review **Model agreements** before downloading weights. All twelve profiles use DINOv3 and FLUX.2 Klein Base 9B for UltraTex. The FLUX weights have non-commercial terms. The three Hi3D profiles also require the Hi3D agreement. **High Detail · TRELLIS.2** and both High Detail Pixal3D profiles additionally require the MeshLib agreement. Setup verifies existing files and shares compatible weights across selected profiles. [Model agreements and sources](THIRD_PARTY_NOTICES.md)
 5. Open **Create → Start with a goal** to choose a profile for your images, or import a GLB into Workshop. **User guide** in the sidebar opens the illustrated instructions in either edition.
 
 **Text-to-motion is optional.** Setup offers **Kimodo** on CPU and **UniMate** on compatible NVIDIA CUDA hardware. Both use WSL2. The UniMate checkpoint is licensed for non-commercial use under CC BY-NC 4.0. Check the hardware, storage and model terms before selecting either component. [Motion generation setup](docs/MOTION_GENERATION.md)
@@ -47,17 +47,17 @@ The source installers on `main` use Node.js for the viewer. The default local po
 
 ### Linux source install (preview)
 
-The 3.21.0 source archive includes the Linux installer. The downloadable Setup executable is for Windows x64.
+The source archive includes the Linux installer. The downloadable Setup executable is for Windows x64.
 
 For **Workshop + Hi3D**, use Ubuntu 24.04 x86_64, an NVIDIA driver that supports
 CUDA 13.0, Node.js 22+ with npm, and the Linux system tools below. Install
 [Blender 5.2 LTS](https://www.blender.org/download/) on `PATH` or set
-`TRELLIS_BLENDER` to its executable to enable **Low Poly · Hi3D · 12K tris**.
+`TRELLIS_BLENDER` to its executable to enable **Low Poly · Hi3D · 1024**.
 
 ```bash
 sudo apt update
 sudo apt install git curl python3 build-essential iproute2 libopengl0 libsm6 libice6
-git clone --branch v3.21.0 https://github.com/yoslo59/TRELLIS-Studio.git
+git clone --branch v3.22.0 https://github.com/yoslo59/TRELLIS-Studio.git
 cd TRELLIS-Studio
 bash install-studio.sh --workshop-only --with-hi3d --no-launch
 bash start-studio.sh --no-browser
@@ -73,11 +73,11 @@ the same prerequisites, run
 
 | Profile or component | Linux preview status |
 | --- | --- |
-| Hi3D 1024, Hi3D 1536, Low Poly · Hi3D · 12K tris | Textured GLB export tested on an RTX 4070 Ti 12 GB under Ubuntu 24.04 **WSL2**. Native Ubuntu GPU testing is still pending. |
-| High Detail | End-to-end qualification of the native Studio profile on Linux is pending. |
+| Hi3D 1024, Hi3D 1536, Low Poly · Hi3D · 1024 | Textured GLB export tested on an RTX 4070 Ti 12 GB under Ubuntu 24.04 **WSL2**. Native Ubuntu GPU testing is still pending. |
+| High Detail · TRELLIS.2 | End-to-end qualification of the native Studio profile on Linux is pending. |
 | Direct3D V3 (all four profiles) | Use `--with-direct3d`. Building the voxelizers requires the CUDA 13.0 toolkit, including `nvcc`. Native Linux GPU qualification is pending. [Direct3D Linux requirements](docs/DIRECT3D_V3.md#linux-component) |
-| High Detail · Pixal3D Four-view turnaround and High Detail · Pixal3D Multi-view | Use `--with-pixal-comfy` for the turnaround or `--with-pixal-comfy-hd` for both. End-to-end Linux qualification is pending. [Pixal3D Linux requirements](docs/NATIVE_PROFILES.md#linux-pixal3d-and-character-part) |
-| Game Asset · Pixal3D Multi-view and Game Asset · Character Part | Both require the Windows WTiVo binaries to finish the mesh. |
+| Restored native Pixal3D profiles | Linux qualification is pending. The old `--with-pixal-comfy` flags provision deferred ComfyUI implementations and do not enable these native profiles. [Pixal3D Linux status](docs/NATIVE_PROFILES.md#linux-pixal3d-and-character-part) |
+| Game Asset · Pixal3D · Multi-view and Game Asset · TRELLIS.2 · Character Part | Both require the Windows WTiVo binaries to finish the mesh. |
 | Animation | Not covered by the Hi3D preview command above. See the [native Linux guide](INSTALLATION.md#linux-native-nvidia) for the separate TRELLIS.2/CUDA 12.8 and UniRig path. |
 
 See the [Linux installation guide](INSTALLATION.md#linux-native-nvidia) and
@@ -92,7 +92,7 @@ for the full prerequisites and troubleshooting.
 
 | Workspace | Features |
 | --- | --- |
-| **Create** | Generate from reference images with Hi3D, Direct3D, Pixal3D, Character Part or native High Detail. Each profile lists its required inputs and editable stages. Preview the cutout and framing, then crop or correct the mask while keeping the original. |
+| **Create** | Choose a profile, then load its required images. Generate a clay reference or candidate complementary views where useful, and review them before starting 3D. Preview the cutout and framing, then crop or correct the mask while keeping the original. |
 | **Queue** | Schedule batches of up to 30 images. For an active profile, correct a failed job and create a linked retry with its saved references. The original failure remains available for review. |
 | **Collection** | Textured and clay card previews, search, category/type/review filters, favourites, tags, notes, nested folders, saved views, multiple selection and restorable trash. |
 | **Review** | PBR/clay/normals/wireframe views, camera presets, adjustable lighting, roughness and metallic controls, synchronised before/after comparison, topology/UV/material/dimension diagnostics. |
@@ -156,24 +156,36 @@ The source cache can take hundreds of megabytes per model. Studio stores it once
 
 ### Generation profiles
 
-Choose a profile in **Create**. The browser remembers an available profile chosen with **Use at startup**. Otherwise it prefers **High Detail · Hi3D 1024**, then another ready profile in the current catalogue. REST and MCP require an explicit profile ID for each generation. The catalogue contains twelve built-in profiles across Desktop and Server. Availability depends on installed components and account permissions.
+Choose a profile in **Create**. The browser remembers an available profile chosen with **Use at startup**. Otherwise it prefers **High Detail · Hi3D · 1024**, then another ready profile in the current catalogue. REST and MCP require an explicit profile ID for each generation. The catalogue contains twelve built-in profiles across Desktop and Server. Availability depends on installed components and account permissions.
 
 | Generation profile | Required references | Default result |
 | --- | --- | --- |
-| High Detail · Hi3D 1024 and High Detail · Hi3D 1536 | One colour image | Dense surface at the selected geometry resolution, with UVs and UltraTex 2K. |
-| Low Poly · Hi3D | One colour image | 12,000-triangle target with a normal bake and UltraTex 2K. Requires Blender and administrator access on Server. |
-| Direct3D V3 · Max Detail and Direct3D V3 · Low VRAM | Front colour image and an aligned clay render | 1024 refinement, a 500,000-triangle target and UltraTex 2K. Low VRAM uses a 75,000-token refinement budget. |
-| Direct3D V3 · Multiview | Front, subject’s left, back and subject’s right at 90° intervals | Four-view refinement up to 1024, a 500,000-triangle target and UltraTex 2K. |
-| Direct3D V3 · Low Poly | Front colour image and an aligned clay render | 20,000-triangle target and an UltraTex 2K base-colour atlas. |
-| High Detail · Pixal3D Multi-view | Front plus one to three side or back images | 1024 geometry, a second detail pass, a two-million-triangle target and UltraTex 2K. |
-| Game Asset · Pixal3D Multi-view | Front plus one to three side or back images | 12,000-triangle target with baked normals and UltraTex 2K. Its WTiVo step requires Windows. |
-| High Detail · Pixal3D Four-view turnaround | Four orthogonal views or one horizontal four-panel sheet | 512-to-1536 geometry, a 700,000-triangle target, baked normals, ambient occlusion and UltraTex 4K. |
-| Game Asset · Character Part | One isolated head, garment or limb | One textured part for assembly. The head target starts at 4,500 triangles. Its WTiVo step requires Windows. |
-| High Detail | One front image | Native GGUF refinement and a two-million-triangle target, with UltraTex or TRELLIS.2 PBR materials. |
+| High Detail · Hi3D · 1024 and High Detail · Hi3D · 1536 | One colour image | Dense surface at the selected geometry resolution, with UVs and UltraTex 2K. |
+| Low Poly · Hi3D · 1024 | One colour image | 12,000-triangle target with a normal bake and UltraTex 2K. Requires Blender and administrator access on Server. |
+| High Detail · Direct3D V3 and High Detail · Direct3D V3 · Low VRAM | Front colour image and an aligned clay render | 1024 refinement, a 500,000-triangle target and UltraTex 2K. Low VRAM uses a 75,000-token refinement budget. |
+| High Detail · Direct3D V3 · Multi-view | Front, subject’s left, back and subject’s right at 90° intervals | Four-view refinement up to 1024, a 500,000-triangle target and UltraTex 2K. |
+| Low Poly · Direct3D V3 | Front colour image and an aligned clay render | 20,000-triangle target and an UltraTex 2K base-colour atlas. |
+| High Detail · Pixal3D · Multi-view | Front plus one to three side or back images | 1024 geometry, a second detail pass, a two-million-triangle target and UltraTex 2K. |
+| Game Asset · Pixal3D · Multi-view | Front plus one to three side or back images | 12,000-triangle target with baked normals and UltraTex 2K. Its WTiVo step requires Windows. |
+| High Detail · Pixal3D · Four-view turnaround | Four orthogonal views or one horizontal four-panel sheet | Native Pixal3D 1536 geometry, High Detail finishing, a two-million-triangle target and UltraTex 4K. |
+| Game Asset · TRELLIS.2 · Character Part | One isolated head, garment or limb | One textured part for assembly. The head target starts at 4,500 triangles. Its WTiVo step requires Windows. |
+| High Detail · TRELLIS.2 | One front image | Native GGUF refinement and a two-million-triangle target, with UltraTex or TRELLIS.2 PBR materials. |
 
-For **Direct3D Max Detail, Low Poly and Low VRAM**, supply both images. The colour image guides the coarse shape and UltraTex. The matte grey clay render guides geometry refinement. Match the camera, pose, scale and framing. For a single colour image, Hi3D 1024 is a starting point. [Example colour image](web/guide-media/reference-colour.webp) · [Matching clay image](web/guide-media/reference-clay.webp) · [Direct3D input guide](docs/DIRECT3D_V3.md#color-and-clay-references)
+For **High Detail · Direct3D V3**, its **Low VRAM** variant and **Low Poly · Direct3D V3**, supply the colour/clay pair. Load the colour image and choose **Generate clay**, or upload an aligned render. Use **View clay** to check camera, pose, silhouette and small details before adding the 3D job to the queue. [Clay workflow](docs/IMAGE_CLAY.md) · [Example colour image](web/guide-media/reference-colour.webp) · [Matching clay image](web/guide-media/reference-clay.webp)
 
-**High Detail** is Studio’s native generation profile. The other eleven run PixelArtistry workflow operators in Studio’s embedded ComfyUI engine. **Open workflow graph** displays the source nodes, groups, ports and connections as Studio cards, including optional branches. Expand a supported card to edit its settings. **Save a copy** keeps your edits as a personal recipe. During or after a job, **View generation graph** shows the stages and available cutout, geometry, UV and material previews. [Hi3D guide](docs/COMFY_HI3D.md) · [Character Part guide](docs/SPLIT_CHARACTER.md) · [Profile reference](docs/NATIVE_PROFILES.md)
+**High Detail · TRELLIS.2** and the three Pixal3D profiles use native Studio workflows. Hi3D, Direct3D and Character Part use managed ComfyUI operators. The three Pixal3D ComfyUI adaptations are deferred; stored jobs keep the implementation and settings they used. **Open workflow graph** displays the implemented stages as Studio cards. Expand supported cards to edit settings and **Save a copy** to keep a personal recipe. During or after a job, **View generation graph** shows its recorded stages and previews. [Hi3D guide](docs/COMFY_HI3D.md) · [Character Part guide](docs/SPLIT_CHARACTER.md) · [Profile reference](docs/NATIVE_PROFILES.md)
+
+### Generate references where they are needed
+
+![Colour and generated clay references compared in Studio](docs/screenshots/reference-clay-3.22.0.png)
+
+Clay generation reuses the native UltraTex component's installed FLUX.2 Klein Base 9B weights, text encoder and VAE. It keeps the colour source and fills the clay slot. This is an image edit: inspect the result for moved parts, changed openings or altered relief. [Clay reference guide](docs/IMAGE_CLAY.md)
+
+![Studio review of generated left, back and right reference candidates](docs/screenshots/reference-views-review-3.22.0.png)
+
+For Multi-view profiles, **Generate views** creates left, back and right candidates from the original front. Review their angles, pose and asymmetric details; no candidate is selected by default. Choose **Use selected views** to fill only those slots. The front stays unchanged. These inferred views can invent hidden surfaces and do not guarantee consistent 3D geometry. Both tools share the compute queue, allow cancellation and use the existing FLUX model terms. [Generate and review views](docs/IMAGE_VIEWS.md)
+
+Existing native UltraTex installations reuse all three image-editing checkpoints. A Direct3D-only installation shares the FLUX backbone and VAE but uses a different texture text encoder; Setup adds the image tools' pinned Qwen3 Q4 encoder if missing (4.68 GiB). The buttons do not download weights. [Setup and shared assets](docs/WINDOWS_SETUP.md#standalone-generation-profiles)
 
 <a id="texture-methods"></a>
 <a id="optional-pixal3d-generation"></a>

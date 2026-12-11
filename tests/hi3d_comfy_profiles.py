@@ -58,7 +58,7 @@ class ProfileContracts(unittest.TestCase):
         self.assertNotIn(CHARACTERS_PROFILE, catalogue)
         for key, resolution in [('hi3d_comfy_1024', 1024), ('hi3d_comfy_1536', 1536)]:
             profile = catalogue[key]
-            self.assertEqual(profile['name'], f'High Detail · Hi3D {resolution}')
+            self.assertEqual(profile['name'], f'High Detail · Hi3D · {resolution}')
             for text in [profile['name'], profile['description'], profile['workflow']['label'],
                          profile['workflow']['recipe_note']]:
                 self.assertNotIn('comfy', text.casefold())
@@ -363,6 +363,7 @@ class FailedCheckpointRetention(unittest.TestCase):
             with TemporaryDirectory() as directory:
                 root = Path(directory)
                 workspace = SimpleNamespace(outputs=root/'outputs', face_previews=root/'faces',
+                                            image_clay=root/'image-clay', image_views=root/'image-views',
                                             generated_animations=root/'animations')
                 folder = workspace.outputs / ('e' * 32)
                 folder.mkdir(parents=True)

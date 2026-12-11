@@ -6,6 +6,8 @@
 <link rel="icon" type="image/svg+xml" href="/web/trellis-mark.svg">
 <link rel="stylesheet" href="/web/studio.css?v=option-help">
 <link rel="stylesheet" href="/web/reference-preview.css?v=3.4.0">
+<link rel="stylesheet" href="/web/image-clay.css?v=2">
+<link rel="stylesheet" href="/web/image-views.css?v=1">
 <link rel="stylesheet" href="/web/generation-wait.css?v=studio-visual-refinement">
 <link rel="stylesheet" href="/web/workspace.css?v=collection-images"><link rel="stylesheet" href="/web/polish.css?v=detail-refinement-native">
 <link rel="stylesheet" href="/web/release-notification.css?v=1">
@@ -18,7 +20,7 @@
 <link rel="stylesheet" href="/web/reference-retexture.css?v=local-retexture-polish">
 <link rel="stylesheet" href="/web/sculpt-workshop.css?v=sculpt-selective-1">
 <link rel="stylesheet" href="/web/components.css?v=1">
-<script type="module" src="/web/components.js?v=1"></script>
+<script type="module" src="/web/components.js?v=2"></script>
 </head><body>
 <header class="topbar">
   <div class="studio-brand-group">
@@ -56,60 +58,8 @@
 <p class="creation-intro">Create a 3D model from a reference image.</p>
 <details class="create-goal-guide"><summary><span>Start with a goal</span><small>Optional</small><svg class="ui-icon create-goal-chevron" aria-hidden="true"><use href="/web/icons.svg#chevron-right"/></svg></summary><div id="createGoalGuide"></div></details>
 <input id="parentId" name="parent_id" type="hidden" value=""><input id="preset" name="preset" type="hidden" value=""><input id="profileId" name="profile_id" type="hidden" value="">
-<section class="reference-card creation-step" aria-labelledby="referenceTitle">
-<div class="creation-step-header">
-  <h2 id="referenceTitle"><span class="creation-step-number" aria-hidden="true">1</span> Source Image</h2>
-  <div class="reference-count"><span id="referenceMode">0 images</span>
-    <button id="addReferenceView" type="button" class="secondary" aria-controls="supplementalViews" aria-expanded="false" aria-label="Add reference view" title="Add reference view"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#plus"/></svg></button>
-  </div>
-</div>
-<div class="reference-slot reference-slot-main" data-reference-slot="front">
-  <label id="drop" class="drop"><input id="image" name="image" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Reference image" required><img id="inputPreview" alt="Main reference preview" hidden><span id="dropText" data-slot-prompt><span class="drop-symbol">↥</span><strong id="frontDropTitle">Drop your reference image</strong><small>Click, drag or paste<br>PNG, JPG, WebP · up to 25 MB</small></span></label>
-  <span id="mainViewBadge" class="reference-slot-badge" hidden>Main view · front</span>
-  <button id="cropReference" type="button" class="reference-crop-entry" aria-label="Crop reference" title="Crop reference" hidden disabled><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v15h15M3 6h15v15M10 14 21 3"/></svg></button>
-  <button type="button" class="reference-slot-remove" aria-label="Remove main reference" title="Remove main reference" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#close"/></svg></button>
-</div>
-<fieldset id="directClayField" class="mode-fields" hidden disabled>
-  <legend class="sr-only">Clay geometry reference</legend>
-  <div class="reference-slot reference-slot-extra" data-reference-slot="clay">
-    <label class="reference-slot-picker"><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Add clay geometry reference"><img alt="Clay geometry reference" hidden><span class="reference-slot-placeholder" data-slot-prompt><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#camera"/></svg></span><strong>Clay reference</strong></label>
-    <button type="button" class="reference-slot-remove" aria-label="Remove clay reference" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#close"/></svg></button>
-  </div>
-</fieldset>
-<p id="directInputHint" class="hint" aria-live="polite" hidden></p>
-<fieldset id="supplementalViews" class="mode-fields" hidden disabled>
-    <legend class="sr-only">Additional references</legend>
-    <button id="pickTurnaroundSheet" type="button" class="secondary">Import four-view sheet</button>
-    <input id="turnaroundSheetFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-    <div class="multiview-slots">
-      <div class="reference-slot reference-slot-extra" data-reference-slot="left">
-        <label class="reference-slot-picker"><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Add left reference"><img alt="Left reference preview" hidden><span class="reference-slot-placeholder" data-slot-prompt><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#camera"/></svg></span><strong>Left</strong></label>
-        <button type="button" class="reference-slot-remove" aria-label="Remove left reference" title="Remove left reference" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#close"/></svg></button>
-      </div>
-      <div class="reference-slot reference-slot-extra" data-reference-slot="back">
-        <label class="reference-slot-picker"><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Add back reference"><img alt="Back reference preview" hidden><span class="reference-slot-placeholder" data-slot-prompt><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#camera"/></svg></span><strong>Back</strong></label>
-        <button type="button" class="reference-slot-remove" aria-label="Remove back reference" title="Remove back reference" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#close"/></svg></button>
-      </div>
-      <div class="reference-slot reference-slot-extra" data-reference-slot="right">
-        <label class="reference-slot-picker"><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Add right reference"><img alt="Right reference preview" hidden><span class="reference-slot-placeholder" data-slot-prompt><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#camera"/></svg></span><strong>Right</strong></label>
-        <button type="button" class="reference-slot-remove" aria-label="Remove right reference" title="Remove right reference" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#close"/></svg></button>
-      </div>
-    </div>
-    <button id="swapReferenceSides" type="button" class="quiet generation-link" disabled><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#rotate"/></svg> Swap sides</button>
-</fieldset>
-<fieldset id="pixalViewAngles" class="mode-fields" hidden disabled>
-  <label class="field">Side view angle<select id="sideAngle"><option value="40">Three-quarter · ±40°</option><option value="90">Profile · ±90°</option></select></label>
-  <p class="hint">Use the same subject, pose and scale. Match Left and Right to the subject’s own sides.</p>
-  <p class="hint" id="viewRequirements" aria-live="polite"></p>
-</fieldset>
-<div class="reference-preview-entry">
-  <button id="pickReference" type="button" class="secondary"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v5h16v-5M12 16V4m-5 5 5-5 5 5"/></svg><span>Add image</span></button>
-  <button id="openReferencePreview" type="button" class="secondary" aria-label="Preview reference" disabled><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg> Preview</button>
-  <small id="referenceEditSummary" role="status" hidden></small>
-</div>
-</section>
 <section class="profile-box creation-step" aria-labelledby="generationSettingsTitle">
-  <div class="creation-step-header"><h2 id="generationSettingsTitle"><span class="creation-step-number" aria-hidden="true">2</span> Generation Settings</h2><span id="profileState" class="profile-state" hidden>MODIFIED</span></div>
+  <div class="creation-step-header"><h2 id="generationSettingsTitle"><span class="creation-step-number" aria-hidden="true">1</span> Generation Settings</h2><span id="profileState" class="profile-state" hidden>MODIFIED</span></div>
   <label for="profileChoice" class="generation-field-label">Generation profile</label>
   <div class="generation-select">
     <svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#layers"/></svg>
@@ -155,6 +105,77 @@
   </div>
 </details>
 <p id="generationMethodNotice" class="hint generation-method-notice" role="status" hidden></p>
+</div>
+</section>
+<section class="reference-card creation-step" aria-labelledby="referenceTitle">
+<div class="creation-step-header">
+  <h2 id="referenceTitle"><span class="creation-step-number" aria-hidden="true">2</span> Source Image</h2>
+  <div class="reference-count"><span id="referenceMode">0 images</span>
+    <button id="addReferenceView" type="button" class="secondary" aria-controls="supplementalViews" aria-expanded="false" aria-label="Add reference view" title="Add reference view"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#plus"/></svg></button>
+  </div>
+</div>
+<div class="reference-slot reference-slot-main" data-reference-slot="front">
+  <label id="drop" class="drop"><input id="image" name="image" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Reference image" required><img id="inputPreview" alt="Main reference preview" hidden><span id="dropText" data-slot-prompt><span class="drop-symbol">↥</span><strong id="frontDropTitle">Drop your reference image</strong><small>Click, drag or paste<br>PNG, JPG, WebP · up to 25 MB</small></span></label>
+  <span id="mainViewBadge" class="reference-slot-badge" hidden>Main view · front</span>
+  <button id="cropReference" type="button" class="reference-crop-entry" aria-label="Crop reference" title="Crop reference" hidden disabled><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v15h15M3 6h15v15M10 14 21 3"/></svg></button>
+  <button type="button" class="reference-slot-remove" aria-label="Remove main reference" title="Remove main reference" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#close"/></svg></button>
+</div>
+<fieldset id="directClayField" class="mode-fields" hidden disabled>
+  <legend class="sr-only">Clay geometry reference</legend>
+  <div class="reference-slot reference-slot-extra" data-reference-slot="clay">
+    <label class="reference-slot-picker"><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Add clay geometry reference"><img alt="Clay geometry reference" hidden><span class="reference-slot-placeholder" data-slot-prompt><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#camera"/></svg></span><strong>Clay reference</strong></label>
+    <button type="button" class="reference-slot-remove" aria-label="Remove clay reference" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#close"/></svg></button>
+  </div>
+  <div class="clay-generation-actions">
+    <button id="generateClay" type="button" class="secondary" disabled>Generate clay</button>
+    <button id="cancelClay" type="button" class="secondary" hidden>Cancel</button>
+    <button id="previewClay" type="button" class="secondary" hidden>View clay</button>
+  </div>
+  <p id="clayGenerationHelp" class="hint clay-generation-help">Create a neutral clay reference from the color image. Fine details may change.</p>
+  <progress id="clayGenerationProgress" max="100" value="0" aria-label="Clay generation progress" hidden></progress>
+  <p id="clayGenerationStatus" role="status" aria-live="polite" hidden></p>
+</fieldset>
+<p id="directInputHint" class="hint" aria-live="polite" hidden></p>
+<section id="imageViewsControls" class="image-views-controls" aria-label="Generate reference views" hidden>
+  <div class="views-generation-actions">
+    <button id="generateViews" type="button" class="secondary" disabled>Generate views</button>
+    <button id="cancelViews" type="button" class="secondary" hidden>Cancel</button>
+    <button id="previewGeneratedViews" type="button" class="secondary" hidden>Review generated views</button>
+    <button id="discardGeneratedViews" type="button" class="quiet" hidden>Discard previews</button>
+  </div>
+  <p id="viewsGenerationHelp" class="hint">Create left, back and right views from your original front image, then choose which ones to use.</p>
+  <progress id="viewsGenerationProgress" max="100" value="0" aria-label="View generation progress" hidden></progress>
+  <p id="viewsGenerationStatus" role="status" aria-live="polite" hidden></p>
+</section>
+<fieldset id="supplementalViews" class="mode-fields" hidden disabled>
+    <legend class="sr-only">Additional references</legend>
+    <button id="pickTurnaroundSheet" type="button" class="secondary">Import four-view sheet</button>
+    <input id="turnaroundSheetFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+    <div class="multiview-slots">
+      <div class="reference-slot reference-slot-extra" data-reference-slot="left">
+        <label class="reference-slot-picker"><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Add left reference"><img alt="Left reference preview" hidden><span class="reference-slot-placeholder" data-slot-prompt><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#camera"/></svg></span><strong>Left</strong></label>
+        <button type="button" class="reference-slot-remove" aria-label="Remove left reference" title="Remove left reference" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#close"/></svg></button>
+      </div>
+      <div class="reference-slot reference-slot-extra" data-reference-slot="back">
+        <label class="reference-slot-picker"><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Add back reference"><img alt="Back reference preview" hidden><span class="reference-slot-placeholder" data-slot-prompt><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#camera"/></svg></span><strong>Back</strong></label>
+        <button type="button" class="reference-slot-remove" aria-label="Remove back reference" title="Remove back reference" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#close"/></svg></button>
+      </div>
+      <div class="reference-slot reference-slot-extra" data-reference-slot="right">
+        <label class="reference-slot-picker"><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Add right reference"><img alt="Right reference preview" hidden><span class="reference-slot-placeholder" data-slot-prompt><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#camera"/></svg></span><strong>Right</strong></label>
+        <button type="button" class="reference-slot-remove" aria-label="Remove right reference" title="Remove right reference" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#close"/></svg></button>
+      </div>
+    </div>
+    <button id="swapReferenceSides" type="button" class="quiet generation-link" disabled><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#rotate"/></svg> Swap sides</button>
+</fieldset>
+<fieldset id="pixalViewAngles" class="mode-fields" hidden disabled>
+  <label class="field">Side view angle<select id="sideAngle"><option value="40">Three-quarter · ±40°</option><option value="90">Profile · ±90°</option></select></label>
+  <p class="hint">Use the same subject, pose and scale. Match Left and Right to the subject’s own sides.</p>
+  <p class="hint" id="viewRequirements" aria-live="polite"></p>
+</fieldset>
+<div class="reference-preview-entry">
+  <button id="pickReference" type="button" class="secondary"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v5h16v-5M12 16V4m-5 5 5-5 5 5"/></svg><span>Add image</span></button>
+  <button id="openReferencePreview" type="button" class="secondary" aria-label="Preview reference" disabled><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg> Preview</button>
+  <small id="referenceEditSummary" role="status" hidden></small>
 </div>
 </section>
 <section class="quality-card creation-step" aria-labelledby="outputQualityTitle">
@@ -440,7 +461,33 @@
 </dialog>
 <dialog id="imageDialog"><button class="dialog-close" id="closeImage">Close ×</button><img id="largeImage" alt="Full-size texture or UV layout"></dialog>
 <footer><span>TRELLIS STUDIO</span><span>Reference → generation → review → Blender</span><span>UV & PBR · local compute</span></footer>
-<script type="module" src="/web/studio.js?v=english-user-guide-1"></script><script type="module" src="/web/validation-en.js?v=3.4.0"></script>
+<dialog id="clayPreviewDialog" class="studio-dialog" aria-labelledby="clayPreviewTitle">
+  <div class="clay-preview-heading"><h2 id="clayPreviewTitle">Clay reference</h2><button id="closeClayPreview" type="button" class="secondary">Close</button></div>
+  <p class="hint">Check the pose, silhouette and small details against the color reference before generating the model.</p>
+  <div class="clay-preview-images">
+    <figure><img id="clayPreviewColor" alt="Original color reference"><figcaption>Color reference</figcaption></figure>
+    <figure><img id="clayPreviewImage" alt="Generated or imported clay reference"><figcaption>Clay reference</figcaption></figure>
+  </div>
+</dialog>
+<dialog id="viewsPreviewDialog" class="studio-dialog" aria-labelledby="viewsPreviewTitle" aria-describedby="viewsPreviewHelp">
+  <header class="views-preview-heading">
+    <div><span class="eyebrow">REFERENCE VIEWS</span><h2 id="viewsPreviewTitle">Choose generated views</h2></div>
+    <button id="closeViewsPreview" type="button" class="secondary">Close</button>
+  </header>
+  <p id="viewsPreviewHelp" class="hint">These views are inferred from one image. Check angles, pose and asymmetric parts, then select the views you want to use.</p>
+  <div class="views-preview-images">
+    <figure class="views-preview-original"><button id="enlargeViewsFront" type="button" class="views-preview-enlarge" aria-label="Enlarge front reference"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#fit"/></svg><img id="viewsPreviewFront" alt="Original front reference"></button><figcaption><strong>Original front</strong><small>Kept as supplied</small></figcaption></figure>
+    <figure><button id="enlargeViewsLeft" type="button" class="views-preview-enlarge" aria-label="Enlarge left reference"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#fit"/></svg><img id="viewsPreviewLeft" alt="Generated left reference"></button><figcaption><label><input id="useGeneratedLeft" type="checkbox" data-role="left">Use left view</label><small id="viewsAngleLeft"></small></figcaption></figure>
+    <figure><button id="enlargeViewsBack" type="button" class="views-preview-enlarge" aria-label="Enlarge back reference"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#fit"/></svg><img id="viewsPreviewBack" alt="Generated back reference"></button><figcaption><label><input id="useGeneratedBack" type="checkbox" data-role="back">Use back view</label><small id="viewsAngleBack"></small></figcaption></figure>
+    <figure><button id="enlargeViewsRight" type="button" class="views-preview-enlarge" aria-label="Enlarge right reference"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#fit"/></svg><img id="viewsPreviewRight" alt="Generated right reference"></button><figcaption><label><input id="useGeneratedRight" type="checkbox" data-role="right">Use right view</label><small id="viewsAngleRight"></small></figcaption></figure>
+  </div>
+  <footer class="views-preview-footer"><p id="viewsReplacementNotice" class="hint" aria-live="polite"></p><button id="applyGeneratedViews" type="button" class="primary" disabled>Use selected views</button></footer>
+</dialog>
+<dialog id="viewsZoomDialog" class="studio-dialog" aria-labelledby="viewsZoomTitle">
+  <header><h2 id="viewsZoomTitle">Generated view</h2><button id="closeViewsZoom" type="button" class="secondary">Close</button></header>
+  <img id="viewsZoomImage" alt="Enlarged reference view">
+</dialog>
+<script type="module" src="/web/studio.js?v=multiview-reference-1"></script><script type="module" src="/web/validation-en.js?v=3.4.0"></script>
 <div id="refinishDialog" class="refinish-popover" popover="auto" role="dialog" aria-labelledby="refinishTitle">
 <form id="refinishForm">
   <header class="refinish-head">

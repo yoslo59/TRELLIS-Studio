@@ -10,10 +10,10 @@ from native_workflow_options import _value
 
 ROOT = Path(__file__).resolve().parent
 PROFILES = {
-    "direct3d_max_detail": "Direct3D V3 · Max Detail",
-    "direct3d_multiview": "Direct3D V3 · Multiview",
-    "direct3d_low_poly": "Direct3D V3 · Low Poly",
-    "direct3d_low_vram": "Direct3D V3 · Low VRAM",
+    "direct3d_max_detail": "High Detail · Direct3D V3",
+    "direct3d_multiview": "High Detail · Direct3D V3 · Multi-view",
+    "direct3d_low_poly": "Low Poly · Direct3D V3",
+    "direct3d_low_vram": "High Detail · Direct3D V3 · Low VRAM",
 }
 MULTIVIEW = "direct3d_multiview"
 LOW_POLY = "direct3d_low_poly"

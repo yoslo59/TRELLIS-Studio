@@ -4,12 +4,34 @@ import {test} from 'node:test';
 import {standardWorkflowDefinition} from '../web/standard-workflow-graph.js';
 import {hasGenerationGraph, runningNode} from '../web/workflow-run.js';
 import {workflowTopology} from '../web/workflow-topology.js';
-import {defaultCreateProfile, isSelectableCreateProfile, syncCreateProfileChoice} from '../web/profiles.js';
+import {defaultCreateProfile, isSelectableCreateProfile, syncCreateProfileChoice,
+  recordedProfileWorkflow, restoredNativePixalProfile} from '../web/profiles.js';
 
 const highDetail = 'high_detail_native';
 const gameAsset = 'game_asset_native';
 const multiHighDetail = 'high_detail_pixal3d_multiview';
 const custom = 'user_0123456789abcdef0123456789abcdef';
+
+test('restored native Pixal3D profiles do not relabel saved Comfy jobs or copy their settings', () => {
+  const ids=['high_detail_pixal3d_multiview','game_asset_pixal3d_multiview','high_detail_pixal3d_turnaround'];
+  const profiles=ids.map((id,index)=>({id,settings:{preset:index===1?gameAsset:highDetail,multiview_only:true},
+    workflow:{advanced:[{id:'44',fields:[]}],topology:{columns:[['44']],links:[]},multiview_only:true}}));
+  for(const profile of profiles){
+    const saved={workflow_id:profile.id,view_mode:'multi',workflow_options:{'7324':{fov:20}}};
+    const original=structuredClone(saved);
+    assert.equal(recordedProfileWorkflow(profiles,profile.id,saved),undefined);
+    assert.equal(restoredNativePixalProfile(profiles,saved),profile);
+    assert.deepEqual(saved,original);
+    const native={workflow_id:profile.settings.preset,view_mode:'multi'};
+    assert.ok(recordedProfileWorkflow(profiles,profile.id,native)?.advanced);
+    assert.equal(restoredNativePixalProfile(profiles,native),undefined);
+  }
+  const direct={id:'direct3d_multiview',settings:{preset:'direct3d_multiview'},workflow:{advanced:[{id:'430'}]}};
+  assert.equal(recordedProfileWorkflow([direct],direct.id,{workflow_id:direct.id,view_mode:'multi'}),direct.workflow);
+  assert.equal(restoredNativePixalProfile([direct],{workflow_id:direct.id}),undefined);
+  assert.equal(recordedProfileWorkflow([],gameAsset,{workflow_id:gameAsset,view_mode:'multi'}).advanced
+    .some(stage=>stage.id==='316'),true);
+});
 
 function nativeRecipe(profile, workflow, settings = {}) {
   return {preset: workflow, workflow_id: workflow, profile: {id: profile}, engine: 'studio_workflow', ...settings};

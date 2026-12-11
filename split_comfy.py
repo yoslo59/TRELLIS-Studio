@@ -20,7 +20,7 @@ from split_character import PROFILE_ID
 from split_comfy_nodes import SLOTS, WTIVO_WRAPPERS
 from split_comfy_phases import build_finish_phase
 
-TITLE = "Game Asset · Character Part"
+TITLE = "Game Asset · TRELLIS.2 · Character Part"
 PROMPT_HASH = "6100c02fd5a560f32f02e4ffcc4f5cb599294be58d5200ff643a9452948237b8"
 SOURCE_HASH = "b2544827078bdeb7025ab0c6ed5f5d02c54490be95905f2b11f3c7c1de79d07b"
 RECIPE = SOURCE / "comfy_workflows/split-character-08.json"
@@ -219,8 +219,10 @@ def _child(task_file):
         register(nodes, cfg, Path(task["work"]), Path(task["job"]), phase)
         graph = task["prompt"]
         def announce(event, data, sid=None):
+            if event != "executing" or not isinstance(data, dict):
+                return
             key = str(data.get("node"))
-            if event == "executing" and key in graph:
+            if key in graph:
                 with (stage / "active.log").open("a", encoding="ascii") as stream:
                     stream.write(key + "\n")
         server.send_sync = announce

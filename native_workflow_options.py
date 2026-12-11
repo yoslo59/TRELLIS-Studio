@@ -73,10 +73,17 @@ def _value(field, value):
     if field.get('locked') and value != field['default']:
         raise ValueError(f'{label} is fixed by this profile.')
     if kind == 'choice':
-        if not any(type(value) is type(choice['value']) and value == choice['value']
-                   and choice.get('available', True) for choice in field['choices']):
-            raise ValueError(f'Choose one of the listed values for {label}.')
-        return value
+        for choice in field['choices']:
+            listed = choice['value']
+            # JavaScript JSON writes integral floats such as 20.0 as 20.
+            numeric = type(value) in (int, float) and type(listed) in (int, float)
+            if type(value) is not type(listed) and not numeric:
+                continue
+            if any(type(number) is float and not math.isfinite(number) for number in (value, listed)):
+                continue
+            if value == listed and choice.get('available', True):
+                return listed
+        raise ValueError(f'Choose one of the listed values for {label}.')
     if kind == 'boolean':
         if type(value) is not bool:
             raise ValueError(f'{label} must be on or off.')

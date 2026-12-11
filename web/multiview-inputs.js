@@ -47,6 +47,7 @@ export function createMultiviewInputs({ changed, invalid }) {
   let comfyWorkflow = false;
   let directRoles = null;
   let orthogonalViews = false;
+  let referenceRevision = 0;
 
   const activeMethod = () => workflowMode === 'multi' ? 'pixal3d' : workflowMode === 'single' ? 'trellis2' : method;
   const isMulti = () => activeMethod() === 'pixal3d';
@@ -72,6 +73,7 @@ export function createMultiviewInputs({ changed, invalid }) {
   }
 
   function setFile(role, file) {
+    referenceRevision++;
     const slot = slots.get(role);
     if (slot.url) URL.revokeObjectURL(slot.url);
     slot.file = file || null;
@@ -338,6 +340,25 @@ export function createMultiviewInputs({ changed, invalid }) {
   setCapabilities();
   return {
     accept, restore, referenceRequest, appendRequest, setCapabilities, setWorkflow, sync, applyMethod,
+    referenceFile(role) { return slots.get(role)?.file || null; },
+    applyGeneratedViews(files, expected) {
+      const entries = Object.entries(files);
+      if (!isMulti() || slots.get('front').file !== expected.source || referenceRevision !== expected.revision
+          || (directRoles ? 90 : Number($('sideAngle').value)) !== expected.angle || !entries.length
+          || entries.some(([role, file]) => !roles.slice(1).includes(role) || !activeRoles().includes(role)
+            || !file || file.type !== 'image/png' || !file.size || file.size > limit)) return false;
+      // Validate the entire selection first, then change all slots before notifying consumers.
+      for (const [role, file] of entries) setFile(role, file);
+      renderReferences();
+      for (const [role, file] of entries) changed({role, file});
+      return true;
+    },
+    discardClay(file) {
+      if (slots.get('clay').file !== file) return;
+      setFile('clay', null);
+      renderReferences();
+      changed({role: 'clay', file: null});
+    },
     referencePreviews() {
       const angle = directRoles ? 90 : Number($('sideAngle').value);
       const azimuths = {front: 0, left: angle, back: 180, right: -angle};
@@ -346,12 +367,18 @@ export function createMultiviewInputs({ changed, invalid }) {
       }));
     },
     get active() { return isMulti(); },
+    get referenceRevision() { return referenceRevision; },
+    get sideAngle() { return directRoles ? 90 : Number($('sideAngle').value); },
+    get generationContext() { return [workflowMode, activeMethod(), directRoles?.join(','), orthogonalViews].join('|'); },
     get direct3d() { return Boolean(directRoles); },
     get usesPixal() { return usesPixal(); },
     get method() { return activeMethod(); },
     get methodLabel() { return methodLabel(); },
     get viewCount() { return countViews(); },
     get hasFront() { return !!slots.get('front').file; },
+    get frontFile() { return slots.get('front').file; },
+    get clayFile() { return slots.get('clay').file; },
+    get needsClay() { return directRoles?.includes('clay') === true; },
     get ready() { return directRoles ? countViews() === directRoles.length
       : (comfyWorkflow || !!capability(activeMethod())?.ready) && (!isMulti() || countViews() >= (orthogonalViews ? 4 : 2)); },
     pasteRole(target) {

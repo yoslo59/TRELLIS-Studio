@@ -428,6 +428,7 @@ class ApiTests(unittest.TestCase):
             fixture(folder)
             (folder / 'incomplete-output.bin').write_bytes(b'incomplete result')
             workspace = SimpleNamespace(outputs=outputs, generated_animations=outputs.parent / 'animations',
+                                        image_clay=outputs.parent / 'image-clay', image_views=outputs.parent / 'image-views',
                                         face_previews=outputs.parent / 'faces')
             runtime = ServerRuntime.__new__(ServerRuntime)
             self.assertTrue(asyncio.run(runtime.trim_failed(workspace, folder)))

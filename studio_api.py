@@ -16,7 +16,7 @@ from generation_options import (DENSE_MASTER, DENSE_MASTER_TRIANGLES, GENERATION
                                 hi3d_refinement_options, options_for_job, validate_hd_reconstruction,
                                 validate_hi3d_overrides, validate_post_refinement_texturing,
                                 resolve_texture_method, validate_texture_method)
-from generation_profiles import (generation_retry_issue, STANDALONE_PROFILES, COMFY_INPUT_FILES, HI3D_COMFY_PROFILES,
+from generation_profiles import (ACTIVE_WORKFLOW_IDS, generation_retry_issue, STANDALONE_PROFILES, COMFY_INPUT_FILES, HI3D_COMFY_PROFILES,
                                  hi3d_workflow_settings, hi3d_workflow_summary)
 from native_workflow_options import settings as workflow_settings, summary as workflow_summary
 from pixal3d_runtime import validate_views
@@ -169,6 +169,12 @@ class StudioServices:
         self.register(app)
     def queued(self,identifier):return self.workspace.pending(identifier)
     def job_folder(self,identifier):
+        views=(self.workspace.root/'image-views').resolve()/identifier
+        if ID.fullmatch(identifier) and views.is_dir() and views.resolve()==views:
+            return views
+        clay=(self.workspace.root/'image-clay').resolve()/identifier
+        if ID.fullmatch(identifier) and clay.is_dir() and clay.resolve()==clay:
+            return clay
         generated=(self.workspace.root/'generated-animations').resolve()/identifier
         if ID.fullmatch(identifier) and generated.is_dir() and generated.resolve()==generated:
             return generated
@@ -216,10 +222,14 @@ class StudioServices:
             self.task=asyncio.create_task(self.scheduler())
     async def expire_face_previews(self):
         from face_refine_api import prune
+        from image_clay_api import prune as prune_clay
+        from image_views_api import prune as prune_views
         while True:
             async with self.g['LOCK']:
                 try:
                     prune(self.g, time.time())
+                    prune_clay(self.g, time.time())
+                    prune_views(self.g, time.time())
                 except (OSError, ValueError):
                     pass
             await asyncio.sleep(600)
@@ -249,6 +259,10 @@ class StudioServices:
                     try:
                         if settings.get('generated_animation_action') in ('generate','apply'):
                             self.g['launch_worker'](folder,'generated_animation_worker.py')
+                        elif settings.get('source_kind') == 'image_clay':
+                            self.g['launch_worker'](folder, 'image_clay_job.py')
+                        elif settings.get('source_kind') == 'image_views':
+                            self.g['launch_worker'](folder, 'image_views_job.py')
                         elif settings.get('source_kind') in ('face_refine_preview', 'face_refinement'):
                             self.g['launch_worker'](folder, 'face_refine_worker.py', source_id=settings.get('parent_id'))
                         elif settings.get('source_kind') == RIG_REFINEMENT:
@@ -566,8 +580,7 @@ class StudioServices:
         if not isinstance(changes, dict) or set(changes) - RETRY_FIELDS:
             raise ValueError('Choose only editable queue settings.')
         if workflow_id := saved.get('workflow_id'):
-            if (workflow_id not in STANDALONE_PROFILES and workflow_id not in HI3D_COMFY_PROFILES
-                    and workflow_id not in direct3d.PROFILES and workflow_id not in pixel_comfy.NAMES):
+            if workflow_id not in ACTIVE_WORKFLOW_IDS:
                 raise HTTPException(409, 'Choose a current generation profile to run a new job.')
             if set(changes) - {'height_m', 'priority', 'workflow_options'}:
                 raise ValueError('Use the workflow advanced settings to adjust this recipe.')
@@ -888,6 +901,20 @@ class StudioServices:
         def queue():
             items=[]
             for entry in self.workspace.ordered():
+                views=self.workspace.root/'image-views'/entry['id']
+                if views.is_dir() and views.resolve()==views:
+                    state=read(views/'status.json', {})
+                    settings=read(views/'settings.json', {})
+                    if state.get('state') in ('queued','running'):
+                        items.append({**entry, **state, 'name':'Reference views', 'settings':settings})
+                    continue
+                clay=self.workspace.root/'image-clay'/entry['id']
+                if clay.is_dir() and clay.resolve()==clay:
+                    state=read(clay/'status.json', {})
+                    settings=read(clay/'settings.json', {})
+                    if state.get('state') in ('queued','running'):
+                        items.append({**entry, **state, 'name':'Clay image', 'settings':settings})
+                    continue
                 generated=(self.workspace.root/'generated-animations').resolve()/entry['id']
                 if generated.is_dir() and generated.resolve()==generated:
                     from generated_animations import record as motion_record
@@ -928,6 +955,10 @@ class StudioServices:
                 entry=next((i for i in self.workspace.queue['items'] if i['id']==identifier),None)
                 if not entry:raise HTTPException(404)
                 data=await request.json()
+                if data.get('retry') and read(self.job_folder(identifier) / 'settings.json', {}).get('source_kind') == 'image_clay':
+                    raise HTTPException(409, 'Generate clay again from the current source image.')
+                if data.get('retry') and read(self.job_folder(identifier) / 'settings.json', {}).get('source_kind') == 'image_views':
+                    raise HTTPException(409, 'Generate views again from the current source image.')
                 if data.get('retry') and self.g.get('WORKSPACE_CONFIG'):
                     raise HTTPException(400, 'Use Retry with corrections to create a new queue item.')
                 if data.get('retry'):
@@ -1025,7 +1056,7 @@ class StudioServices:
                     s = profile['settings']
                     if s['preset'] in direct3d.PROFILES:
                         raise HTTPException(400, 'Supply all Direct3D references through the generation endpoint for this profile.')
-                    if s['preset'] in pixel_comfy.MULTIVIEW:
+                    if s.get('multiview_only'):
                         raise HTTPException(400, 'Supply the Pixal3D reference images through the multiview generation endpoint.')
                     base = dict(seed=None, remove_bg=True, triangles=0, texture_size=0,
                                 resolution=None, advanced_settings={}, texture_method=None)

@@ -49,6 +49,8 @@ from direct3d_inputs import REFERENCE_FILES as DIRECT3D_FILES
 
 ROOT = Path(__file__).resolve().parent
 PIXAL_TEXTURE_SIZES = (1024, 2048)
+PIXAL_CHARACTER_OPTIONS = dict(GAME_D_ADVANCED, structure_steps=12, shape_steps=20,
+                               texture_steps=12, texture_guidance=1.0)
 REFERENCE_FILES = tuple(VIEW_FILES.values())
 # Studio 3.1 adds typed agent access and a self-hosted developer reference.
 _bundle = ROOT/'bundled-web.json'
@@ -309,8 +311,8 @@ def pixal3d_capabilities():
     if message := guided_install_failure('pixal3d', runtime_ready=runtime['ready'], runtime_reason=runtime['message']):
         runtime.update(ready=False, message=message, single_image=dict(ready=False, message=message))
     return {**runtime, 'profile': None, 'default_profile': None,
-            'profiles': [dict(id=key, name=name) for key, name in pixel_comfy.NAMES.items()
-                         if key in pixel_comfy.MULTIVIEW], 'texture_sizes': PIXAL_TEXTURE_SIZES}
+            'profiles': [dict(id=profile['id'], name=profile['name']) for profile in builtin_profiles()
+                         if profile['id'] in NATIVE_MULTIVIEW_PROFILES], 'texture_sizes': PIXAL_TEXTURE_SIZES}
 
 
 def create_master_finishing_capabilities():
@@ -473,7 +475,17 @@ def launch_worker(folder, script, source_id=None):
     if LOG_HANDLE: LOG_HANDLE.close()
     LOG_HANDLE=(folder/'generation.log').open('a' if script in ('animation_worker.py','generated_animation_worker.py') else 'w',encoding='utf-8')
     env=os.environ.copy();env['PYTHONUTF8']='1'
-    PROCESS=subprocess.Popen([sys.executable,'-u',str(ROOT/script),str(folder)],cwd=ROOT,env=env,
+    executable = sys.executable
+    if script in ('image_clay_job.py', 'image_views_job.py'):
+        from image_clay import worker_python
+        try:
+            executable = str(worker_python(ROOT))
+        except (ValueError, OSError) as error:
+            raise OSError('Repair the native texture runtime before generating reference images.') from error
+    arguments = [executable, '-u', str(ROOT/script), str(folder)]
+    if script in ('image_clay_job.py', 'image_views_job.py'):
+        arguments = [executable, '-I', '-B', '-u', str(ROOT/script), str(folder)]
+    PROCESS=subprocess.Popen(arguments,cwd=ROOT,env=env,
                              stdout=LOG_HANDLE,stderr=subprocess.STDOUT,
                              creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     ACTIVE=folder.name
@@ -1828,8 +1840,10 @@ async def generate_multiview(
             asset_type=asset_type, reference_prompt=reference_prompt, parent_id=parent_id, queue_only=True,
             queue_priority=queue_priority, queue_hold=False, profile=saved_profile,
             direct_uploads=dict(left=left_image, back=back_image, right=right_image))
-    if saved_recipe['preset'] in pixel_comfy.MULTIVIEW:
+    if saved_recipe['preset'] in STANDALONE_PROFILES:
         workflow_id = saved_recipe['preset']
+        if saved_profile['builtin'] and saved_profile['id'] not in NATIVE_MULTIVIEW_PROFILES:
+            raise HTTPException(400, 'Choose a native Pixal3D Multi-view profile or a saved native copy with Pixal3D geometry.')
         if (preset not in ('', workflow_id) or triangles or texture_size or texture_method is not None
                 or keep_finishing_source is not None or any((repair_surface, hd_reconstruction, reproject_face,
                                                             master_finishing))):
@@ -1844,7 +1858,7 @@ async def generate_multiview(
             if len(workflow_options) > 26000:
                 raise ValueError('Workflow settings are too large.')
             overrides = json.loads(workflow_options) if workflow_options else {}
-            options = new_workflow_options(workflow_id, overrides, saved=saved_recipe['workflow_options'], view_mode='multi')
+            options = workflow_settings(workflow_id, overrides, saved=saved_recipe['workflow_options'], view_mode='multi')
         except (ValueError, TypeError, OverflowError) as error:
             raise HTTPException(400, str(error)) from error
         return await generate_workflow(
@@ -1872,10 +1886,11 @@ async def generate_workflow(image, workflow_id, *, options, name, height_m, asse
             or len(reference_prompt) > 6000 or not -2 <= queue_priority <= 2):
         raise HTTPException(400, 'Invalid generation settings.')
     if extra_views:
-        if workflow_id not in pixel_comfy.MULTIVIEW:
-            raise HTTPException(400, 'Choose a current Pixal3D multiview profile.')
+        if workflow_id not in STANDALONE_PROFILES:
+            raise HTTPException(400, 'Choose a native Pixal3D multiview profile.')
         variant = profile['settings'].get('pixal3d_recipe') if profile else None
         try:
+            validate_turnaround_profile(variant, workflow_id, options, True)
             if variant:
                 roles = ['front'] + [role for role, upload in zip(('left', 'back', 'right'), extra_views) if upload]
                 validate_turnaround_views(multiview_cameras(roles, side_angle))
@@ -1916,12 +1931,13 @@ async def generate_workflow(image, workflow_id, *, options, name, height_m, asse
     frames = {}
     if extra_views:
         sources.update(await reference_sources((None, *extra_views), 'pixal3d'))
-        resolution = settings['resolution']
+        resolution = turnaround_resolution(variant)
         settings.update(view_mode='multi', views=multiview_cameras(sources, side_angle), side_angle=side_angle,
-                        seed=seed, resolution=resolution, geometry_resolution=resolution)
+                        seed=seed, resolution=resolution, geometry_resolution=resolution,
+                        generation_options=dict(PIXAL_CHARACTER_OPTIONS))
         if variant:
             settings.update(pixal3d_recipe=variant, experimental=True)
-        if workflow_id == pixel_comfy.GAME:
+        if workflow_id == 'game_asset_native':
             settings['experimental'] = True
         if reference_edits:
             edits, _, frames = await prepare_reference_uploads(sources, reference_edits, 'pixal3d', True)
@@ -2070,6 +2086,10 @@ async def cancel(identifier: str):
         return await cancel_generated_animation(identifier)
     global LOG_HANDLE
     face = STUDIO.job_folder(identifier)
+    if face.parent == STUDIO.workspace.root.resolve() / 'image-clay':
+        return await cancel_image_clay(identifier)
+    if face.parent == STUDIO.workspace.root.resolve() / 'image-views':
+        return await cancel_image_views(identifier)
     if face.parent == STUDIO.workspace.root.resolve() / 'face-previews':
         return await discard_face_preview(read_workspace_json(face/'settings.json')['parent_id'], identifier)
     if WORKSPACE_CONFIG and ID.fullmatch(identifier) and (animation_operations_root()/identifier).is_dir():
@@ -2269,6 +2289,10 @@ if not WORKSPACE_CONFIG:
         for entry in STUDIO.workspace.ordered()))
 from face_refine_api import install as install_face_refinement
 discard_face_preview = install_face_refinement(app, globals())
+from image_clay_api import install as install_image_clay
+install_image_clay(app, globals())
+from image_views_api import install as install_image_views
+install_image_views(app, globals())
 COLLECTION_CACHE = STUDIO.workspace.root.resolve() / 'collection-previews'
 COLLECTION_PREVIEWS = CollectionPreviews(
     lambda: [(None, OUTPUT, TRASH, COLLECTION_CACHE)],

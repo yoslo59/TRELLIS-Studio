@@ -190,24 +190,48 @@ outside Hi3D's supported range.
 
 ## Standalone generation profiles
 
-**High Detail** installs the native GGUF geometry pipeline and its UltraTex
-finish. The other eleven profiles run their workflow operators in an embedded
-ComfyUI engine. Select a single profile or any supported combination. Windows
+The twelve profile names follow **usage or quality · engine · variant**.
+**High Detail · TRELLIS.2** installs the native GGUF pipeline and native
+texture dependencies. The three Pixal3D profiles use their restored native
+multiview worker and High Detail or Game Asset finishing. The three Hi3D,
+four Direct3D V3 and Character Part profiles use managed ComfyUI operators.
+The earlier Pixal3D ComfyUI adaptations are deferred. Select a single profile
+or any supported combination. Windows
 Setup verifies existing checkpoints before downloading missing files. For
 Direct3D V3, Setup obtains the pinned DINOv3 ViT-H+ encoder from the public
 Studio model repository. It installs new weights under the usual model
 directories and can reuse compatible files from an earlier installation.
 
 The generation choices use DINOv3 and FLUX.2 Klein model agreements. Hi3D
-generation also uses the Hi3D model agreement. **High Detail** and **High
-Detail · Pixal3D Multi-view** additionally require the MeshLib terms. Read
+generation also uses the Hi3D model agreement. **High Detail · TRELLIS.2**
+and both **High Detail · Pixal3D** profiles additionally require the MeshLib terms. Read
 the linked terms in Setup before accepting them. Optional Workshop tools,
 rigging, animation and motion generation have their own selections.
 
-Low Poly · Hi3D, Game Asset · Character Part and Game Asset · Pixal3D
-Multi-view require Blender for their finishing steps. Hardware eligibility
+Low Poly · Hi3D · 1024, Game Asset · TRELLIS.2 · Character Part and
+Game Asset · Pixal3D · Multi-view require Blender for their finishing steps. Hardware eligibility
 and the selected workflow determine which options you can install.
 [Inputs and platform coverage](NATIVE_PROFILES.md)
+
+In Create, choose the profile before loading its references. **Generate clay**
+appears for the three Direct3D colour/clay profiles; **Generate views** appears
+for Multi-view profiles. Setup prepares the native image-editing runtime for
+selected Direct3D profiles. The tools use native UltraTex's FLUX.2 Klein Base 9B
+checkpoint, Qwen3 Q4_K_M text encoder and VAE. Existing native UltraTex installs
+reuse all three. Direct3D alone shares the backbone and VAE, but uses Q6 for its
+materials; Setup adds the pinned Q4 encoder if missing (5,027,784,512 bytes,
+4.68 GiB). No weights are downloaded when you press an image button. On an
+existing installation, use Components or repair for the selected profile if
+these tools are unavailable. Review the clay pair or
+explicitly select generated view candidates before submitting the 3D job.
+The separate **UltraTex · 2K preview** compatibility component does not replace
+that native runtime. [Clay](IMAGE_CLAY.md) · [Generated views](IMAGE_VIEWS.md)
+
+Native Pixal3D installation retains its full legacy weight contract, including
+the texture VAE. Setup verifies existing files and provisions missing pinned
+dependencies; using UltraTex for the final material pass does not make that
+legacy file optional. Deselecting a profile on upgrade does not remove its
+weights or alter existing jobs.
 
 ## Download certificate errors
 
@@ -280,8 +304,8 @@ that SmartScreen will immediately recognise a newly distributed binary.
 
 ### Hi3D generation and Blender
 
-Select **High Detail · Hi3D 1024**, **High Detail · Hi3D 1536** or **Low Poly · Hi3D** individually on the generation profiles page. These profiles share an embedded CUDA 13 engine. Setup tests the selected GPU and verifies the files required by each selection. **Hi3D detail refinement** remains a separate Workshop tool. See the [component detail and terms](COMFY_HI3D.md).
+Select **High Detail · Hi3D · 1024**, **High Detail · Hi3D · 1536** or **Low Poly · Hi3D · 1024** individually on the generation profiles page. These profiles share an embedded CUDA 13 engine. Setup tests the selected GPU and verifies the files required by each selection. **Hi3D detail refinement** remains a separate Workshop tool. See the [component detail and terms](COMFY_HI3D.md).
 
-Under **Direct3D V3**, select Max Detail, Multiview, Low Poly or Low VRAM individually. Low Poly targets 20,000 triangles. Low VRAM reduces the refinement memory budget to 75,000 tokens. The upstream 8 GB result used a software limit on a 16 GB GPU. Setup checks the selected Windows x64 NVIDIA GPU and shows the DINOv3 and FLUX.2 Klein 9B agreements. It verifies existing files under `models` before preparing missing components. To resume the selected profiles after an interruption, open **Repair or resume components**. [Direct3D requirements and profiles](DIRECT3D_V3.md)
+Select **High Detail · Direct3D V3**, its **Multi-view** or **Low VRAM** variant, or **Low Poly · Direct3D V3** individually. Low Poly targets 20,000 triangles. Low VRAM reduces the refinement memory budget to 75,000 tokens. The upstream 8 GB result used a software limit on a 16 GB GPU. Setup checks the selected Windows x64 NVIDIA GPU and shows the DINOv3 and FLUX.2 Klein 9B agreements. It verifies existing files under `models` before preparing missing components. To resume the selected profiles after an interruption, open **Repair or resume components**. [Direct3D requirements and profiles](DIRECT3D_V3.md)
 
 On the hardware page, interactive Setup reuses your Blender executable or downloads a verified private Blender if missing. On systems missing it, Setup can also retrieve Microsoft’s signed Visual C++ x64 runtime; Windows may ask for administrator approval. Blender is needed for Hi3D Low Poly and some mesh/export tools; it is not required for dense Hi3D. A new Workshop-only installation is still supported. Silent installs do not accept model terms or select new optional components. On upgrade, select the components you want in the Setup window; your existing project data, compatible weights and historical recipes are retained.

@@ -233,19 +233,21 @@ runtime directory; set it within the selected WSL user's environment.
 
 ## Pixal3D generation profiles
 
-On Windows, run Setup in the Studio installation folder and choose the Pixal3D profiles you plan to use. You can also add them later from **Components**. Setup checks the applicable model terms and reuses shared files in the installation's models directory.
+On Windows, run Setup in the Studio installation folder and choose the Pixal3D profiles you plan to use. You can also add them later from **Components**. These entries use the restored native Pixal3D worker and native finishing paths. Setup checks the applicable model terms and reuses compatible files in the installation's model directories.
 
-- **High Detail · Pixal3D Multi-view** takes a front image and one to three additional views and targets two million triangles.
-- **Game Asset · Pixal3D Multi-view** takes the same views and targets 12,000 triangles with baked normals.
-- **High Detail · Pixal3D Four-view turnaround** takes front, left, back and right images, either separately or in a horizontal sheet. Its default target is 700,000 triangles.
+- **High Detail · Pixal3D · Multi-view** takes a front image and one to three additional views and targets two million triangles.
+- **Game Asset · Pixal3D · Multi-view** takes the same views and targets 12,000 triangles with baked normals.
+- **High Detail · Pixal3D · Four-view turnaround** takes front, left, back and right images, either separately or in a horizontal sheet. It uses native Pixal3D 1536 geometry, High Detail finishing, a two-million-triangle target and UltraTex 4K.
 
-Keep the subject's pose, framing and scale consistent. See the [Studio user guide](web/studio-guide.html) for reference preparation and the [generation profile guide](docs/NATIVE_PROFILES.md) for engine requirements. Linux source options are listed below.
+Keep the subject's pose, framing and scale consistent. The earlier Pixal3D ComfyUI adaptations are deferred; stored jobs retain their recipes and outputs. The native worker still requires its complete pinned weight manifest, including the legacy texture VAE. Selecting UltraTex for materials does not make that file removable.
+
+Choose the profile before adding images in Create. Multi-view profiles offer **Generate views** from the front reference, followed by a review where you select candidates to apply. Profiles requiring clay offer **Generate clay** and a colour/clay comparison. Both tools reuse native UltraTex's FLUX checkpoints. Windows Setup prepares their native image-editing runtime for selected Direct3D profiles. A Direct3D-only install already shares the FLUX backbone and VAE, but Setup must add the pinned Qwen3 Q4 text encoder if absent (4.68 GiB); Direct3D materials use Q6. Existing native UltraTex installations reuse all three files. On an existing installation, use Components or repair for the selected profile if unavailable. The image buttons do not install dependencies or download weights. Check inferred details before starting 3D. [Clay workflow](docs/IMAGE_CLAY.md) · [Generated views](docs/IMAGE_VIEWS.md) · [All twelve profiles and engine requirements](docs/NATIVE_PROFILES.md)
 
 ## Linux (native, NVIDIA)
 
 This section covers a source installation on **Ubuntu 24.04 x86_64** with an NVIDIA GPU, without WSL. UniRig rigging runs natively on Linux.
 
-**Pixal3D and Character Part.** Add `--with-pixal-comfy` for **High Detail · Pixal3D Four-view turnaround**. Use `--with-pixal-comfy-hd` to also install **High Detail · Pixal3D Multi-view**. Both use the private Hi3D ComfyUI engine and UltraTex. Game Asset · Pixal3D Multi-view and Game Asset · Character Part require a WTiVo binary currently available for Windows. [Linux requirements and GPU coverage](docs/NATIVE_PROFILES.md#linux-pixal3d-and-character-part)
+**Pixal3D and Character Part.** The restored native Pixal3D profiles await Linux qualification. The development flags `--with-pixal-comfy` and `--with-pixal-comfy-hd` prepare the deferred ComfyUI adaptations, not the current native catalogue. Game Asset · Pixal3D · Multi-view and Game Asset · TRELLIS.2 · Character Part also require WTiVo binaries currently supplied for Windows. [Linux status](docs/NATIVE_PROFILES.md#linux-pixal3d-and-character-part)
 
 ### Prerequisites
 

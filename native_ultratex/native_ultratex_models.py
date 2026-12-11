@@ -194,7 +194,11 @@ def load_lora(path):
 
 def load_klein_gguf(assets, source, gguf_dequant, branch, *, device, dtype, lora_strength=1.0, token_chunk=4096,
                     memory_trace=None):
-    """Map the GGUF and every LoRA to the original Klein-9B module topology."""
+    """Map Klein-9B weights, optionally applying the selected UltraTex LoRA.
+
+    ``branch=None`` keeps the base image-editing model and does not read an
+    adapter file. Existing texture branches retain their original behavior.
+    """
     with torch.device('meta'):
         model = source.Flux2(source.Klein9BParams())
     reader = GGUFReader(assets.backbone)
@@ -205,7 +209,7 @@ def load_klein_gguf(assets, source, gguf_dequant, branch, *, device, dtype, lora
     for name, tensor in expected.items():
         if tuple(tensor.shape) != weights[name].shape:
             raise ValueError(f'Klein GGUF shape mismatch: {name}')
-    adapters = load_lora(assets.adapter(branch))
+    adapters = {} if branch is None else load_lora(assets.adapter(branch))
     for name, module in list(model.named_modules()):
         if not isinstance(module, nn.Linear):
             continue

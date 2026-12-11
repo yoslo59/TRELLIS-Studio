@@ -1,4 +1,4 @@
-"""Pixal3D recipe compatibility and D protection, without torch or inference."""
+"""Pixal3D compatibility and historical D recipe protection, without torch or inference."""
 from copy import deepcopy
 import hashlib
 import json
@@ -167,9 +167,10 @@ with TemporaryDirectory(prefix='trellis-pixal-timing-') as directory:
     }
     assert historical_trace.read_bytes() == b'Historical timing receipt'
 
-assert DEFAULT_PROFILE == 'game_d'
-assert DEFAULT_GENERATION == dict(preset='game_d', resolution=1024, triangles=28000, texture_size=2048)
-d = options_for_job(DEFAULT_GENERATION)
+assert DEFAULT_PROFILE is None
+assert DEFAULT_GENERATION == dict(preset=None, resolution=1024)
+# The retired D recipe remains reproducible without becoming the UI default.
+d = options_for_job(dict(preset='game_d', resolution=1024, triangles=28000, texture_size=2048))
 assert [d[key + '_steps'] for key in ('structure', 'shape', 'texture')] == [20, 20, 20]
 assert [d[key + '_guidance'] for key in ('structure', 'shape', 'texture')] == [7.5, 7.5, 2]
 assert d['mesh_mode'] == 'remesh' and d['pre_simplify'] and d['repair_holes']
@@ -265,4 +266,4 @@ with TemporaryDirectory(prefix='trellis-pixal-capability-') as directory:
         (runtime / 'models/single.bin').write_bytes(b'bad')
         assert runtime_status(folder)['ready'] and not runtime_status(folder)['single_image']['ready']
 assert 'torch' not in sys.modules
-print('Pixal3D sampling, default D, and prepared-reference fingerprints passed without torch.')
+print('Pixal3D sampling, historical D recipe, and prepared-reference fingerprints passed without torch.')

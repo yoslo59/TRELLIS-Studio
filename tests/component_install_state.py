@@ -14,7 +14,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import component_install_state as state
-import pixelartistry_comfy as pixel_comfy
+from generation_profiles import NATIVE_MULTIVIEW_PROFILES, builtin_profiles
 
 
 def fixture(folder):
@@ -131,12 +131,18 @@ class ComponentStateTests(unittest.TestCase):
             root=Path(directory);path=fixture(root);receipt(path)
             scope=dict(ROOT=root, guided_install=lambda _:True,
                        pixal3d_runtime_status=lambda _:dict(ready=True,message='',single_image=dict(ready=True)),
-                       pixel_comfy=pixel_comfy, PIXAL_TEXTURE_SIZES=[2048])
+                       builtin_profiles=builtin_profiles, NATIVE_MULTIVIEW_PROFILES=NATIVE_MULTIVIEW_PROFILES,
+                       PIXAL_TEXTURE_SIZES=[2048])
             exec(compile(ast.Module(body=functions,type_ignores=[]),'app.py','exec'),scope)
             current = scope['pixal3d_capabilities']()
             self.assertTrue(current['ready'])
             self.assertIsNone(current['default_profile'])
-            self.assertEqual({profile['id'] for profile in current['profiles']}, pixel_comfy.MULTIVIEW)
+            self.assertEqual({profile['id']:profile['name'] for profile in current['profiles']},
+                             {key:state.PROFILE_OPTIONS[key]['name'] for key in NATIVE_MULTIVIEW_PROFILES})
+            self.assertEqual({profile['id']:profile['settings']['preset'] for profile in builtin_profiles()
+                              if profile['id'] in NATIVE_MULTIVIEW_PROFILES}, NATIVE_MULTIVIEW_PROFILES)
+            self.assertNotIn('app', sys.modules)
+            self.assertNotIn('torch', sys.modules)
             scope['pixal3d_runtime_status']=lambda _:dict(ready=False,message='Current pinned runtime missing.')
             receipt(path,'ready')
             self.assertFalse(scope['pixal3d_capabilities']()['ready'])

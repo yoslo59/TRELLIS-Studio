@@ -1,3 +1,5 @@
+import {displayProfileText} from './profile-copy.js';
+
 // Workers report time relative to the start of this run, independent of the browser clock.
 const seconds = value => Number.isFinite(value) && value >= 0;
 
@@ -130,7 +132,7 @@ export function createGraphTimers(el, nodes, phases) {
           list.append(row);
           rows.push({row, label, stamp});
         }
-        display(rows[i].label, entry.label);
+        display(rows[i].label, displayProfileText(entry.label));
       });
     } else {
       total.textContent = ['done', 'error', 'cancelled'].includes(state) && seconds(job.elapsed) ?

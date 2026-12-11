@@ -9,7 +9,7 @@ LEGACY_PRESETS = {DETAIL: 'high_detail_native', TURNAROUND: 'high_detail_native'
 NAMES = {
     DETAIL: 'High Detail · Pixal3D Multi-view',
     TURNAROUND: 'High Detail · Pixal3D Four-view turnaround',
-    PART: 'Game Asset · Character Part',
+    PART: 'Game Asset · TRELLIS.2 · Character Part',
     GAME: 'Game Asset · Pixal3D Multi-view',
 }
 DESCRIPTIONS = {
@@ -34,7 +34,7 @@ def builtin_profiles():
     return [dict(id=key, name=name, builtin=True, description=DESCRIPTIONS[key],
                  experimental=key in (TURNAROUND, GAME), settings=profile_settings(key),
                  workflow=dict(label=name, custom_profiles=True))
-            for key, name in NAMES.items()]
+            for key, name in NAMES.items() if key == PART]
 
 
 def profile_settings(key, saved=None):

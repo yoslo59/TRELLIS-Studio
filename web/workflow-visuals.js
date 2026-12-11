@@ -1,5 +1,6 @@
 import {icon} from './card-menu.js';
 import {isHi3dWorkflow} from './hi3d-workflow.js?v=hi3d-previews-1';
+import {displayProfileText} from './profile-copy.js';
 
 const roles = {
   front: ['Front', 'input.png', 'prepared.png'],
@@ -186,14 +187,15 @@ export function createWorkflowVisuals(stageIds, {openModel} = {}) {
 
   function showImage() {
     const item = items[index];
-    image.alt = item.label;
+    const label = displayProfileText(item.label) || 'Stage preview';
+    image.alt = label;
     missing.hidden = true;
     image.hidden = false;
     image.src = item.url;
     download.href = item.url;
     download.hidden = false;
-    download.setAttribute('aria-label', 'Save ' + item.label.toLowerCase());
-    caption.textContent = item.label;
+    download.setAttribute('aria-label', 'Save ' + label.toLowerCase());
+    caption.textContent = label;
     position.textContent = (index + 1) + ' / ' + items.length;
     navigation.hidden = items.length <= 1;
   }
@@ -205,7 +207,7 @@ export function createWorkflowVisuals(stageIds, {openModel} = {}) {
   }
 
   function showPreview(stage, gallery, selected) {
-    title.textContent = stage.title + ' · ' + gallery.label;
+    title.textContent = displayProfileText(stage.title) + ' · ' + displayProfileText(gallery.label);
     items = gallery.images;
     index = selected;
     showImage();
@@ -259,7 +261,7 @@ export function createWorkflowVisuals(stageIds, {openModel} = {}) {
     const groups = value?.groups ?? [];
     const hasModel = Boolean(openModel && value?.openModel);
     slot.viewModel.hidden = !hasModel;
-    slot.notice.textContent=value?.notice||'';slot.notice.hidden=!value?.notice;
+    slot.notice.textContent=displayProfileText(value?.notice);slot.notice.hidden=!value?.notice;
     const hasMedia = Boolean(groups.length || hasModel || value?.notice);
     const mediaLabel=groups.length?'Previews available':'Geometry note';
     slot.marker.title=mediaLabel;slot.marker.setAttribute('aria-label',mediaLabel);
@@ -273,15 +275,16 @@ export function createWorkflowVisuals(stageIds, {openModel} = {}) {
       slot.mode = label;
       const group = groups.find(item => item.label === label);
       for (const button of slot.controls.children) {
-        button.setAttribute('aria-pressed', String(button.textContent === label));
+        button.setAttribute('aria-pressed', String(button.dataset.mode === label));
       }
       const signature = JSON.stringify(group ?? null);
       if (signature === slot.gallerySignature) return;
       slot.gallerySignature = signature;
       slot.grid.classList.toggle('workflow-preview-single', group?.images.length === 1);
       const thumbnails = (group?.images ?? []).map((item, selected) => {
-        const button = control(item.label, 'workflow-preview-tile');
-        button.setAttribute('aria-label', 'Enlarge ' + item.label.toLowerCase());
+        const label = displayProfileText(item.label) || 'Stage preview';
+        const button = control(label, 'workflow-preview-tile');
+        button.setAttribute('aria-label', 'Enlarge ' + label.toLowerCase());
         const thumbnail = element('img');
         thumbnail.alt = '';
         thumbnail.loading = 'lazy';
@@ -301,7 +304,8 @@ export function createWorkflowVisuals(stageIds, {openModel} = {}) {
 
     slot.controls.hidden = groups.length < 2;
     slot.controls.replaceChildren(...groups.map(group => {
-      const button = control(group.label, 'quiet workflow-preview-mode');
+      const button = control(displayProfileText(group.label) || 'Preview', 'quiet workflow-preview-mode');
+      button.dataset.mode = group.label;
       button.onclick = () => use(group.label);
       return button;
     }));

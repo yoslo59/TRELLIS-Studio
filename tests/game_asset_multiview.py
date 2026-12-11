@@ -78,7 +78,9 @@ class RecipeTests(unittest.TestCase):
         profiles={profile['id']:profile for profile in builtin_profiles()}
         current = profiles[GAME_MULTIVIEW_PROFILE]['settings']['workflow_options']
         assert_multiview_defaults(self, current)
-        self.assertEqual(current['7094']['target_resolution'], 1024)
+        self.assertEqual(profiles[GAME_MULTIVIEW_PROFILE]['settings']['preset'], 'game_asset_native')
+        self.assertEqual(current['325']['resolution'], 1024)
+        self.assertNotIn('7094', current)
         self.assertNotIn('game_d', profiles)
 
     def test_schema_cache_separates_single_and_multi_regardless_of_load_order(self):
@@ -108,18 +110,27 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual({name:restored['328'][name] for name in explicit},explicit)
         with TemporaryDirectory() as directory:
             path=Path(directory)/'profiles.json';store=ProfileStore(path)
-            new=store.save(dict(name='New multi defaults',settings={'preset':GAME_MULTIVIEW_PROFILE,'multiview_only':True,
+            new=store.save(dict(name='New multi defaults',settings={'preset':'game_asset_native','multiview_only':True,
                 'workflow_options':{'335':{'target_tris':14000}}}))
             old=store.save(dict(name='Explicit old multi',settings={'preset':'game_asset_native','multiview_only':True,
                 'workflow_options':mono}), historical=True)
             restored={profile['id']:profile for profile in ProfileStore(path).list()}
             assert_multiview_defaults(self,restored[new['id']]['settings']['workflow_options'])
-            self.assertEqual(restored[old['id']]['settings']['preset'], GAME_MULTIVIEW_PROFILE)
+            self.assertEqual(restored[old['id']]['settings']['preset'], 'game_asset_native')
             archived = next(profile for profile in ProfileStore(path).archive_profiles() if profile['id'] == old['id'])
             self.assertEqual(settings('game_asset_native',archived['settings']['workflow_options'],
                                       view_mode='multi'),mono)
             for stage,fields in MULTIVIEW_DEFAULTS.items():
                 for field in fields:self.assertEqual(restored[old['id']]['settings']['workflow_options'][stage][field],mono[stage][field])
+            import pixal3d_comfy
+            paused=store.save(dict(name='Archived Comfy multi',settings={
+                'preset':GAME_MULTIVIEW_PROFILE,'multiview_only':True,
+                'workflow_options':pixal3d_comfy.settings(GAME_MULTIVIEW_PROFILE)}),historical=True)
+            saved_bytes=path.read_bytes()
+            self.assertNotIn(paused['id'],{profile['id'] for profile in store.list()})
+            archived=next(profile for profile in store.archive_profiles() if profile['id']==paused['id'])
+            self.assertEqual(archived,paused)
+            self.assertEqual(path.read_bytes(),saved_bytes)
 
     def test_qualification_hash_uses_effective_multi_recipe_and_refuses_previous_default_receipt(self):
         multi=settings('game_asset_native',view_mode='multi')
@@ -290,9 +301,9 @@ class RecipeTests(unittest.TestCase):
     def test_explicit_builtin_and_saved_copy_preserve_recipe_and_defaults(self):
         profiles = {profile['id']: profile for profile in builtin_profiles()}
         game = profiles[GAME_MULTIVIEW_PROFILE]
-        self.assertEqual(game['settings']['preset'], GAME_MULTIVIEW_PROFILE)
+        self.assertEqual(game['settings']['preset'], 'game_asset_native')
         self.assertTrue(game['settings']['multiview_only'])
-        self.assertTrue(game['experimental'])
+        self.assertTrue(game['description'].startswith('Experimental:'))
         self.assertEqual(game['settings']['resolution'], 1024)
         self.assertEqual(game['settings']['triangles'], 12000)
         assert_multiview_defaults(self,game['settings']['workflow_options'])
@@ -305,12 +316,12 @@ class RecipeTests(unittest.TestCase):
             path = Path(directory) / 'profiles.json'
             store = ProfileStore(path)
             copy = store.save(dict(name='My multi-view game recipe', settings={
-                'preset': GAME_MULTIVIEW_PROFILE, 'workflow_options': {'335': {'target_tris': 14000}}, 'multiview_only': True}))
+                'preset': 'game_asset_native', 'workflow_options': {'335': {'target_tris': 14000}}, 'multiview_only': True}))
             restored = next(profile for profile in ProfileStore(path).list() if profile['id'] == copy['id'])
             self.assertTrue(restored['settings']['multiview_only'])
             self.assertEqual(restored['settings']['workflow_options']['335']['target_tris'], 14000)
-            with self.assertRaisesRegex(ValueError, 'Unknown'):
-                store.save(dict(name='Invalid backend', settings={'preset':GAME_MULTIVIEW_PROFILE,
+            with self.assertRaisesRegex(ValueError, 'Multi-view'):
+                store.save(dict(name='Invalid backend', settings={'preset':'game_asset_native',
                     'workflow_options': {'316': {'value': True}}, 'multiview_only': True}))
 
     def test_unused_monoview_controls_are_rejected_instead_of_silently_ignored(self):
@@ -481,7 +492,8 @@ class ApiTests(unittest.TestCase):
                 identifier=response['id']
                 record=call('GET','/api/jobs/'+identifier)
                 saved=record['settings']
-                self.assertEqual(saved['workflow_id'],GAME_MULTIVIEW_PROFILE)
+                self.assertEqual(saved['workflow_id'],'game_asset_native')
+                self.assertEqual(saved['profile']['id'],GAME_MULTIVIEW_PROFILE)
                 self.assertEqual(saved['view_mode'],'multi')
                 self.assertEqual((saved['seed'],saved['resolution'],saved['geometry_resolution']),(77,1024,1024))
                 self.assertEqual([v['azimuth'] for v in saved['views']],[0,90,180,-90])
@@ -489,10 +501,11 @@ class ApiTests(unittest.TestCase):
                 assert_multiview_defaults(self,saved['workflow_options'])
                 self.assertEqual(saved['reference_edits'],edits)
                 self.assertTrue(saved['experimental'])
-                call('POST','/api/v1/generations/multiview',400,json={**body,'workflow_options':{'3':{'steps':30}}})
+                rejected=call('POST','/api/v1/generations/multiview',422,json={**body,'workflow_options':{'3':{'steps':30}}})
+                self.assertIn('Single-image geometry controls',rejected['detail'])
                 call('POST','/api/v1/generations/multiview',400,json={**body,'workflow_options':{'316':{'value':True}}})
                 copied=call('POST','/api/profiles',201,json={'name':'Game multi copy','settings':{
-                    'preset':GAME_MULTIVIEW_PROFILE,'workflow_options':saved['workflow_options'],'multiview_only':True}})
+                    'preset':'game_asset_native','workflow_options':saved['workflow_options'],'multiview_only':True}})
                 self.assertTrue(copied['settings']['multiview_only'])
                 self.assertTrue(copied['workflow']['experimental'])
                 copied_body={key:value for key,value in body.items() if key not in ('back_upload_id','right_upload_id','reference_edits')}
@@ -511,7 +524,7 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(multipart_settings['seed'],43)
                 assert_multiview_defaults(self,multipart_settings['workflow_options'])
                 partial=call('POST','/api/profiles',201,json={'name':'Partial multiview defaults','settings':{
-                    'preset':GAME_MULTIVIEW_PROFILE,'multiview_only':True,'workflow_options':{'335':{'target_tris':11000}}}})
+                    'preset':'game_asset_native','multiview_only':True,'workflow_options':{'335':{'target_tris':11000}}}})
                 assert_multiview_defaults(self,partial['settings']['workflow_options'])
                 partial_job=call('POST','/api/v1/generations/multiview',202,json={**copied_body,'profile_id':partial['id']})
                 partial_saved=call('GET','/api/jobs/'+partial_job['id'])['settings']
@@ -519,11 +532,10 @@ class ApiTests(unittest.TestCase):
                 legacy_options=settings('game_asset_native',view_mode='single')
                 legacy_recipe={'name':'Explicit legacy multiview','settings':{
                     'preset':'game_asset_native','multiview_only':True,'workflow_options':legacy_options}}
-                call('POST','/api/profiles',400,json=legacy_recipe)
-                legacy=app.PROFILES.save(legacy_recipe, historical=True)
+                legacy=call('POST','/api/profiles',201,json=legacy_recipe)
                 legacy_job=call('POST','/api/v1/generations/multiview',202,json={**copied_body,'profile_id':legacy['id']})
                 legacy_saved=call('GET','/api/jobs/'+legacy_job['id'])['settings']
-                self.assertEqual(legacy_saved['workflow_id'], GAME_MULTIVIEW_PROFILE)
+                self.assertEqual(legacy_saved['workflow_id'], 'game_asset_native')
                 for stage,fields in MULTIVIEW_DEFAULTS.items():
                     for field in fields:self.assertEqual(legacy_saved['workflow_options'][stage][field],legacy_options[stage][field])
 

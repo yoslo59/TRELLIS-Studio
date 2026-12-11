@@ -82,6 +82,7 @@ jobs:
           python -B tests/generation_geometry.py
           python -B tests/worker_memory.py
           python -B tests/native_pixal_memory.py
+          python -B tests/pixal3d_sampling.py
           python -B tests/native_ultratex_memory.py
           python -B tests/native_texture_reference.py
           python -B tests/face_reference_texture.py
@@ -113,6 +114,10 @@ jobs:
           python -B tests/split_character.py
           python -B tests/hi3d_preview_catalogue.py
           python -B tests/component_manager.py
+          python -B tests/image_clay.py
+          python -B tests/image_clay_api.py
+          python -B tests/image_views.py
+          python -B tests/image_views_api.py
 
       - name: Set up Node.js
         uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
@@ -125,10 +130,14 @@ jobs:
 
       - name: Check JavaScript syntax and viewer behavior
         run: |
+          python -B tests/builtin_multiview_profile.py --browser-json
           npm run check
           node --test tests/workflow_hi3d.mjs
           node --test tests/pixelartistry_visuals.mjs tests/direct3d_inputs.mjs
           node --check web/components.js
+          node --test tests/components_ui.mjs
+          node --check web/profile-copy.js
+          node --test tests/profile_copy_text.mjs tests/profile_copy_messages.mjs tests/workflow_graph_copy.mjs
           node --check web/workflow-graph.js
           node --check web/standard-workflow-graph.js
           node --test tests/hologram_viewer.mjs tests/texture-projection-geometry.mjs tests/texture-projection-auto-align.mjs
@@ -136,6 +145,11 @@ jobs:
           node --test tests/reference_crop.mjs
           node --test tests/motion_operation.mjs
           node --test tests/create_guide.mjs
+          node --check web/image-clay.js
+          node --check web/image-views.js
+          node --test tests/image_views_ui.mjs
+          node --check web/reference-integrity.js
+          node --test tests/image_clay_ui.mjs tests/reference_integrity.mjs
           node --test tests/collection_previews.mjs
           node --test tests/sculpt_geometry.mjs tests/sculpt_raycast.mjs tests/sculpt_tangents.mjs tests/sculpt_upload.mjs
 

@@ -76,6 +76,9 @@ def high_detail_middle():
     for unsupported in ('sampler', 'verbose', 'dino_lock', 'dino_substeps', 'dino_foundation_cap'):
         graph['20']['inputs'].pop(unsupported, None)
     graph['20']['inputs']['trimesh'] = ['14', 0]
+    # The pinned decoder implements upsample(), not _tiled_upsample(). The
+    # Comfy node defaults to the latter; use the supported native pipeline path.
+    graph['20']['inputs']['use_tiled_upsample'] = False
     for key in ('41', '42', '20'):
         graph[key]['inputs']['resolution'] = str(graph[key]['inputs']['resolution'])
     graph['20']['inputs']['downsampling'] = str(graph['20']['inputs']['downsampling'])

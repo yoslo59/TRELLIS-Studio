@@ -90,11 +90,11 @@ def _child(task_path):
         '--offline','--front-end-root',str(stage/'headless-web'),'--disable-all-custom-nodes']
     if not hd:
         sys.argv.extend(['--whitelist-custom-nodes',*cfg['nodes']])
-    import comfy.options
+    import comfy.options as comfy_options
     import comfyui_version
     if comfyui_version.__version__ != COMFY_VERSION:
         raise ValueError('Pixal3D requires the pinned ComfyUI component.')
-    comfy.options.enable_args_parsing()
+    comfy_options.enable_args_parsing()
     import cuda_malloc
     main = runpy.run_path(str(comfy/'main.py'),run_name='studio_comfy_pixal',init_globals={'cuda_malloc':cuda_malloc})
     loop, server, _listener = main['start_comfyui']()
@@ -116,8 +116,10 @@ def _child(task_path):
             bind_gguf_models(hd_module, pack, hd['dinov3'])
         register(nodes,work,job,hd_module=hd_module)
         def announce(event,data,sid=None):
+            if event != 'executing' or not isinstance(data, dict):
+                return
             key = str(data.get('node'))
-            if event == 'executing' and key in graph and int(key) < 8900:
+            if key in graph and int(key) < 8900:
                 with (stage/'active.log').open('a',encoding='ascii') as stream:
                     stream.write(key+'\n')
         server.send_sync = announce
