@@ -363,6 +363,7 @@ class FailedCheckpointRetention(unittest.TestCase):
             with TemporaryDirectory() as directory:
                 root = Path(directory)
                 workspace = SimpleNamespace(outputs=root/'outputs', face_previews=root/'faces',
+                                            image_clay=root/'image-clay', image_views=root/'image-views',
                                             generated_animations=root/'animations')
                 folder = workspace.outputs / ('e' * 32)
                 folder.mkdir(parents=True)
