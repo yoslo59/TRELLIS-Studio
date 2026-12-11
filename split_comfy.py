@@ -219,8 +219,10 @@ def _child(task_file):
         register(nodes, cfg, Path(task["work"]), Path(task["job"]), phase)
         graph = task["prompt"]
         def announce(event, data, sid=None):
+            if event != "executing" or not isinstance(data, dict):
+                return
             key = str(data.get("node"))
-            if event == "executing" and key in graph:
+            if key in graph:
                 with (stage / "active.log").open("a", encoding="ascii") as stream:
                     stream.write(key + "\n")
         server.send_sync = announce

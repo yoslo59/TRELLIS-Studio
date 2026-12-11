@@ -116,8 +116,10 @@ def _child(task_path):
             bind_gguf_models(hd_module, pack, hd['dinov3'])
         register(nodes,work,job,hd_module=hd_module)
         def announce(event,data,sid=None):
+            if event != 'executing' or not isinstance(data, dict):
+                return
             key = str(data.get('node'))
-            if event == 'executing' and key in graph and int(key) < 8900:
+            if key in graph and int(key) < 8900:
                 with (stage/'active.log').open('a',encoding='ascii') as stream:
                     stream.write(key+'\n')
         server.send_sync = announce

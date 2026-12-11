@@ -1,8 +1,10 @@
 """CPU contracts for Pixal3D staging and isolated ComfyUI child startup."""
+import ast
 import hashlib
 import json
 from pathlib import Path
 import re
+import struct
 import sys
 from tempfile import TemporaryDirectory
 from unittest import TestCase, main
@@ -110,6 +112,56 @@ class ChildBootstrap(TestCase):
                 self.assertEqual('--whitelist-custom-nodes' in reached['arguments'], phase == 'geometry')
                 if phase == 'refiner':
                     self.assertEqual(reached['u2net'], cfg['hd']['u2net'])
+
+
+def progress_callback(source, filename, stage, graph):
+    """Exercise the real local callback without importing its inference engine."""
+    tree = ast.parse(source, filename=filename)
+    child = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == '_child')
+    callback = next(node for node in ast.walk(child)
+                    if isinstance(node, ast.FunctionDef) and node.name == 'announce')
+    namespace = dict(stage=stage, graph=graph)
+    exec(compile(ast.Module(body=[callback], type_ignores=[]), filename, 'exec'), namespace)
+    return namespace['announce']
+
+
+class ProgressEvents(TestCase):
+    modules = ('pixal3d_comfy_run.py', 'split_comfy.py')
+
+    def callback(self, filename, stage):
+        path = Path(__file__).resolve().parents[1] / filename
+        return progress_callback(path.read_text(encoding='utf-8'), str(path), stage,
+                                 {'337': {}, '7003': {}, '8900': {}})
+
+    def test_binary_text_previews_and_malformed_events_are_ignored(self):
+        # ComfyUI TEXT events carry node-id length + node-id + UTF-8 bytes.
+        node_id = b'337'
+        text = struct.pack('>I', len(node_id)) + node_id + 'UV: 42 verts'.encode('utf-8')
+        events = ((3, text), (1, b'PNG preview bytes'), (2, ('JPEG', None, 512)),
+                  ('progress', {'node': '337', 'value': 1, 'max': 10}),
+                  ('executed', {'node': '337'}), ('executing', text),
+                  ('executing', None), ('executing', ()), ('executing', []),
+                  ('executing', {}), ('executing', {'node': None}),
+                  ('executing', {'node': 'not-in-this-graph'}))
+        for filename in self.modules:
+            with self.subTest(module=filename), TemporaryDirectory() as temporary:
+                stage = Path(temporary)
+                announce = self.callback(filename, stage)
+                for event, payload in events:
+                    with self.subTest(event=event, payload_type=type(payload).__name__):
+                        self.assertIsNone(announce(event, payload))
+                self.assertFalse((stage / 'active.log').exists())
+
+    def test_executing_nodes_keep_existing_journal_and_capture_filter(self):
+        for filename in self.modules:
+            with self.subTest(module=filename), TemporaryDirectory() as temporary:
+                stage = Path(temporary)
+                announce = self.callback(filename, stage)
+                announce('executing', {'node': 337})
+                announce('executing', {'node': '7003'})
+                announce('executing', {'node': '8900'})
+                expected = '337\n7003\n' + ('8900\n' if filename == 'split_comfy.py' else '')
+                self.assertEqual((stage / 'active.log').read_text(encoding='ascii'), expected)
 
 
 if __name__ == '__main__':
