@@ -257,14 +257,19 @@ The mode, internal view resolution, output atlas and effective runtime options a
 and result.
 
 Use `list_profiles` to check availability, required references and editable stages before submitting a generation. The chosen profile determines the geometry and texture engines.
-`queue_multiview_generation` supports Pixal3D and Direct3D Multiview.
-Direct3D Multiview and High Detail · Pixal3D Four-view turnaround require front, left, back and
-right uploads. For Direct3D Max Detail, Low Poly or Low VRAM, use `queue_generation` with
+`queue_multiview_generation` supports Pixal3D and Direct3D Multi-view.
+High Detail · Direct3D V3 · Multi-view and High Detail · Pixal3D · Four-view turnaround require front, left, back and
+right uploads. For the colour/clay Direct3D profiles, use `queue_generation` with
 the colored front in `upload_id` and an aligned clay render in `clay_upload_id`.
 The High Detail and Game Asset Pixal3D Multi-view profiles take two to four matching
-views. Character Part takes one isolated piece. These profiles run in ComfyUI
-and expose their editable settings and component availability through `list_profiles`.
-Studio shows the complete workflow in one graph, using native cards, source column order, groups, ports and connections. Optional branches remain visible and recorded previews appear on the corresponding stages. For automation, use the editable field IDs returned by `list_profiles`.
+views and use restored native workflows. Character Part takes one isolated piece
+and uses TRELLIS.2 ComfyUI operators. Hi3D and Direct3D also use managed ComfyUI
+operators. The Pixal3D ComfyUI adaptations are deferred. Display names follow
+usage or quality, engine and variant; IDs and stored job recipes are unchanged.
+Use the editable settings and availability returned by `list_profiles`.
+Studio shows implemented stages as native cards; managed ComfyUI profiles include their source groups, ports, connections and optional branches. Recorded previews appear on the stages that produced them. Use the current field IDs for automation rather than assuming old ComfyUI Pixal3D options apply to the native profiles. [Profile catalogue](NATIVE_PROFILES.md)
+
+In Create, **Generate clay** can prepare a Direct3D clay reference and **Generate views** can prepare candidate complementary images for Multi-view. Views require explicit selection in a preview; the original front is kept. These image edits reuse the installed FLUX weights, remain separate from 3D submission and are available through the UI's authenticated HTTP routes rather than new MCP tools. [Clay routes](IMAGE_CLAY.md) · [View routes](IMAGE_VIEWS.md)
 
 Pass single-view graph edits in `recipe.overrides.workflow_options` and
 multi-view graph edits in `recipe.workflow_options`. The returned job ID works

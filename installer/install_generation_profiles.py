@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 from component_install_state import PROFILE_OPTIONS, license_state
 from direct3d_candidates import PROFILES as DIRECT3D
 from hi3d_comfy import LOW_POLY, PROFILES as HI3D
-from installer import install_comfy_hi3d, install_direct3d, install_native_game_geometry
+from installer import install_comfy_hi3d, install_direct3d, install_native_game_geometry, install_native_ultratex
 from installer import install_profile_high_detail as high_detail
 from installer import native_workflow_python
 from installer.kimodo_install_common import lock
@@ -88,6 +88,15 @@ def ensure(root, profiles, *, accepted=False, verify_only=False, gpu_uuid='', bl
             ensure_native_multiview(root, verify_only=verify_only)
         if profiles.intersection(DIRECT3D):
             install_direct3d.ensure(root, accept_model_terms=accepted, verify_only=verify_only)
+            if not native_texture:
+                # Direct3D's Comfy engine has its own package versions. The
+                # reference tools use the isolated native image editor instead.
+                if not surface:
+                    if verify_only:
+                        native_workflow_python.verify_runtime(root)
+                    else:
+                        native_workflow_python.install_runtime(root)
+                install_native_ultratex.ensure_image_references(root, verify_only=verify_only)
         for profile in sorted(profiles.intersection({PART})):
             status = adapter(profile).runtime_status(profile, root=root)
             if not status['available']:

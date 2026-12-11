@@ -1,6 +1,24 @@
 # Images for the next release
 
-Planned release: **3.17.0**. The image is referenced by its tagged source URL in the release notes.
+Planned release: **3.22.0**. The following captures illustrate the image-preparation controls in Studio. Release notes link to the screenshots in the release's source commit.
+
+## Clay preparation
+
+![Generate a clay reference directly from the loaded image](screenshots/reference-clay-3.22.0.png)
+
+This capture shows the current colour/clay input area with a generic vehicle reference and the **Generate clay** action. It illustrates the preparation flow before generation, without presenting a substitute render as a generated result.
+
+![Compare a reference with its actual generated clay image](screenshots/reference-clay-result-3.22.0.png)
+
+This additional capture uses the original illustrated character reference and its actual FLUX clay output from the feature trial. Neither image is repainted or replaced with a 3D render. It illustrates the image edit; fine-detail and reconstruction checks remain necessary.
+
+## Generated-view review
+
+![Review and choose additional reference views](screenshots/reference-views-review-3.22.0.png)
+
+This capture shows the original vehicle reference and three real image-model outputs from a previous run. The review uses the current Studio controls; no candidate is selected by default. Keep the actual differences and inferred details visible. The capture demonstrates review and selection, rather than a calibrated or guaranteed 3D turntable.
+
+## Previous release illustration — 3.17.0
 
 ## Pixal3D multi-view workflow
 

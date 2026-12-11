@@ -1,23 +1,29 @@
 # Direct3D V3 profiles
 
-All four profiles build a coarse mesh with VecShape, refine its geometry with Direct3D V3 and texture the finished mesh with UltraTex. The profiles differ in the images that guide refinement.
+All four profiles build a coarse mesh with VecShape, refine its geometry with Direct3D V3 and texture the finished mesh with UltraTex. Names follow **usage or quality · engine · variant**; the existing profile IDs and generation settings are unchanged. The profiles differ in the images that guide refinement.
 
 | Studio profile | Required uploads | Geometry and output |
 | --- | --- | --- |
-| Direct3D V3 · Max Detail | Front color and separately supplied, aligned clay image | Single stage at 1024, 16 steps, FDG scale 9. The texture mesh targets 500,000 triangles before unwrapping. |
-| Direct3D V3 · Multiview | Front, subject’s left, back and subject’s right | Cascade through 512 and 1024 with 16 steps per stage and four-view facing weights. VecShape uses the front view. The extra three views condition the refiner. The texture mesh targets 500,000 triangles. |
-| Direct3D V3 · Low Poly | Front color and separately supplied, aligned clay image | Cascade to 1024, initial QEM reduction to 500,000, then PyMeshLab reduction to a 20,000-triangle budget before UVs and texturing. This recipe produces static geometry. |
-| Direct3D V3 · Low VRAM | Front color and separately supplied, aligned clay image | Cascade to 1024, 16 steps, CFG 4 and a 75,000-token budget with shrink-to-fit. The texture mesh targets 500,000 triangles. |
+| High Detail · Direct3D V3 | Front color and separately supplied, aligned clay image | Single stage at 1024, 16 steps, FDG scale 9. The texture mesh targets 500,000 triangles before unwrapping. |
+| High Detail · Direct3D V3 · Multi-view | Front, subject’s left, back and subject’s right | Cascade through 512 and 1024 with 16 steps per stage and four-view facing weights. VecShape uses the front view. The extra three views condition the refiner. The texture mesh targets 500,000 triangles. |
+| Low Poly · Direct3D V3 | Front color and separately supplied, aligned clay image | Cascade to 1024, initial QEM reduction to 500,000, then PyMeshLab reduction to a 20,000-triangle budget before UVs and texturing. This recipe produces static geometry. |
+| High Detail · Direct3D V3 · Low VRAM | Front color and separately supplied, aligned clay image | Cascade to 1024, 16 steps, CFG 4 and a 75,000-token budget with shrink-to-fit. The texture mesh targets 500,000 triangles. |
 
 The pinned source graphs request 1536 for refinement. Studio caps refinement at 1024. Max Detail, Multiview and Low Poly retain the authored 150,000-token budget. Low VRAM halves that budget for smaller GPUs. Shrink-to-fit can reduce fine geometry when a subject exceeds the token budget. All four prepare UVs at 4096 and use UltraTex to generate ten 1024-pixel albedo views in 25 steps for a 2048 base-color atlas. The graph exposes editable controls for sampling, target triangles, text prompts, output atlas and refinement resolution.
 
 ## Color and clay references
 
-**Max Detail, Low Poly and Low VRAM require two front images.** VecShape reads the original color image and its BiRefNet foreground mask to build the coarse mesh. Direct3D then receives that mesh, the separate clay image and a second mask computed from the clay image. UltraTex returns to the original color image and its mask for the final texture. The smaller triangle budget in Low Poly and the smaller token budget in Low VRAM use the same pair of references as Max Detail.
+**High Detail · Direct3D V3, its Low VRAM variant and Low Poly · Direct3D V3 require two front images.** VecShape reads the original color image and its BiRefNet foreground mask to build the coarse mesh. Direct3D then receives that mesh, the separate clay image and a second mask computed from the clay image. UltraTex returns to the original color image and its mask for the final texture. The smaller triangle budget in Low Poly and the smaller token budget in Low VRAM use the same pair of references.
 
 For the clay image, render the same object with a plain matte material. Keep the camera, pose, scale and framing aligned with the color view. A painted stripe belongs in the color image. A raised ridge should still be visible through light and shadow in the clay render. Simply desaturating a photograph preserves painted markings and reflections. [How to prepare a clay reference in Studio](../web/studio-guide.html#clay-reference)
 
+You can also load the color front and choose **Generate clay** in its source-image section. Studio fills the clay slot and keeps the original. Use **View clay** to compare the pair before submitting the 3D job. The edit reuses installed FLUX.2 Klein Base 9B texture weights; it can alter small parts, surface relief or openings, so inspect it as a candidate reference. Manual clay uploads remain available. [Clay workflow and limits](IMAGE_CLAY.md)
+
 **Multiview requires four color views** spaced 90° apart in front, subject’s left, back and subject’s right order. It has no clay input. VecShape still builds the coarse mesh from the front image and its mask alone. Direct3D refines that mesh using all four views, each with its own foreground mask. UltraTex takes the original front color image as its sole image reference. A marking visible only on the back therefore has no direct image input to the texture bake. [PixelArtistry’s workflow descriptions and comparisons](https://github.com/pixelartistry/PixelArtistry-Direct3D-V3/tree/d67fb1b7c4e59c46968ae32d13131fe2d48662e8)
+
+For **High Detail · Direct3D V3 · Multi-view**, **Generate views** makes left, back and right candidates from the original front. Review all four images together, enlarge asymmetric details and select the candidates to apply. None is selected automatically. All three complementary slots are still required before 3D generation. Requested angles are instructions to an image model, not measured cameras; the model can invent hidden surfaces or move attachments. [Generate and review views](IMAGE_VIEWS.md)
+
+Both image tools share Studio's compute queue, support cancellation and start no 3D generation themselves. They reuse the native FLUX backbone, Qwen3 text encoder and base VAE without a separate Qwen Image checkpoint or texture LoRAs. The FLUX model agreement also applies to these edits.
 
 ## Graphs and previews
 
@@ -33,7 +39,7 @@ Workflow 05's canvas contains 78 nodes. Its selected switches connect the VecSha
 
 The source author ran workflow 05 in 574 seconds on a small character with TRELLIS.2, WTiVo and a cascade through 1536. A second process limited the free memory of a 16 GB RTX 5080 to about 8 GB. The reported stage peak was 7.2 GB. Studio uses the saved VecShape branch, which the author listed as untested for 05. Local Studio qualification uses a physical 12 GB RTX 4070 Ti. Physical 8 GB cards still require testing with Studio. [Upstream measurements and tested branches](https://github.com/pixelartistry/PixelArtistry-Direct3D-V3/blob/d67fb1b7c4e59c46968ae32d13131fe2d48662e8/README.md#how-much-vram)
 
-The source pack includes three additional recipes. Default 01 uses a 16-step cascade and allows a separate clay image. Your Mesh 06 takes a pre-existing mesh and ends after refinement. Clay Image 07 uses Qwen Image 2.1 to produce a separate clay reference. Studio accepts a supplied clay render directly. The author tested workflow 01 with VecShape and lists the current 02–04 graphs as awaiting end-to-end testing upstream. [Upstream results and qualification scope](https://github.com/pixelartistry/PixelArtistry-Direct3D-V3/blob/d67fb1b7c4e59c46968ae32d13131fe2d48662e8/README.md)
+The source pack includes three additional recipes. Default 01 uses a 16-step cascade and allows a separate clay image. Your Mesh 06 takes a pre-existing mesh and ends after refinement. The upstream Clay Image 07 uses Qwen Image 2.1; Studio's **Generate clay** uses the existing FLUX weights instead. The author tested workflow 01 with VecShape and lists the current 02–04 graphs as awaiting end-to-end testing upstream. [Upstream results and qualification scope](https://github.com/pixelartistry/PixelArtistry-Direct3D-V3/blob/d67fb1b7c4e59c46968ae32d13131fe2d48662e8/README.md)
 
 ## Windows qualification
 
@@ -69,12 +75,16 @@ The final Studio worker reduced 494,030 triangles to 19,997. UV unwrapping retai
 
 Low Poly runs its final CPU reduction in the shared Workshop interpreter at `.venv/Scripts/python.exe` on Windows and `.venv/bin/python` on Linux. Both Windows editions install Workshop before the selected components, including when Direct3D V3 is the only generation component selected. The Workshop installs PyMeshLab 2025.7.post1 from its published wheel under the GPL. Direct3D Setup verifies the installed version and the quadric edge-collapse filter locally. At generation time the two interpreters exchange positions and triangle indices in the job's temporary directory. [Workshop dependencies](../docs/DEPENDENCIES.json) · [PyMeshLab source and license](https://github.com/cnr-isti-vclab/PyMeshLab)
 
-Windows Setup can provision the optional Direct3D V3 component. The matching command for a source installation using Studio's managed tools is:
+Windows Setup provisions the selected Direct3D V3 profiles and the native reference-image runtime used by **Generate clay** and **Generate views**. It reuses the FLUX backbone and VAE. Direct3D's material pass uses Qwen3 Q6_K; the image tools use the pinned Q4_K_M encoder, which Setup adds if absent (5,027,784,512 bytes, or 4.68 GiB). Installations with native UltraTex already reuse all three checkpoints. On an existing installation, use **Components** or **Repair or resume components** for the selected profile if its image tools are unavailable. The image buttons do not install dependencies or download weights themselves.
+
+The matching command for the Direct3D 3D component in a source installation using Studio's managed tools is:
 
 ```powershell
 python -I -B installer/install_direct3d.py --root . --accept-model-terms
 python -I -B installer/install_direct3d.py --root . --verify-only
 ```
+
+The standalone command above checks the Direct3D component. Windows Setup's selected-profile path also prepares the separate native image-editing runtime. [Windows profile installation](WINDOWS_SETUP.md#standalone-generation-profiles)
 
 Review the model agreements before installing. The approved DINOv3 ViT-H+ snapshot belongs in `models/direct3d-v3/image_encoder`. The public INT8 transformers for 512 and 1024 share the parent `models/direct3d-v3` directory. The source VecShape weights are downloaded under `models/direct3d-vecshape-source` and converted on the CPU to `models/VecShape_int8`. The installer retains the verified conversion inputs. Existing BiRefNet, DINOv2 and UltraTex weights are resolved from Studio’s shared model locations. The FLUX base 9B and Qwen3 8B Q6_K checkpoints are distinct assets. [DINOv3 ViT-H+ and Meta terms](https://huggingface.co/facebook/dinov3-vith16plus-pretrain-lvd1689m) · [FLUX.2 Klein base model terms](../licenses/FLUX.2-klein-base-9B-LICENSE.md)
 

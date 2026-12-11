@@ -134,6 +134,52 @@ print('Standalone UltraTex operators, recipe and CUDA verified.')
     subprocess.run([python, '-I', '-B', '-c', program, root, runtime, json.dumps(receipt)], cwd=root, check=True)
 
 
+def _image_reference_probe(root):
+    python = safe_path(root, RUNTIME_PATH)
+    program = '''
+import sys
+from pathlib import Path
+assert sys.version_info[:2] == (3, 12)
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root))
+from image_views_job import bootstrap
+bootstrap(root)
+import gguf, numpy, psutil
+from PIL import Image
+from safetensors import safe_open
+assert 'torch' not in sys.modules
+print('Native reference-image dependencies and supervisor bootstrap verified.')
+'''
+    subprocess.run([python, '-I', '-B', '-c', program, root], cwd=root, check=True)
+
+
+def ensure_image_references(root, *, verify_only=False):
+    """Prepare only the shared FLUX image editor, keeping full texture receipts intact."""
+    from image_clay import MODEL_FILES, SOURCE_FILES, worker_python
+
+    data = manifest()
+    _verify_license(root, data)
+    worker_python(root)
+    source_names = {*SOURCE_FILES, 'sources/LICENSE.GGUF', 'sources/LICENSE.UltraTex', 'tokenizer/LICENSE'}
+    sources = [entry for entry in data['source_files'] if entry['path'] in source_names]
+    models = [entry for entry in data['models'] if entry['path'] in MODEL_FILES.values()]
+    if ({entry['path'] for entry in sources} != source_names
+            or {entry['path'] for entry in models} != set(MODEL_FILES.values())):
+        raise ValueError('The pinned native reference-image assets are incomplete.')
+    if verify_only:
+        dependency_paths(root)
+        for entry in sources:
+            verify_asset(safe_path(root, RUNTIME / entry['path']), entry)
+        for entry in models:
+            verify_asset(safe_path(root, model_asset_path(root, 'native-ultratex', entry['path'])), entry)
+    else:
+        _install_dependencies(root)
+        install_sources(root, {**data, 'source_files': sources})
+        for entry in models:
+            fetch_asset(root, entry, model_asset_path(root, 'native-ultratex', entry['path']))
+    _image_reference_probe(root)
+
+
 def verify(root):
     data = manifest()
     _verify_license(root, data)

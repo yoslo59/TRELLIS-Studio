@@ -2,7 +2,9 @@
 
 This optional component runs the pinned ComfyUI implementation of TRELLIS.2, Hi3D and UltraTex in four sequential Python processes: geometry, UV preparation, prompt encoding, then materials. Each owned process tree must exit completely before the next starts. It keeps the complete refined surface for UV preparation and texturing. It does not use the older native Hi3D port, reduce the result to a low-poly target, or silently fall back to another generator.
 
-The two recipes are `hi3d_comfy_1024` and `hi3d_comfy_1536`. They use the actual ComfyUI nodes; the higher resolution has a larger memory and processing cost. Availability of a recipe is not a GPU qualification, a guarantee of anatomical fidelity, or evidence that every resolution has completed a full textured generation on the local machine. Source images with small faces, hidden fingers or ambiguous shapes still require review.
+The dense recipes are **High Detail · Hi3D · 1024** (`hi3d_comfy_1024`) and **High Detail · Hi3D · 1536** (`hi3d_comfy_1536`). **Low Poly · Hi3D · 1024** (`hi3d_comfy_lowpoly_1024`) adds reduction and a normal bake as described below. These names follow usage or quality, engine, then variant; IDs and settings are unchanged. They use the actual ComfyUI nodes; the higher resolution has a larger memory and processing cost. Availability of a recipe is not a GPU qualification, a guarantee of anatomical fidelity, or evidence that every resolution has completed a full textured generation on the local machine. Source images with small faces, hidden fingers or ambiguous shapes still require review.
+
+Hi3D profiles take one colour reference and do not request clay or complementary view slots. The optional **Generate clay** and **Generate views** controls belong to profiles with those inputs, rather than adding conditioning views to Hi3D. The three Pixal3D profiles now use their restored native workflows; that change does not replace the Hi3D ComfyUI implementation. [Profile inputs and engines](NATIVE_PROFILES.md)
 
 ## Editing and following a generation
 
@@ -88,9 +90,9 @@ The fifteen Hi3D model weights total about 33.5 GB on a fresh machine, before th
 The separately named Low Poly profile reduces the generated mesh before UVs and UltraTex.
 It defaults to 12,000 target triangles and 2K textures; the target is editable in the
 profile and in the LODTailor node. The dense Hi3D profiles do not change. On Server,
-only administrators can use Low Poly. The **Hi3D generation** option in Windows
-Setup provisions the runtime and downloads its dependencies after explicit model
-consent. Low Poly also requires Blender.
+only administrators can use Low Poly. Select **Low Poly · Hi3D · 1024** on
+Windows Setup's **Generation profiles** page to provision its runtime and
+dependencies after explicit model consent. Low Poly also requires Blender.
 
 A manually configured Hi3D runtime must also have the three revisions pinned in
 [`LOW_POLY_PINS`](../hi3d_comfy.py) in its ComfyUI custom nodes: LODTailor Mesh

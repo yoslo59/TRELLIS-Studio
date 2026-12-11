@@ -1,8 +1,10 @@
-# Game Asset · Character Part
+# Game Asset · TRELLIS.2 · Character Part
 
-Select **Game Asset · Character Part** in Create and upload a front view of one isolated head, garment or limb. Keep its silhouette, including any collar, cuff or hair intended to cover the seam. Each job produces one textured GLB. Set the height to the size of that part in metres, then check its fit against the body in Blender.
+Select **Game Asset · TRELLIS.2 · Character Part** in Create and upload a front view of one isolated head, garment or limb. Keep its silhouette, including any collar, cuff or hair intended to cover the seam. Each job produces one textured GLB. Set the height to the size of that part in metres, then check its fit against the body in Blender.
 
 Studio runs the TRELLIS.2 branch of PixelArtistry workflow 08 with ComfyUI 0.45.4. BiRefNet and Image Crop to Mask prepare the reference. The three KSampler nodes generate the structure and shape, with the last cascade set to 1024. Quad Reconstruct and WTiVo use 1024 grids. LODTailor first prepares the high-poly donor and then reduces the piece. PEC unwraps the low mesh, Bake Forger bakes its normal map and the texture-safe weld preserves its seams. UltraTex generates 12 albedo views and 6 metallic/roughness views at 1024 and bakes a 2048 atlas. Studio publishes the finished textured GLB. [Pinned 08 graph](https://github.com/pixelartistry/PixelArtistry-Split-Character/blob/422748f89fbe3c77a024c9599e750fdda43508d3/workflows/PixelArtistry_08_Part_to_LowPoly_TRELLIS2_UltraTex.json)
+
+The name makes the actual shape engine explicit: **Game Asset · TRELLIS.2 · Character Part** keeps the ID `game_asset_character_part` and its existing settings. It is a ComfyUI workflow, distinct from the restored native **Game Asset · Pixal3D · Multi-view**. It takes one prepared part image and has no clay or generated-view slots. [All profile inputs](NATIVE_PROFILES.md)
 
 Both Windows editions use the Hi3D ComfyUI runtime with Blender and the Game Asset geometry component. The published WTiVo and Quad Reconstruct nodes run their original operators in a Python 3.12 process with their compatible CUDA extensions. ComfyUI runs the remaining graph in its Python 3.11 environment. The processes exchange the decoded mesh, foreground reference, welded GLB and prompt conditioning in job-private files. Existing TRELLIS.2, BiRefNet, DINO and UltraTex weights come from the usual Studio model directories. [Studio recipe](../comfy_workflows/split-character-08.json)
 

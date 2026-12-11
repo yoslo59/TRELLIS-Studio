@@ -17,6 +17,8 @@ from hi3d_comfy import PROFILES, recipe_path
 from hi3d_setup_inventory import profile_models
 from installer import install_comfy_hi3d as comfy
 from installer import install_generation_profiles as setup
+from installer import install_native_ultratex as texture
+from image_clay import MODEL_FILES, SOURCE_FILES
 import pixal3d_setup as legacy_pixal
 from split_comfy import _recipe as part_prompt
 
@@ -100,6 +102,7 @@ class Selection(unittest.TestCase):
             'hd': (setup.high_detail, 'ensure'),
             'cuda': (setup.high_detail, 'cuda_runtime'),
             'texture': (setup.high_detail, 'prepare_native_texture'),
+            'images': (setup.install_native_ultratex, 'ensure_image_references'),
             'process': (setup.subprocess, 'run'),
         }
         mocks = {name: stack.enter_context(patch.object(module, method))
@@ -117,6 +120,9 @@ class Selection(unittest.TestCase):
             calls.direct.assert_not_called()
             setup.ensure(root, ['direct3d_max_detail', 'direct3d_low_vram'], accepted=True)
             calls.direct.assert_called_once_with(root, accept_model_terms=True, verify_only=False)
+            calls.images.assert_called_once_with(root, verify_only=False)
+            calls.python_install.assert_called_once_with(root)
+            calls.python_install.reset_mock()
             calls.comfy.assert_not_called()
             calls.surface.assert_not_called()
             setup.ensure(root, [setup.PART], accepted=True, blender=str(calls.blender))
@@ -158,6 +164,7 @@ class Selection(unittest.TestCase):
                         [calls.python, '-B', '-u', root / 'pixal3d_setup.py', option], cwd=root, check=True)
                     calls.comfy.assert_not_called()
                     calls.direct.assert_not_called()
+                    calls.images.assert_not_called()
                     calls.adapter.assert_not_called()
                     calls.python_install.assert_not_called()
                     calls.python_verify.assert_not_called()
@@ -179,6 +186,34 @@ class Selection(unittest.TestCase):
             calls.cuda.assert_not_called()
             calls.texture.assert_not_called()
             calls.python_install.assert_not_called()
+            calls.images.assert_not_called()
+
+    def test_direct_only_prepares_reference_tools_without_native_geometry_or_texture_weights(self):
+        for verify_only in (False, True):
+            for profile in setup.DIRECT3D:
+                with self.subTest(profile=profile, verify_only=verify_only), TemporaryDirectory() as work, ExitStack() as stack:
+                    root = Path(work).resolve()
+                    calls = self.routing_fixture(stack, root)
+                    setup.ensure(root, [profile], accepted=not verify_only, verify_only=verify_only)
+                    calls.direct.assert_called_once_with(root, accept_model_terms=not verify_only, verify_only=verify_only)
+                    calls.images.assert_called_once_with(root, verify_only=verify_only)
+                    (calls.python_verify if verify_only else calls.python_install).assert_called_once_with(root)
+                    (calls.python_install if verify_only else calls.python_verify).assert_not_called()
+                    for method in (calls.hd, calls.texture, calls.cuda, calls.surface, calls.comfy, calls.process):
+                        method.assert_not_called()
+
+    def test_direct_and_character_part_reuse_one_native_python(self):
+        for verify_only in (False, True):
+            with self.subTest(verify_only=verify_only), TemporaryDirectory() as work, ExitStack() as stack:
+                root = Path(work).resolve()
+                calls = self.routing_fixture(stack, root)
+                setup.ensure(root, [setup.PART, 'direct3d_multiview'], accepted=not verify_only,
+                             verify_only=verify_only, blender=str(calls.blender))
+                (calls.python_verify if verify_only else calls.python_install).assert_called_once_with(root)
+                calls.images.assert_called_once_with(root, verify_only=verify_only)
+                calls.surface.assert_called_once_with(root, verify_only=verify_only)
+                calls.hd.assert_not_called()
+                calls.texture.assert_not_called()
 
     def test_native_pixal_refuses_a_missing_canonical_worker_even_if_an_alias_exists(self):
         with TemporaryDirectory() as work, patch.object(setup.subprocess, 'run') as process:
@@ -230,6 +265,96 @@ class Selection(unittest.TestCase):
             self.assertIn(existing, kept)
             self.assertEqual(installed['low_poly'], previous['low_poly'])
             self.assertEqual({call.args[2] for call in downloads.call_args_list}, kept - {existing})
+
+
+class ReferenceImages(unittest.TestCase):
+    def test_reference_weights_reuse_direct_backbone_and_vae_but_require_the_pinned_q4_encoder(self):
+        native = {entry['path']: entry for entry in texture.manifest()['models']}
+        direct = {entry['path']: (path, entry) for path, entry in setup.install_direct3d.shared_assets(ROOT)}
+        shared = set(MODEL_FILES.values()) & direct.keys()
+        self.assertEqual(shared, {MODEL_FILES['backbone'], MODEL_FILES['vae']})
+        for path in shared:
+            self.assertEqual((native[path]['bytes'], native[path]['sha256']),
+                             (direct[path][1]['bytes'], direct[path][1]['sha256']))
+            self.assertEqual(texture.model_asset_path(ROOT, 'native-ultratex', path), direct[path][0])
+        self.assertNotIn(MODEL_FILES['text'], direct)
+        self.assertIn('text_encoders/Qwen3-8B-Q6_K.gguf', direct)
+        self.assertEqual(native[MODEL_FILES['text']]['bytes'], 5_027_784_512)
+
+    def assets(self, root, stack):
+        data = texture.manifest()
+        for entry in (*data['source_files'], *data['models']):
+            content = ('fixture:' + entry['path']).encode()
+            entry.update(bytes=len(content), sha256=hashlib.sha256(content).hexdigest())
+        stack.enter_context(patch.object(texture, 'manifest', return_value=data))
+        license_file = root / data['license']['path']
+        license_file.parent.mkdir(parents=True)
+        shutil.copyfile(ROOT / data['license']['path'], license_file)
+        python = root / texture.RUNTIME_PATH
+        python.parent.mkdir(parents=True)
+        python.touch()
+        (python.parent.parent / 'pyvenv.cfg').write_text('version = 3.12.15\n')
+        runtime = root / texture.RUNTIME
+        runtime.mkdir(parents=True)
+        receipts = {name: b'Preserved complete UltraTex receipt\n'
+                    for name in ('source-manifest.json', 'model-manifest.json')}
+        for name, content in receipts.items():
+            (runtime / name).write_bytes(content)
+        def fetch(_root, entry, destination):
+            path = root / destination
+            if not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(('fixture:' + entry['path']).encode())
+            return texture.verify_asset(path, entry)
+        downloads = stack.enter_context(patch.object(texture, 'fetch_asset', side_effect=fetch))
+        dependencies = stack.enter_context(patch.object(texture, '_install_dependencies'))
+        pins = stack.enter_context(patch.object(texture, 'dependency_paths', return_value=(root / 'deps',)))
+        probe = stack.enter_context(patch.object(texture, '_image_reference_probe'))
+        return SimpleNamespace(data=data, python=python, receipts=receipts, downloads=downloads,
+                               dependencies=dependencies, pins=pins, probe=probe)
+
+    def test_reference_assets_are_bounded_and_keep_complete_ultratex_receipts(self):
+        with TemporaryDirectory() as work, ExitStack() as stack:
+            root = Path(work).resolve()
+            calls = self.assets(root, stack)
+            texture.ensure_image_references(root)
+            fetched = {call.args[1]['path'] for call in calls.downloads.call_args_list}
+            self.assertEqual(fetched, {*SOURCE_FILES, *MODEL_FILES.values(),
+                                      'sources/LICENSE.GGUF', 'sources/LICENSE.UltraTex', 'tokenizer/LICENSE'})
+            self.assertEqual(len(fetched), 12)
+            calls.dependencies.assert_called_once_with(root)
+            calls.probe.assert_called_once_with(root)
+            for name, content in calls.receipts.items():
+                self.assertEqual((root / texture.RUNTIME / name).read_bytes(), content)
+            before = {path.relative_to(root): path.read_bytes() for path in root.rglob('*') if path.is_file()}
+            calls.downloads.reset_mock()
+            texture.ensure_image_references(root, verify_only=True)
+            calls.downloads.assert_not_called()
+            self.assertEqual(before, {path.relative_to(root): path.read_bytes()
+                                     for path in root.rglob('*') if path.is_file()})
+
+    def test_reference_verification_rejects_absent_runtime_dependencies_source_or_weight(self):
+        for missing in ('python', 'dependencies', 'source', 'weight'):
+            with self.subTest(missing=missing), TemporaryDirectory() as work, ExitStack() as stack:
+                root = Path(work).resolve()
+                calls = self.assets(root, stack)
+                texture.ensure_image_references(root)
+                if missing == 'python':
+                    calls.python.unlink()
+                elif missing == 'dependencies':
+                    calls.pins.side_effect = RuntimeError('Pinned psutil is missing.')
+                elif missing == 'source':
+                    (root / texture.RUNTIME / SOURCE_FILES[0]).unlink()
+                else:
+                    (root / 'models/native-game-texture' / MODEL_FILES['text']).unlink()
+                calls.downloads.reset_mock()
+                calls.dependencies.reset_mock()
+                calls.probe.reset_mock()
+                with self.assertRaises((ValueError, RuntimeError)):
+                    texture.ensure_image_references(root, verify_only=True)
+                calls.downloads.assert_not_called()
+                calls.dependencies.assert_not_called()
+                calls.probe.assert_not_called()
 
 
 if __name__ == '__main__':

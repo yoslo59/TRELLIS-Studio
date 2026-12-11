@@ -70,6 +70,8 @@ Pass an explicit `profile_id` for every single-image and multiview generation. R
 
 Choose a profile from `GET /profiles` and check its workflow availability and inputs. Send one reference or the Direct3D colour/clay pair to `POST /generations`. Send front, side and back views to `POST /generations/multiview` as required by the selected profile. The profile determines its geometry and material engines.
 
+Display names use **usage or quality · engine · variant**; automation still uses the existing profile IDs. High Detail · TRELLIS.2 and the three Pixal3D profiles use native workflow paths. Hi3D, Direct3D and Game Asset · TRELLIS.2 · Character Part use managed ComfyUI operators. The Pixal3D ComfyUI adaptations are deferred and are not new-generation choices. Always use the current catalogue schema rather than inferring a workflow from an older display name. [Twelve-profile catalogue](NATIVE_PROFILES.md)
+
 The following built-in profiles use role-specific uploads. Read `GET /profiles`
 for local availability and editable workflow settings. Each row uses UltraTex.
 
@@ -492,15 +494,15 @@ points. For a profile with graph-based background removal, use the reference con
 
 ## Pixal3D multi-view generation
 
-The built-in `game_asset_pixal3d_multiview` and `high_detail_pixal3d_multiview` profiles accept two to four matching images. **High Detail · Pixal3D Four-view turnaround** (`high_detail_pixal3d_turnaround`) requires all four cardinal views. These profiles run Pixal3D ComfyUI operators and finish with UltraTex. Use `GET /profiles` for component readiness, the editable graph and the current node IDs. The job records the workflow ID and the selected node settings.
+The built-in `game_asset_pixal3d_multiview` and `high_detail_pixal3d_multiview` profiles accept two to four matching images. **High Detail · Pixal3D · Four-view turnaround** (`high_detail_pixal3d_turnaround`) requires all four cardinal views. These profiles use the restored native Pixal3D worker and native Game Asset or High Detail finishing with UltraTex. The turnaround uses the native 1536 recipe, a 2,000,000-triangle target and 4K materials. Use `GET /profiles` for component readiness, editable fields and the current native stage IDs. The job records its native workflow ID and selected settings.
 
 Use `GET /profiles` to inspect the readiness of the selected multiview workflow. Upload the front and complementary images individually with `POST /uploads`, then submit their returned IDs with `POST /generations/multiview`.
 
 - `upload_id` is the front image. Supply at least one of `left_upload_id`, `back_upload_id` and `right_upload_id`.
-- `side_angle` is 40 for three-quarter views or 90 for profiles. Left is positive azimuth, right is negative azimuth and back is 180°. Use the same full-body pose and framing.
+- `side_angle` is 40 for three-quarter views or 90 for side profiles. Left is positive azimuth, right is negative azimuth and back is 180°. Keep the same subject or assembly, pose, scale and framing.
 - Common fields include `name`, `height_m`, `seed`, `asset_type`, `parent_id` and queue `priority`. Use a `profile_id` returned by `/profiles`. Select an active multiview profile explicitly.
 
-For these ComfyUI profiles the top-level `seed` controls the initial geometry. Use `workflow_options` to change the editable fields advertised for the selected graph. Mesh targets and texture sizes belong to that graph. The original source images and camera roles are retained for retries.
+The top-level `seed` belongs to this generation. Use `workflow_options` to change the editable native fields advertised for the selected profile. Mesh targets and texture sizes belong to that workflow. The original source images and camera roles are retained for retries. Older Pixal3D ComfyUI jobs retain their recorded implementation and are not silently converted to native settings.
 
 The response uses the usual job ID, state and status URL. Inspect the completed job's settings for the saved camera roles. The source views can be downloaded via the regular model files route. The optional runtime must be installed before submission.
 
@@ -700,6 +702,6 @@ export preflight to Studio. Server offers library export, while collection ZIP
 restore remains a Desktop operation. Motion editing is available in both editions. See the running
 edition's OpenAPI contract for the full list of exposed v1 operations.
 
-Studio also offers temporary image-to-clay operations through its authenticated `/api/image-clay` UI routes. These reuse the installed texture weights, share the computation queue and do not create 3D model cards. They are separate from v1 model-generation requests. [Clay reference workflow and HTTP routes](IMAGE_CLAY.md).
+Studio also offers temporary clay and complementary-view image edits through its authenticated `/api/image-clay` and `/api/image-views` UI routes. They reuse the installed FLUX texture weights, share the computation queue and do not create 3D model cards. They are separate from v1 model-generation requests. In Create, the clay fills its slot for comparison; generated views require explicit selection in the review before being applied. Neither starts 3D generation automatically. [Clay reference workflow and HTTP routes](IMAGE_CLAY.md) · [Generated views and HTTP routes](IMAGE_VIEWS.md).
 
 Review printability, deformation and game readiness in the target tools.

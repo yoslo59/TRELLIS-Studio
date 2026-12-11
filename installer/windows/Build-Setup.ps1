@@ -29,7 +29,9 @@ $taskDocFiles=@('docs/API.md','docs/MCP.md','docs/DEPENDENCIES.json','docs/WINDO
     'docs/MOTION_GENERATION.md','docs/WTIVO.md','docs/HI3D.md','docs/ULTRATEX.md','docs/NATIVE_PROFILES.md',
     'docs/FACE_REFINEMENT.md','docs/SCULPT_WORKSHOP.md','docs/SCULPT_REPAIR_PLAN.md','docs/GENERATION_REFERENCE_DIAGNOSTICS.md',
     'docs/INSTALLATION_COMPONENTS.md','docs/COMFY_HI3D.md','docs/COMFY_HI3D_PROVENANCE.md',
-    'docs/DIRECT3D_V3.md','docs/SPLIT_CHARACTER.md',
+    'docs/DIRECT3D_V3.md','docs/SPLIT_CHARACTER.md','docs/IMAGE_CLAY.md','docs/IMAGE_VIEWS.md',
+    'docs/screenshots/reference-clay-3.22.0.png','docs/screenshots/reference-views-review-3.22.0.png',
+    'docs/screenshots/reference-clay-result-3.22.0.png',
     'docs/screenshots/sculpt-workshop-3.19.0.png',
     'docs/screenshots/mara-hi3d-low-poly-pbr.png','docs/screenshots/mara-hi3d-low-poly-wireframe.png',
     ('docs/RELEASE_'+$taskPackage.version+'.md'))
@@ -116,6 +118,8 @@ $taskRequired+=@('image_clay.py','image_clay_api.py','image_clay_storage.py','im
     'web/image-clay.js','web/image-clay.css','web/reference-integrity.js','docs/IMAGE_CLAY.md')
 $taskRequired+=@('image_views.py','image_views_api.py','image_views_storage.py','image_views_job.py',
     'web/image-views.js','web/image-views.css','docs/IMAGE_VIEWS.md')
+$taskRequired+=@('docs/screenshots/reference-clay-3.22.0.png','docs/screenshots/reference-views-review-3.22.0.png')
+$taskRequired+=@('docs/screenshots/reference-clay-result-3.22.0.png')
 $taskRequired+=@('installer/install_generation_profiles.py','installer/install_profile_high_detail.py',
     'installer/generation-profile-options.json')
 $taskRequired+=@('pixelartistry_comfy.py','installer/pixal_hd_comfy_sources.py','split_comfy.py','split_comfy_phases.py','split_comfy_nodes.py',
