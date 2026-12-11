@@ -129,6 +129,7 @@ jobs:
 
       - name: Check JavaScript syntax and viewer behavior
         run: |
+          python -B tests/builtin_multiview_profile.py --browser-json
           npm run check
           node --test tests/workflow_hi3d.mjs
           node --test tests/pixelartistry_visuals.mjs tests/direct3d_inputs.mjs

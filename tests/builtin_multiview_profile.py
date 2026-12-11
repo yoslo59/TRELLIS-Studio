@@ -1,6 +1,9 @@
 """Exercise the shared profile catalogue and collection transfer without launching Studio."""
 import asyncio
+import hashlib
 import json
+import math
+import shutil
 import struct
 import subprocess
 import sys
@@ -18,16 +21,16 @@ from functools import partial
 from starlette.requests import Request
 from collection_preview import CollectionPreviews
 from generation_profiles import PIXAL_MULTIVIEW_PROFILE, builtin_profiles
-from native_workflow_options import settings as workflow_settings
+from native_workflow_options import _value, settings as workflow_settings
 from server_runtime import PrivateStudio
 from studio_transfer import build
 
 
-async def request(module, method, path, body=None, *, server=False):
-    payload = json.dumps(body).encode() if body is not None else b''
+async def request(module, method, path, body=None, *, server=False, encoded=None, content_type='application/json'):
+    payload = encoded if encoded is not None else json.dumps(body).encode() if body is not None else b''
     scope = dict(type='http', asgi={'version': '3.0', 'spec_version': '2.4'}, http_version='1.1',
                  scheme='https' if server else 'http', method=method, path=path,
-                 root_path='', query_string=b'', headers=[(b'content-type', b'application/json')],
+                 root_path='', query_string=b'', headers=[(b'content-type', content_type.encode())],
                  server=('studio.test' if server else '127.0.0.1', 443 if server else 80))
     if server:
         scope['trellis.server'] = True
@@ -44,6 +47,112 @@ async def request(module, method, path, body=None, *, server=False):
     assert messages[0]['type'] == 'http.response.start', messages
     result = b''.join(message.get('body', b'') for message in messages if message['type'] == 'http.response.body')
     return messages[0]['status'], json.loads(result) if result else None
+
+
+def check_choice_numbers():
+    """JSON numbers have no Python int/float tag; booleans and strings do."""
+    numeric = dict(name='fov', label='Fov', kind='choice', default=20.0,
+                   choices=[dict(value=20.0), dict(value=40.0)])
+    for supplied in (20, 20.0):
+        value = _value(numeric, supplied)
+        assert value == 20.0 and type(value) is float
+    integer = {**numeric, 'default': 20, 'choices': [dict(value=20)]}
+    assert type(_value(integer, 20.0)) is int
+
+    def rejected(field, value, message='listed values'):
+        try:
+            _value(field, value)
+        except ValueError as error:
+            assert message in str(error), (field, value, error)
+        else:
+            raise AssertionError(('Invalid choice was accepted', field, value))
+
+    for value in (True, False, '20', 21, math.inf, -math.inf, math.nan, None):
+        rejected(numeric, value)
+    for number, boolean in ((0, False), (1, True)):
+        numeric_boolean = {**numeric, 'default': number, 'choices': [dict(value=number)]}
+        rejected(numeric_boolean, boolean)
+        boolean_choice = {**numeric, 'default': boolean, 'choices': [dict(value=boolean)]}
+        assert _value(boolean_choice, boolean) is boolean
+        rejected(boolean_choice, number)
+    text = {**numeric, 'default': '20', 'choices': [dict(value='20')]}
+    assert _value(text, '20') == '20'
+    rejected(text, 20)
+    rejected({**numeric, 'choices': [dict(value=20.0, available=False)]}, 20)
+    locked = {**numeric, 'locked': True}
+    assert type(_value(locked, 20)) is float
+    rejected(locked, 40, 'fixed by this profile')
+
+
+def browser_options():
+    """Round-trip complete advertised recipes through actual JavaScript JSON."""
+    import pixal3d_comfy
+    from pixal3d_comfy_graph import HD, GAME, TURN
+    node = shutil.which('node')
+    if node is None:
+        if '--browser-json' in sys.argv:
+            raise AssertionError('Node.js is required for browser JSON qualification.')
+        print('Browser JSON qualification requires Node.js; rerun with --browser-json after Node setup.')
+        return None
+    original = {key: pixal3d_comfy.settings(key) for key in (HD, GAME, TURN)}
+    completed = subprocess.run([node, '-e',
+        "let input='';process.stdin.setEncoding('utf8');process.stdin.on('data',v=>input+=v);"
+        "process.stdin.on('end',()=>process.stdout.write(JSON.stringify(JSON.parse(input))));"],
+        input=json.dumps(original), capture_output=True, text=True, check=True, timeout=20)
+    wire = json.loads(completed.stdout)
+    for key in (HD, GAME, TURN):
+        assert type(wire[key]['7324']['fov']) is int
+        normalized = pixal3d_comfy.settings(key, wire[key])
+        assert normalized == original[key]
+        assert type(normalized['7324']['fov']) is float
+        if key == TURN:
+            assert type(wire[key]['233']['strength']) is int
+            assert type(normalized['233']['strength']) is float
+    return wire
+
+
+async def check_browser_admission(module, wire, *, server):
+    """Submit the browser's real multipart route into a paused isolated queue."""
+    import requests
+    from PIL import Image
+    from studio_workspace import read
+    module.STUDIO.workspace.queue['paused'] = True
+    module.STUDIO.workspace.save_queue()
+    roles = ('front', 'left', 'back', 'right')
+    payloads = {}
+    files = {}
+    for number, role in enumerate(roles, 1):
+        stream = BytesIO()
+        Image.new('RGBA', (16 + number, 24 + number), (number * 40, 90, 160, 255)).save(stream, format='PNG')
+        payloads[role] = stream.getvalue()
+        files['image' if role == 'front' else role + '_image'] = (role + '.png', payloads[role], 'image/png')
+    prepared = requests.Request('POST', 'http://127.0.0.1/api/generate-multiview',
+        data=dict(profile_id=PIXAL_MULTIVIEW_PROFILE, side_angle='40', name='Browser JSON fixture',
+                  workflow_options=json.dumps(wire[PIXAL_MULTIVIEW_PROFILE])), files=files).prepare()
+    with patch.object(module, 'workflow_capability', return_value=dict(available=True, reason='')), \
+            patch.object(module, 'launch_worker', side_effect=AssertionError('Paused admission must not launch GPU')) as launch:
+        code, result = await request(module, 'POST', '/api/generate-multiview', server=server,
+            encoded=prepared.body, content_type=prepared.headers['Content-Type'])
+        assert code == 202 and result['queued'], (code, result)
+        launch.assert_not_called()
+    folder = module.OUTPUT / result['id']
+    settings = read(folder / 'settings.json')
+    assert settings['workflow_id'] == PIXAL_MULTIVIEW_PROFILE and settings['view_mode'] == 'multi'
+    assert settings['side_angle'] == 40
+    assert settings['workflow_options']['7324']['fov'] == 20.0
+    assert type(settings['workflow_options']['7324']['fov']) is float
+    assert [(view['role'], view['azimuth']) for view in settings['views']] == [
+        ('front', 0), ('left', 40), ('back', 180), ('right', -40)]
+    hashes = []
+    for view in settings['views']:
+        digest = hashlib.sha256((folder / view['file']).read_bytes()).hexdigest()
+        assert digest == hashlib.sha256(payloads[view['role']]).hexdigest()
+        hashes.append(digest)
+    assert len(set(hashes)) == 4
+    assert (folder / settings['workflow_input']).read_bytes() == payloads['front']
+    assert read(folder / 'status.json')['state'] == 'queued'
+    assert module.STUDIO.workspace.queue['paused'] and module.STUDIO.workspace.pending(result['id'])
+    assert not (folder / 'model.glb').exists() and module.PROCESS is None
 
 
 def native_options():
@@ -159,7 +268,7 @@ async def check_transfer(source, target, folder, copied):
     assert turnaround['settings']['pixal3d_recipe'] == 'turnaround_1536_v1'
 
 
-async def main(folder):
+async def main(folder, wire=None):
     environment = {'TRELLIS_' + key: str(folder / 'desktop' / path) for key, path in (
         ('OUTPUT_DIR', 'outputs'), ('TRASH_DIR', 'trash'), ('EXPORT_DIR', 'exports'),
         ('STATE_DIR', 'state'), ('PROFILES_FILE', 'profiles.json'))}
@@ -176,12 +285,18 @@ async def main(folder):
         desktop_copy = await check_catalogue(app, server=False)
         assert not server.PROFILES.path.exists()
         await check_transfer(app, server, folder, desktop_copy)
+        if wire is not None:
+            await check_browser_admission(app, wire, server=False)
         second_server = PrivateStudio(folder / 'second-server', 'second_profile_fixture').studio
         assert not second_server.PROFILES.path.exists()
         await check_catalogue(second_server, server=True)
+        if wire is not None:
+            await check_browser_admission(second_server, wire, server=True)
 
 
 if __name__ == '__main__':
+    check_choice_numbers()
+    wire = browser_options()
     with TemporaryDirectory(prefix='trellis-builtin-multiview-') as directory:
-        asyncio.run(main(Path(directory)))
+        asyncio.run(main(Path(directory), wire))
     print('Built-in multi-view profile, isolated workspaces and collection transfer passed.')
