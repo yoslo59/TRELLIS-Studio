@@ -290,7 +290,8 @@ class ReferenceImages(unittest.TestCase):
         license_file = root / data['license']['path']
         license_file.parent.mkdir(parents=True)
         shutil.copyfile(ROOT / data['license']['path'], license_file)
-        python = root / texture.RUNTIME_PATH
+        environment = root / Path(texture.RUNTIME_PATH).parent.parent
+        python = environment / ('Scripts/python.exe' if sys.platform == 'win32' else 'bin/python')
         python.parent.mkdir(parents=True)
         python.touch()
         (python.parent.parent / 'pyvenv.cfg').write_text('version = 3.12.15\n')
