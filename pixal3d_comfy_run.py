@@ -90,11 +90,11 @@ def _child(task_path):
         '--offline','--front-end-root',str(stage/'headless-web'),'--disable-all-custom-nodes']
     if not hd:
         sys.argv.extend(['--whitelist-custom-nodes',*cfg['nodes']])
-    import comfy.options
+    import comfy.options as comfy_options
     import comfyui_version
     if comfyui_version.__version__ != COMFY_VERSION:
         raise ValueError('Pixal3D requires the pinned ComfyUI component.')
-    comfy.options.enable_args_parsing()
+    comfy_options.enable_args_parsing()
     import cuda_malloc
     main = runpy.run_path(str(comfy/'main.py'),run_name='studio_comfy_pixal',init_globals={'cuda_malloc':cuda_malloc})
     loop, server, _listener = main['start_comfyui']()

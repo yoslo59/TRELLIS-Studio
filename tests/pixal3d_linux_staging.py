@@ -1,4 +1,4 @@
-"""Contract checks for Pixal3D Linux staging without models or readiness."""
+"""CPU contracts for Pixal3D staging and isolated ComfyUI child startup."""
 import hashlib
 import json
 from pathlib import Path
@@ -65,6 +65,51 @@ class LinuxStaging(TestCase):
         for row in rows:
             self.assertRegex(row, r'^[\w.-]+ @ https://files\.pythonhosted\.org/\S+\.whl --hash=sha256:[0-9a-f]{64}$')
         self.assertIn('av-18.1.1-', next(row for row in rows if row.startswith('av @ ')))
+
+
+class ChildBootstrap(TestCase):
+    def test_child_keeps_comfy_directory_after_importing_comfy_options(self):
+        """Reach the actual main.py entry point, stopping before server or GPU."""
+        import pixal3d_comfy_run as runner
+        for phase in ('geometry', 'refiner'):
+            with self.subTest(phase=phase), TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                comfy = root / 'Comfy directory with spaces'
+                (comfy / 'comfy').mkdir(parents=True)
+                (comfy / 'comfy/__init__.py').write_text('', encoding='utf-8')
+                (comfy / 'comfy/options.py').write_text(
+                    'import sys\nfrom pathlib import Path\n'
+                    'def enable_args_parsing():\n'
+                    '    stage = Path(sys.argv[sys.argv.index("--base-directory") + 1])\n'
+                    '    (stage / "options-enabled").touch()\n', encoding='utf-8')
+                (comfy / 'comfyui_version.py').write_text('__version__="0.45.4"\n', encoding='utf-8')
+                (comfy / 'cuda_malloc.py').write_text('', encoding='utf-8')
+                (comfy / 'main.py').write_text(
+                    'import json, os, sys\nfrom pathlib import Path\n'
+                    'stage = Path(sys.argv[sys.argv.index("--base-directory") + 1])\n'
+                    'assert (stage / "options-enabled").is_file()\n'
+                    '(stage / "main-reached.json").write_text(json.dumps(dict('
+                    'entrypoint=__file__, arguments=sys.argv, u2net=os.environ.get("U2NET_HOME"))))\n'
+                    'raise RuntimeError("Fixture stopped before server or model loading")\n', encoding='utf-8')
+                cfg = dict(comfy=str(comfy), model_paths=str(root / 'models.yaml'), nodes=['fixture'])
+                if phase == 'refiner':
+                    cfg['hd'] = dict(deps=[str(root / 'overlay')], environment={}, u2net=str(root / 'u2net'))
+                task = root / 'task.json'
+                task.write_text(json.dumps(dict(runtime=cfg, prompt={}, phase=phase,
+                                                work=str(root / 'work'), job=str(root / 'job'))), encoding='utf-8')
+                with patch.object(sys, 'path', sys.path.copy()), patch.object(sys, 'argv', sys.argv.copy()), \
+                        patch.dict(sys.modules), patch.dict('os.environ'):
+                    for name in ('comfy', 'comfy.options', 'comfyui_version', 'cuda_malloc'):
+                        sys.modules.pop(name, None)
+                    with self.assertRaisesRegex(RuntimeError, 'Fixture stopped before server or model loading'):
+                        runner._child(task)
+                reached = json.loads((root / 'main-reached.json').read_text())
+                self.assertEqual(Path(reached['entrypoint']), comfy / 'main.py')
+                self.assertEqual(reached['arguments'][0], str(comfy / 'main.py'))
+                self.assertIn('--offline', reached['arguments'])
+                self.assertEqual('--whitelist-custom-nodes' in reached['arguments'], phase == 'geometry')
+                if phase == 'refiner':
+                    self.assertEqual(reached['u2net'], cfg['hd']['u2net'])
 
 
 if __name__ == '__main__':
