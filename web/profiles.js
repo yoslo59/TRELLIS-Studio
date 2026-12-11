@@ -4,7 +4,7 @@ import {createProfileHistory} from './profile-history.js';
 import {createWorkflowFields, optionHelp} from './advanced-controls.js?v=studio-full-graph-1';
 import {createStandardWorkflowGraph} from './standard-workflow-graph.js?v=studio-full-graph-1';
 import {highDetailMultiviewProfile, gameAssetMultiviewProfile, turnaroundProfile, characterPartProfile,
-  nativeMultiviewProfile, savedPixalMultiview, isComfyAssetWorkflow, requiresMultiview} from './multiview-inputs.js?v=comfy-asset-profiles';
+  nativeMultiviewProfile, savedPixalMultiview, isComfyAssetWorkflow, requiresMultiview, pixalComfyProfiles} from './multiview-inputs.js?v=comfy-asset-profiles';
 import {recordedWorkflow} from './workflow-topology.js?v=studio-full-graph-1';
 import {textureMethodChoices,textureMethodHelp,textureMethodOf,textureMethodRestriction} from './texture-methods.js?v=figure-master-ultratex';
 import {isHi3dWorkflow, hi3dBudget, applyHi3dProfileMessages} from './hi3d-workflow.js?v=hi3d-previews-1';
@@ -29,6 +29,18 @@ export function syncCreateProfileChoice(choice,profile){
     choice.append(option);
   }
   choice.value=id;
+}
+
+export function recordedProfileWorkflow(profiles, id, settings){
+  const profile=profiles.find(candidate=>candidate.id===id);
+  const workflow=!settings?.workflow_id||profile?.settings.preset===settings.workflow_id ? profile?.workflow : undefined;
+  return recordedWorkflow(workflow,settings);
+}
+
+export function restoredNativePixalProfile(profiles,settings){
+  if(!pixalComfyProfiles.includes(settings?.workflow_id))return undefined;
+  return profiles.find(profile=>profile.id===settings.workflow_id &&
+    ['high_detail_native','game_asset_native'].includes(profile.settings.preset) && requiresMultiview(profile));
 }
 
 // The purpose paragraph describes a profile. Its status paragraph is reserved
@@ -736,8 +748,8 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
       preferredTextureMethod=textureMethodOf(settings);
     },
     budget,
-    workflowStages: (id, settings) => recordedWorkflow(profiles.find(profile=>profile.id===id)?.workflow,settings)?.advanced,
-    workflowTopology: (id, settings) => recordedWorkflow(profiles.find(profile=>profile.id===id)?.workflow,settings)?.topology,
+    workflowStages: (id, settings) => recordedProfileWorkflow(profiles,id,settings)?.advanced,
+    workflowTopology: (id, settings) => recordedProfileWorkflow(profiles,id,settings)?.topology,
     get workflow(){return selected?.workflow;},
     get usesPixalGeometry(){
       if(!selected?.workflow)return usePixal();
@@ -758,6 +770,11 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     },
     closeWorkflowGraph(){workflowFields?.closeGraph();standardGraph?.close();},
     restoreWorkflow(settings){
+      const restoredNative=restoredNativePixalProfile(profiles,settings);
+      if(restoredNative){
+        apply(restoredNative.id);
+        return 'References restored. The native Pixal3D profile uses its own settings.';
+      }
       const previous=settings.profile?.id||settings.workflow_id;
       const base=restoredWorkflows[settings.workflow_id]||settings.workflow_id;
       const multi=savedPixalMultiview(settings)||Boolean(settings.direct3d_inputs&&settings.view_mode==='multi');

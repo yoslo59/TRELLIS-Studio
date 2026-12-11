@@ -16,7 +16,7 @@ from generation_options import (DENSE_MASTER, DENSE_MASTER_TRIANGLES, GENERATION
                                 hi3d_refinement_options, options_for_job, validate_hd_reconstruction,
                                 validate_hi3d_overrides, validate_post_refinement_texturing,
                                 resolve_texture_method, validate_texture_method)
-from generation_profiles import (generation_retry_issue, STANDALONE_PROFILES, COMFY_INPUT_FILES, HI3D_COMFY_PROFILES,
+from generation_profiles import (ACTIVE_WORKFLOW_IDS, generation_retry_issue, STANDALONE_PROFILES, COMFY_INPUT_FILES, HI3D_COMFY_PROFILES,
                                  hi3d_workflow_settings, hi3d_workflow_summary)
 from native_workflow_options import settings as workflow_settings, summary as workflow_summary
 from pixal3d_runtime import validate_views
@@ -580,8 +580,7 @@ class StudioServices:
         if not isinstance(changes, dict) or set(changes) - RETRY_FIELDS:
             raise ValueError('Choose only editable queue settings.')
         if workflow_id := saved.get('workflow_id'):
-            if (workflow_id not in STANDALONE_PROFILES and workflow_id not in HI3D_COMFY_PROFILES
-                    and workflow_id not in direct3d.PROFILES and workflow_id not in pixel_comfy.NAMES):
+            if workflow_id not in ACTIVE_WORKFLOW_IDS:
                 raise HTTPException(409, 'Choose a current generation profile to run a new job.')
             if set(changes) - {'height_m', 'priority', 'workflow_options'}:
                 raise ValueError('Use the workflow advanced settings to adjust this recipe.')
@@ -1057,7 +1056,7 @@ class StudioServices:
                     s = profile['settings']
                     if s['preset'] in direct3d.PROFILES:
                         raise HTTPException(400, 'Supply all Direct3D references through the generation endpoint for this profile.')
-                    if s['preset'] in pixel_comfy.MULTIVIEW:
+                    if s.get('multiview_only'):
                         raise HTTPException(400, 'Supply the Pixal3D reference images through the multiview generation endpoint.')
                     base = dict(seed=None, remove_bg=True, triangles=0, texture_size=0,
                                 resolution=None, advanced_settings={}, texture_method=None)

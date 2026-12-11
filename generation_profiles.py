@@ -70,8 +70,9 @@ WORKFLOW_PROFILES = {**COMFY_PROFILES, **STANDALONE_PROFILES,
 
 
 # Historical workflow IDs are still used when reading stored graphs and their files.
-ACTIVE_WORKFLOW_IDS = frozenset({STARTUP_PROFILE, *HI3D_COMFY_PROFILES, *pixel_comfy.NAMES, *direct3d.PROFILES})
-MULTIVIEW_WORKFLOW_IDS = pixel_comfy.MULTIVIEW | {direct3d.MULTIVIEW}
+ACTIVE_WORKFLOW_IDS = frozenset({STARTUP_PROFILE, 'game_asset_native', *HI3D_COMFY_PROFILES,
+                                 pixel_comfy.PART, *direct3d.PROFILES})
+MULTIVIEW_WORKFLOW_IDS = frozenset(NATIVE_MULTIVIEW_PROFILES.values()) | {direct3d.MULTIVIEW}
 RETIRED_RETRY_REASON = 'This generation profile has been retired. Choose a current profile for a new generation.'
 
 
@@ -83,9 +84,12 @@ def generation_retry_issue(saved):
     workflow = saved.get('workflow_id')
     if workflow not in ACTIVE_WORKFLOW_IDS:
         return RETIRED_RETRY_REASON
+    if workflow == 'game_asset_native' and saved.get('view_mode') != 'multi':
+        return RETIRED_RETRY_REASON
     profile = saved.get('profile') or {}
     identifier = profile.get('id') if isinstance(profile, dict) else profile
-    if identifier and identifier not in ACTIVE_WORKFLOW_IDS and not str(identifier).startswith('user_'):
+    if (identifier and identifier not in ACTIVE_WORKFLOW_IDS and identifier not in NATIVE_MULTIVIEW_PROFILES
+            and not str(identifier).startswith('user_')):
         return RETIRED_RETRY_REASON
     if saved.get('view_mode') == 'multi' and workflow not in MULTIVIEW_WORKFLOW_IDS:
         return 'This job used an older multiview engine. Choose a current multiview profile for a new generation.'
@@ -135,6 +139,40 @@ def workflow_descriptor(preset, *, view_mode='single'):
             **({'resolution': 1024} if view_mode == 'multi' else {})}
 
 
+def native_multiview_profiles():
+    """Keep the pre-Comfy Pixal3D recipes and their native finishing paths."""
+    from copy import deepcopy
+    options = workflow_settings('high_detail_native', {
+        '44': {'geometry_backend': 'pixal3d'},
+        '25': {'texture_method': 'ultratex', 'ultratex_size': 2048},
+    })
+    for stage in options.values():
+        stage.pop('seed', None)
+    high = dict(id=PIXAL_MULTIVIEW_PROFILE, name='High Detail · Pixal3D Multi-view', builtin=True,
+                settings=dict(preset='high_detail_native', resolution=1024, triangles=2_000_000,
+                              texture_size=2048, remove_bg=True, advanced={}, texture_method='ultratex',
+                              multiview_texture_refinement=False, workflow_options=options, multiview_only=True),
+                description='Pixal3D geometry from matching views, native High Detail refinement and UltraTex 2K materials.',
+                workflow=workflow_descriptor('high_detail_native'))
+    turnaround = deepcopy(high)
+    turnaround.update(id=TURNAROUND_PROFILE, name='Pixal3D · Four-view turnaround', experimental=True,
+                      description=turnaround_description(1536, turnaround['settings']['triangles'], 4096))
+    turnaround['settings'].update(resolution=1536, geometry_resolution=1536, texture_size=4096,
+                                 pixal3d_recipe=TURNAROUND_RECIPE)
+    turnaround['settings']['workflow_options']['25']['ultratex_size'] = 4096
+    turnaround['workflow'].update(resolution=1536, texture_size=4096)
+    options = workflow_settings('game_asset_native', {'316': {'value': False}}, view_mode='multi')
+    for stage in options.values():
+        stage.pop('seed', None)
+    game = dict(id=GAME_MULTIVIEW_PROFILE, name='Game Asset · Pixal3D Multi-view', builtin=True,
+                settings=dict(preset='game_asset_native', resolution=1024, triangles=12_000,
+                              texture_size=2048, remove_bg=True, advanced={}, texture_method='ultratex',
+                              multiview_texture_refinement=False, workflow_options=options, multiview_only=True),
+                description='Experimental: native Pixal3D geometry from 2–4 views, baked normals and UltraTex 2K materials.',
+                workflow=workflow_descriptor('game_asset_native', view_mode='multi'))
+    return [high, turnaround, game]
+
+
 def builtin_profiles():
     key = STARTUP_PROFILE
     recipe = STANDALONE_PROFILES[key]
@@ -151,7 +189,7 @@ def builtin_profiles():
                                            multiview_texture_refinement=False, workflow_options=options,
                                            **hi3d_workflow_summary(key, options)),
                              workflow=hi3d_workflow_descriptor(key)))
-    return profiles + pixel_comfy.builtin_profiles() + direct3d.candidate_profiles()
+    return profiles + native_multiview_profiles() + pixel_comfy.builtin_profiles() + direct3d.candidate_profiles()
 
 
 def validate_recipe(data, *, historical=False):
@@ -165,7 +203,8 @@ def validate_recipe(data, *, historical=False):
         raise ValueError('Incomplete or unknown profile settings.')
     preset = s.get('preset')
     if not historical and (not isinstance(preset, str) or preset not in ACTIVE_WORKFLOW_IDS
-                           or (s.get('multiview_only') and preset not in MULTIVIEW_WORKFLOW_IDS)):
+                           or (s.get('multiview_only') and preset not in MULTIVIEW_WORKFLOW_IDS)
+                           or (preset == 'game_asset_native' and s.get('multiview_only') is not True)):
         raise ValueError('Choose a current generation profile before saving a recipe.')
     if isinstance(preset, str) and preset in pixel_comfy.NAMES:
         return dict(name=name.strip(), settings=pixel_comfy.validate_recipe(preset, s))
@@ -271,9 +310,13 @@ class ProfileStore:
             raise ValueError('The profile file is unreadable and has been preserved. Restore its backup before trying again.')
 
     def list(self):
-        copies = (pixel_comfy.migrate_copy(profile) for profile in self._read())
+        # Native copies stay native. Paused Comfy copies remain in the store
+        # and collection archives, without silently changing their parameters.
+        copies = self._read()
         return builtin_profiles() + [profile for profile in copies
                                      if profile['settings']['preset'] in ACTIVE_WORKFLOW_IDS
+                                     and (profile['settings']['preset'] != 'game_asset_native'
+                                          or profile['settings'].get('multiview_only') is True)
                                      and (not profile['settings'].get('multiview_only')
                                           or profile['settings']['preset'] in MULTIVIEW_WORKFLOW_IDS)]
 

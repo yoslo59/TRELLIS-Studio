@@ -5,7 +5,8 @@ from pydantic import BaseModel,ConfigDict,Field,field_validator,model_validator
 from studio_version import VERSION
 from generation_options import (HI3D_FINISHING_METHODS, TRIANGLE_MIN, TRIANGLE_MAX,
                                 validate_hi3d_overrides)
-from generation_profiles import ACTIVE_WORKFLOW_IDS, MULTIVIEW_WORKFLOW_IDS
+from generation_profiles import (ACTIVE_WORKFLOW_IDS, MULTIVIEW_WORKFLOW_IDS,
+                                 NATIVE_MULTIVIEW_PROFILES, STARTUP_PROFILE)
 from retarget_catalogue import ANIMATIONS
 Identifier=Annotated[str,Field(pattern=r'^[a-f0-9]{32}$')]
 
@@ -96,7 +97,10 @@ class Generation(Contract):
     @field_validator('profile_id')
     @classmethod
     def validate_profile_id(cls, value):
-        if value not in ACTIVE_WORKFLOW_IDS - MULTIVIEW_WORKFLOW_IDS and not value.startswith('user_'):
+        # Native High Detail serves both reference modes; its single-image
+        # profile remains selectable alongside the dedicated multiview aliases.
+        allowed = (ACTIVE_WORKFLOW_IDS - MULTIVIEW_WORKFLOW_IDS) | {STARTUP_PROFILE}
+        if value not in allowed and not value.startswith('user_'):
             raise ValueError('Choose a current single-image profile ID from GET /profiles.')
         return value
 
@@ -125,7 +129,8 @@ class MultiViewGeneration(ReferenceUploads):
     @field_validator('profile_id')
     @classmethod
     def validate_profile_id(cls, value):
-        if value not in MULTIVIEW_WORKFLOW_IDS and not value.startswith('user_'):
+        allowed = (MULTIVIEW_WORKFLOW_IDS - set(NATIVE_MULTIVIEW_PROFILES.values())) | set(NATIVE_MULTIVIEW_PROFILES)
+        if value not in allowed and not value.startswith('user_'):
             raise ValueError('Choose a built-in or custom generation profile ID.')
         return value
 

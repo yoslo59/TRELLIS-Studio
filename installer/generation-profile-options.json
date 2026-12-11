@@ -9,9 +9,9 @@
     "direct3d_multiview": {"name": "Direct3D V3 · Multiview", "hardware": "Direct3D", "terms": ["dinov3", "flux"]},
     "direct3d_low_poly": {"name": "Direct3D V3 · Low Poly", "hardware": "Direct3D", "terms": ["dinov3", "flux"]},
     "direct3d_low_vram": {"name": "Direct3D V3 · Low VRAM", "hardware": "Direct3D", "terms": ["dinov3", "flux"]},
-    "high_detail_pixal3d_multiview": {"name": "High Detail · Pixal3D Multi-view", "hardware": "ComfyNative", "terms": ["dinov3", "flux", "meshlib"]},
-    "high_detail_pixal3d_turnaround": {"name": "High Detail · Pixal3D Four-view turnaround", "hardware": "ComfyHi3D", "terms": ["dinov3", "flux"]},
-    "game_asset_pixal3d_multiview": {"name": "Game Asset · Pixal3D Multi-view", "hardware": "ComfyNative", "terms": ["dinov3", "flux"]},
+    "high_detail_pixal3d_multiview": {"name": "High Detail · Pixal3D Multi-view", "hardware": "NativeWorkflows", "terms": ["dinov3", "flux", "meshlib"]},
+    "high_detail_pixal3d_turnaround": {"name": "Pixal3D · Four-view turnaround", "hardware": "NativeWorkflows", "terms": ["dinov3", "flux", "meshlib"]},
+    "game_asset_pixal3d_multiview": {"name": "Game Asset · Pixal3D Multi-view", "hardware": "NativeWorkflows", "terms": ["dinov3", "flux"]},
     "game_asset_character_part": {"name": "Game Asset · Character Part", "hardware": "ComfyNative", "terms": ["dinov3", "flux"]}
   }
 }
