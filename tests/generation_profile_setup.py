@@ -31,6 +31,8 @@ class Selection(unittest.TestCase):
     def test_setup_choices_match_the_generation_catalogue(self):
         profiles = {profile['id']: profile for profile in builtin_profiles()}
         self.assertEqual(setup.SUPPORTED, profiles.keys())
+        for key, profile in profiles.items():
+            self.assertEqual(setup.PROFILE_OPTIONS[key]['name'], profile['name'])
         for invalid in [[], ['game_d'], [setup.PART, 'game_asset_native']]:
             with self.assertRaises(ValueError):
                 setup.required_terms(invalid)

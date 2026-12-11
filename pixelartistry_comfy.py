@@ -9,7 +9,7 @@ LEGACY_PRESETS = {DETAIL: 'high_detail_native', TURNAROUND: 'high_detail_native'
 NAMES = {
     DETAIL: 'High Detail · Pixal3D Multi-view',
     TURNAROUND: 'High Detail · Pixal3D Four-view turnaround',
-    PART: 'Game Asset · Character Part',
+    PART: 'Game Asset · TRELLIS.2 · Character Part',
     GAME: 'Game Asset · Pixal3D Multi-view',
 }
 DESCRIPTIONS = {

@@ -72,10 +72,7 @@ const $=id=>document.getElementById(id);
 const steps={game_d:20,high_detail:20,humanoid_experimental:20,dense_master:20,fast:8,balanced:12,detail:20};
 const figureSteps={structure_steps:30,shape_steps:35,texture_steps:12};
 const startupKey='trellis.studio.startup-profile.v2';
-const profileNames={game_d:'Game Asset (Standard)',dense_master:'HD Master',
-  hi3d_comfy_lowpoly_1024:'Low Poly · Hi3D',
-  [highDetailMultiviewProfile]:'High Detail · Pixal3D Multi-view',
-  [gameAssetMultiviewProfile]:'Game Asset · Pixal3D Multi-view'};
+const profileNames={game_d:'Game Asset (Standard)',dense_master:'HD Master'};
 const profilePurposes={
   high_detail_native:'For close-ups and high-density geometry.',
   game_asset_native:'For real-time characters and lightweight assets.',

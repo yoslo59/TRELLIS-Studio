@@ -58,7 +58,7 @@ class ProfileContracts(unittest.TestCase):
         self.assertNotIn(CHARACTERS_PROFILE, catalogue)
         for key, resolution in [('hi3d_comfy_1024', 1024), ('hi3d_comfy_1536', 1536)]:
             profile = catalogue[key]
-            self.assertEqual(profile['name'], f'High Detail · Hi3D {resolution}')
+            self.assertEqual(profile['name'], f'High Detail · Hi3D · {resolution}')
             for text in [profile['name'], profile['description'], profile['workflow']['label'],
                          profile['workflow']['recipe_note']]:
                 self.assertNotIn('comfy', text.casefold())

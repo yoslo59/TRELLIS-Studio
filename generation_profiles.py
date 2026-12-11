@@ -32,7 +32,7 @@ MAX_CUSTOM_PROFILES = 100
 COMFY_INPUT_FILES = tuple('workflow-input' + extension for extension in ('.png', '.jpg', '.webp'))
 HI3D_COMFY_PROFILES = {
     f'hi3d_comfy_{resolution}': dict(
-        name=f'High Detail · Hi3D {resolution}', label=f'Hi3D {resolution} · UltraTex 2K',
+        name=f'High Detail · Hi3D · {resolution}', label=f'Hi3D {resolution} · UltraTex 2K',
         description=('Hi3D workflow with editable graph settings. Defaults: TRELLIS.2 INT8 12/20/12, two surface remeshes, '
                      f'Hi3D INT8 {"512 → 1024" if resolution == 1024 else "512 → 1024 → 1536"}, '
                      'UVs and UltraTex 2K. Keeps the high-detail surface without triangle reduction. '
@@ -43,7 +43,7 @@ HI3D_COMFY_PROFILES = {
     ) for resolution in (1024, 1536)
 }
 HI3D_COMFY_PROFILES['hi3d_comfy_lowpoly_1024'] = dict(
-    name='Hi3D 1024 - Low Poly', label='PixelArtistry 04 - Low Poly',
+    name='Low Poly · Hi3D · 1024', label='PixelArtistry 04 - Low Poly',
     description='Experimental Hi3D 1024, adjustable triangle target, normal bake and UltraTex on the reduced mesh.',
     resolution=1024, target_faces=12000, texture_size=2048, seed=None,
     texture_method='ultratex', fixed_recipe=False, experimental=True)
@@ -60,7 +60,7 @@ STANDALONE_PROFILES = {
     'game_asset_native': dict(name='Game Asset', label='Character workflow',
         description='A 12,000 triangle target with baked normals and multiview UltraTex materials.',
         resolution=1536, target_faces=12_000, texture_size=2048, seed=56, texture_method='ultratex'),
-    'high_detail_native': dict(name='High Detail', label='High Quality GGUF',
+    'high_detail_native': dict(name='High Detail · TRELLIS.2', label='High Quality GGUF',
         description='Two geometry passes with QuadDC and MeshLib. Uses UltraTex materials when available.',
         resolution=1024, target_faces=2_000_000, texture_size=4096, seed=12345, texture_method='trellis'),
 }
@@ -148,14 +148,14 @@ def native_multiview_profiles():
     })
     for stage in options.values():
         stage.pop('seed', None)
-    high = dict(id=PIXAL_MULTIVIEW_PROFILE, name='High Detail · Pixal3D Multi-view', builtin=True,
+    high = dict(id=PIXAL_MULTIVIEW_PROFILE, name='High Detail · Pixal3D · Multi-view', builtin=True,
                 settings=dict(preset='high_detail_native', resolution=1024, triangles=2_000_000,
                               texture_size=2048, remove_bg=True, advanced={}, texture_method='ultratex',
                               multiview_texture_refinement=False, workflow_options=options, multiview_only=True),
                 description='Pixal3D geometry from matching views, native High Detail refinement and UltraTex 2K materials.',
                 workflow=workflow_descriptor('high_detail_native'))
     turnaround = deepcopy(high)
-    turnaround.update(id=TURNAROUND_PROFILE, name='Pixal3D · Four-view turnaround', experimental=True,
+    turnaround.update(id=TURNAROUND_PROFILE, name='High Detail · Pixal3D · Four-view turnaround', experimental=True,
                       description=turnaround_description(1536, turnaround['settings']['triangles'], 4096))
     turnaround['settings'].update(resolution=1536, geometry_resolution=1536, texture_size=4096,
                                  pixal3d_recipe=TURNAROUND_RECIPE)
@@ -164,7 +164,7 @@ def native_multiview_profiles():
     options = workflow_settings('game_asset_native', {'316': {'value': False}}, view_mode='multi')
     for stage in options.values():
         stage.pop('seed', None)
-    game = dict(id=GAME_MULTIVIEW_PROFILE, name='Game Asset · Pixal3D Multi-view', builtin=True,
+    game = dict(id=GAME_MULTIVIEW_PROFILE, name='Game Asset · Pixal3D · Multi-view', builtin=True,
                 settings=dict(preset='game_asset_native', resolution=1024, triangles=12_000,
                               texture_size=2048, remove_bg=True, advanced={}, texture_method='ultratex',
                               multiview_texture_refinement=False, workflow_options=options, multiview_only=True),
