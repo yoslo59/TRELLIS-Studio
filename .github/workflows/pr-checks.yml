@@ -131,6 +131,7 @@ jobs:
           node --test tests/workflow_hi3d.mjs
           node --test tests/pixelartistry_visuals.mjs tests/direct3d_inputs.mjs
           node --check web/components.js
+          node --test tests/components_ui.mjs
           node --check web/workflow-graph.js
           node --check web/standard-workflow-graph.js
           node --test tests/hologram_viewer.mjs tests/texture-projection-geometry.mjs tests/texture-projection-auto-align.mjs

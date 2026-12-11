@@ -12,14 +12,36 @@ function licenseDetails(terms){
  }
  if(entries.children.length)details.append(entries);details.append(el('p','hint',state==='not_required'?'No additional model agreement is recorded for this component.':'Review and acceptance happen in the native Windows launcher. An installed runtime does not establish consent.'));return details;
 }
-async function request(path,body){const response=await fetch('/api/installation'+path,{cache:'no-store',...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});let data;try{data=await response.json();}catch{throw Error('Studio returned an unreadable installation status. Try again.');}if(!response.ok)throw Error(data.detail||'The installation request could not be completed.');return data;}
+async function request(path,body,{signal}={}){const response=await fetch('/api/installation'+path,{cache:'no-store',signal,...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});let data;try{data=await response.json();}catch{throw Error('Studio returned an unreadable installation status. Try again.');}if(!response.ok)throw Error(data.detail||'The installation request could not be completed.');return data;}
 
-export function createComponentsPanel({api=request}={}){
+export function createComponentsPanel({api=request,pollMs=2000,timeoutMs=30000}={}){
  const ui=dialog('componentsDialog','Components','STUDIO SETUP','Installed tools, optional workflows and the next useful action.','components-dialog');
  const summary=el('div','components-summary'),status=el('p','components-status','Checking installed components…'),list=el('div','components-list'),transfer=el('section','component-transfer'),experiments=el('section','component-experiments'),host=el('details','component-host-help');
  host.append(el('summary','','Installing on the host computer'),el('p','hint'));ui.body.append(summary,transfer,list,experiments,host);
- const refresh=button('Check again','rotate','secondary'),close=button('Done','check','primary',()=>ui.close());ui.foot.append(status,refresh,close);status.setAttribute('role','status');
- let data=null,timer=null,pending=false,sequence=0,active=false,connected=false;
+ const refresh=button('Check again','rotate','secondary'),close=button('Done','check','primary',()=>closePanel());ui.foot.append(status,refresh,close);status.setAttribute('role','status');
+ summary.hidden=true;transfer.hidden=true;experiments.hidden=true;
+ let data=null,timer=null,pending=false,sequence=0,active=false,connected=false,reading=null,failure='';
+ function drawState(){
+  refresh.disabled=pending||data?.can_manage===false;
+  status.textContent=failure?(data?'Connection unavailable · the previous inventory is retained':'Installed components could not be checked · try again')
+   :pending?'Updating installation inventory…':reading?(data?'Checking for updates…':'Checking installed components…')
+   :data?.handoff?.state==='opened'?'Continue in the native Windows window.':data&&!data.can_manage?'Read-only · ask the host administrator to manage components.':data?'Latest installation inventory':'Checking installed components…';
+ }
+ function clearPoll(){clearTimeout(timer);timer=null;}
+ function schedule(delay=pollMs){clearPoll();if(active&&!pending&&!reading)timer=setTimeout(()=>{timer=null;void load();},delay);}
+ function invalidateRead(){
+  sequence++;clearPoll();
+  const previous=reading;reading=null;
+  previous?.controller.abort();
+ }
+ async function call(path,body,controller){
+  let rejectAbort;
+  const aborted=new Promise((_,reject)=>{rejectAbort=()=>reject(controller.signal.reason||Error('Installation request cancelled.'));});
+  controller.signal.addEventListener('abort',rejectAbort,{once:true});
+  const timeout=setTimeout(()=>controller.abort(Error('The installation status request timed out. Check again.')),timeoutMs);
+  try{return await Promise.race([Promise.resolve().then(()=>api(path,body,{signal:controller.signal})),aborted]);}
+  finally{clearTimeout(timeout);controller.signal.removeEventListener('abort',rejectAbort);}
+ }
  function drawProgress(download){
   transfer.replaceChildren();transfer.hidden=!download||!download.phase;if(transfer.hidden)return;
   const phase=download.phase,name=el('strong','',({checking:'Checking existing files',downloading:'Downloading',waiting:'Waiting for the connection',retrying:'Reconnecting',verifying:'Verifying downloaded files',ready:'Download verified',failed:'Download needs attention'})[phase]||phase),heading=el('div','component-transfer-heading');heading.append(name,el('span','',download.asset||''));
@@ -31,7 +53,7 @@ export function createComponentsPanel({api=request}={}){
   transfer.append(heading,progress,el('p','hint',details.join(' · ')));
  }
  function draw(){
-  if(!data)return;const components=Array.isArray(data.components)?data.components:[],ready=components.filter(item=>item.status==='ready').length;
+  drawState();if(!data)return;summary.hidden=false;const components=Array.isArray(data.components)?data.components:[],ready=components.filter(item=>item.status==='ready').length;
   summary.replaceChildren(el('strong','',`${ready} / ${components.length} ready`),el('span','',data.busy?'Studio is processing work':'Managed on the Studio host'));list.replaceChildren();
   for(const item of components){
    const row=el('article','component-row'),copy=el('div','component-copy'),heading=el('div','component-heading'),badge=el('span','component-state '+item.status,stateNames[item.status]||'Not checked');heading.append(el('h3','',item.name||item.id),badge);copy.append(heading);
@@ -42,10 +64,37 @@ export function createComponentsPanel({api=request}={}){
   drawProgress(data.download);experiments.replaceChildren();experiments.hidden=!data.experiments?.length;
   if(!experiments.hidden){experiments.append(el('h3','','Experimental workflows'),el('p','hint','Optional workflows can be tried before local GPU qualification. Components and model terms remain separate. Enabling does not run a generation or mark a test as passed.'));
    for(const experiment of data.experiments){const row=el('div','component-experiment'),copy=el('div');copy.append(el('strong','',experiment.name),el('small','component-qualification',experiment.qualification_recorded===true?'GPU qualification recorded':'Not qualified locally'),el('p','hint',experiment.experimental_warning||'Review geometry and materials before keeping the result.'));const label=el('label','component-experiment-toggle'),check=el('input');check.type='checkbox';check.checked=experiment.experimental_enabled===true;check.disabled=pending||!connected||!data.can_manage||data.busy;check.setAttribute('aria-label','Enable experimental '+experiment.name);label.append(check,el('span','',check.checked?'Enabled':'Enable'));check.onchange=()=>mutate('/experimental',{...experiment.experimental_scope,enabled:check.checked});row.append(copy,label);experiments.append(row);}}
-  host.querySelector('p').textContent=data.host_help||'Open Repair or resume components on the computer hosting Studio.';host.open=!data.local_actions;refresh.disabled=pending||!data.can_manage;status.textContent=data.handoff?.state==='opened'?'Continue in the native Windows window.':!data.can_manage?'Read-only · ask the host administrator to manage components.':'Latest installation inventory';
+  host.querySelector('p').textContent=data.host_help||'Open Repair or resume components on the computer hosting Studio.';host.open=!data.local_actions;
  }
- async function load(){if(pending)return;const current=++sequence;try{const next=await api('');if(!active||current!==sequence)return;data=next;connected=true;ui.notice.textContent='';draw();}catch(error){if(active){connected=false;draw();ui.notice.textContent=error.message;status.textContent='Connection unavailable · the previous inventory is retained';}}}
- async function mutate(path,payload){if(pending)return;pending=true;draw();ui.notice.textContent='';try{const result=await api(path,payload);data=path==='/experimental'?await api(''):result;document.dispatchEvent(new CustomEvent('installation-changed'));ui.notice.textContent=path==='/actions'?'Native review opened. Follow its instructions; no model terms were accepted here.':'Installation inventory updated.';}catch(error){ui.notice.textContent=error.message;}finally{pending=false;draw();}}
- refresh.onclick=()=>mutate('/rescan',{});function open(){active=true;ui.show();load();if(!timer)timer=setInterval(load,2000);}ui.element.addEventListener('close',()=>{active=false;sequence++;clearInterval(timer);timer=null;});return {open,close:()=>ui.close(),element:ui.element,refresh:load};
+ async function load(){
+  if(!active||pending||reading)return;
+  clearPoll();const current=sequence,operation={controller:new AbortController()};reading=operation;drawState();
+  try{
+   const next=await call('',undefined,operation.controller);
+   if(!active||current!==sequence||reading!==operation)return;
+   data=next;connected=true;failure='';ui.notice.textContent='';draw();
+  }catch(error){
+   if(active&&current===sequence&&reading===operation){connected=false;failure=error.message;ui.notice.textContent=error.message;draw();}
+  }finally{
+   if(reading===operation){reading=null;drawState();schedule();}
+  }
+ }
+ async function mutate(path,payload){
+  if(pending)return;pending=true;invalidateRead();const current=sequence,controller=new AbortController();failure='';draw();ui.notice.textContent='';
+  try{
+   const result=await call(path,payload,controller),next=path==='/experimental'?await call('',undefined,controller):result;
+   document.dispatchEvent(new CustomEvent('installation-changed'));
+   if(!active||current!==sequence)return;
+   data=next;connected=true;failure='';ui.notice.textContent=path==='/actions'?'Native review opened. Follow its instructions; no model terms were accepted here.':'Installation inventory updated.';
+  }catch(error){
+   if(active&&current===sequence){connected=false;failure=error.message;ui.notice.textContent=error.message;}
+  }finally{pending=false;if(active){draw();schedule(current===sequence?pollMs:0);}}
+ }
+ refresh.onclick=()=>data?mutate('/rescan',{}):load();
+ function open(){if(!active||!ui.element.open){invalidateRead();active=true;}ui.show();void load();}
+ function deactivate(){if(!active&&!reading&&!timer)return;active=false;invalidateRead();}
+ function closePanel(){deactivate();ui.close();}
+ ui.element.addEventListener('close',()=>{if(!ui.element.open)deactivate();});
+ return {open,close:closePanel,element:ui.element,refresh:load};
 }
 const opener=document.getElementById('openComponents');if(opener){const panel=createComponentsPanel();opener.addEventListener('click',()=>panel.open());document.addEventListener('click',event=>{if(event.target.closest('[data-open-components]'))panel.open();});}

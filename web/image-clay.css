@@ -3,7 +3,36 @@
 .clay-generation-help, #clayGenerationStatus { margin: 8px 0 0; font-size: 12px; line-height: 1.5; }
 #clayGenerationStatus { color: #c9dfb4; overflow-wrap: anywhere; }
 #clayGenerationStatus[data-error="true"] { color: #ffb8a5; }
-#clayGenerationProgress { display: block; width: 100%; height: 7px; margin-top: 9px; accent-color: var(--accent); }
+#clayGenerationProgress {
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 9px;
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid #405438;
+  border-radius: 999px;
+  background: #111b16;
+  color: var(--accent, #c5ff63);
+  accent-color: var(--accent, #c5ff63);
+  box-shadow: inset 0 1px 3px #0006, 0 1px #ffffff04;
+}
+#clayGenerationProgress::-webkit-progress-bar {
+  border-radius: inherit;
+  background: linear-gradient(180deg, #111b16, #1a261c);
+  box-shadow: inset 0 1px 3px #0006;
+}
+#clayGenerationProgress::-webkit-progress-value {
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7ea63e, var(--accent, #c5ff63));
+  box-shadow: inset 0 1px #e3ffb64d;
+}
+#clayGenerationProgress::-moz-progress-bar {
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7ea63e, var(--accent, #c5ff63));
+  box-shadow: inset 0 1px #e3ffb64d;
+}
 #clayGenerationProgress[hidden] { display: none; }
 #clayPreviewDialog { max-width: 1080px; width: min(1080px, calc(100vw - 32px)); padding: 20px; }
 .clay-preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

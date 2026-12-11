@@ -804,6 +804,7 @@
 !/web/image-clay.css
 !/web/reference-integrity.js
 !/tests/reference_integrity.mjs
+!/tests/components_ui.mjs
 !/tests/image_clay.py
 !/tests/image_clay_api.py
 !/tests/image_clay_ui.mjs
