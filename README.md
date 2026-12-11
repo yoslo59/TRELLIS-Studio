@@ -23,9 +23,9 @@ Generate textured characters, props and architecture. Refine materials and geome
 
 ## Product demo
 
-[![Watch the 1-minute-15 TRELLIS Studio product demo, featuring the Blackwater lighthouse](docs/demo/studio-overview.webp)](docs/demo/studio-overview.mp4?raw=true)
+[![Watch the TRELLIS Studio 3.21 product film featuring Mara and a textured dragon (1:44)](docs/demo/studio-overview.webp)](docs/demo/studio-overview.mp4?raw=true)
 
-See how to choose a generation profile, inspect and refine a model, make a lighter game copy, preview character animation, and export to a game engine. English narration and optional English captions. [Watch or download the MP4 (1:15)](docs/demo/studio-overview.mp4?raw=true).
+See how to choose a generation profile, adjust its settings, follow the workflow graph, inspect textures and wireframes, and export your model. English narration and optional English captions. [Watch or download the MP4 (1:44)](docs/demo/studio-overview.mp4?raw=true).
 
 ## Get started
 
