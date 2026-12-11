@@ -54,7 +54,9 @@ if code_root == runtime_root:
         expected = 'The source image or view angle changed. Generate views from the current image.'
         assert completed.returncode != 0, output
         assert status.get('state') == 'error' and status.get('error') == expected, (status, output)
-        assert 'validate_source' in output and expected in output, output
+        # Only the engine's validate_source writes this exact error. Windows
+        # CREATE_NO_WINDOW children need not inherit the supervisor's pipes.
+        assert status.get('operation') == KIND, status
         assert 'No module named' not in output, output
         assert not (folder/'cancel-requested.json').exists()
         assert not (folder/'result.json').exists() and not (folder/'work').exists()
