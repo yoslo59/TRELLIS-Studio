@@ -805,6 +805,10 @@
 !/web/reference-integrity.js
 !/tests/reference_integrity.mjs
 !/tests/components_ui.mjs
+!/web/profile-copy.js
+!/tests/profile_copy_text.mjs
+!/tests/profile_copy_messages.mjs
+!/tests/workflow_graph_copy.mjs
 !/tests/image_clay.py
 !/tests/image_clay_api.py
 !/tests/image_clay_ui.mjs

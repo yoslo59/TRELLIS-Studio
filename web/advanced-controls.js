@@ -1,7 +1,8 @@
 import {createWorkflowGraph, groupWorkflowStages} from './workflow-graph.js?v=studio-full-graph-1';
 import {createWorkflowVisuals, referenceVisuals} from './workflow-visuals.js?v=studio-full-graph-1';
+import {displayProfileText} from './profile-copy.js';
 
-const element=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
+const element=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=displayProfileText(text);return node;};
 const commonHelp={
   "assetType": "Classifies the model by intended use. Generation creates a static mesh; rigging, moving parts and game behaviours are separate steps.",
   "image": "Reference image for 3D generation. A complete, readable object isolated from the background works best.",
@@ -46,7 +47,7 @@ export function optionHelp(label, fieldName, hint) {
   explanation.setAttribute('popover', 'manual');
   explanation.setAttribute('role', 'tooltip');
   button.type = 'button';
-  button.setAttribute('aria-label', 'Help for ' + fieldName);
+  button.setAttribute('aria-label', 'Help for ' + displayProfileText(fieldName));
   button.setAttribute('aria-describedby', explanation.id);
   button.setAttribute('aria-expanded', 'false');
 
@@ -199,9 +200,9 @@ export function createWorkflowFields(container, stages, values = {}, {workspace,
       const fixed = control.disabled;
       if (field.kind === 'choice') {
         control.replaceChildren(...field.choices.map((choice, number) => {
-          const option = new Option(choice.label, String(number));
+          const option = new Option(displayProfileText(choice.label), String(number));
           option.disabled = choice.available === false;
-          if (choice.reason) option.title = choice.reason;
+          if (choice.reason) option.title = displayProfileText(choice.reason);
           return option;
         }));
         control.selectedIndex = field.choices.findIndex(choice => Object.is(choice.value, value));
@@ -371,7 +372,7 @@ export async function createAdvancedControls(container,{groupId,title,idPrefix='
         else{input.type='number';input.min=field.min;input.max=field.max;input.step=field.step;input.required=true;}
         if(field.type==='boolean'){input.checked=field.default;label.append(input,element('span','',fieldName));}
         else{label.append(element('span','',fieldName),input);input.value=field.default;}
-        if(fieldName!==field.label)input.setAttribute('aria-label',field.label);
+        if(fieldName!==field.label)input.setAttribute('aria-label',displayProfileText(field.label));
         inputs.set(field.key,input);grid.append(label);
         const entry=field.hint?optionHelp(label,field.label,field.hint):label;
         entry.dataset.option=field.key;

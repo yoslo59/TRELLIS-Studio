@@ -132,6 +132,8 @@ jobs:
           node --test tests/pixelartistry_visuals.mjs tests/direct3d_inputs.mjs
           node --check web/components.js
           node --test tests/components_ui.mjs
+          node --check web/profile-copy.js
+          node --test tests/profile_copy_text.mjs tests/profile_copy_messages.mjs tests/workflow_graph_copy.mjs
           node --check web/workflow-graph.js
           node --check web/standard-workflow-graph.js
           node --test tests/hologram_viewer.mjs tests/texture-projection-geometry.mjs tests/texture-projection-auto-align.mjs

@@ -52,7 +52,7 @@
   <footer>TRELLIS Server · REST v1 · MCP STDIO</footer>
 </template>
 <template id="profile-references">
-  <h3>Queue a PixelArtistry profile</h3>
+  <h3>Queue a managed workflow profile</h3>
   <p>Read <code>GET /api/v1/profiles</code> or call <code>list_profiles</code> for availability, graph settings and node IDs. Upload each reference, then submit its upload ID with the matching role.</p>
   <ul>
     <li><strong>Character Part</strong> takes one front image. <strong>Direct3D Max Detail, Low Poly and Low VRAM</strong> also need the aligned clay render in <code>clay_upload_id</code>. Use <code>POST /api/v1/generations</code> or <code>queue_generation</code> and send any graph edits in <code>overrides.workflow_options</code>.</li>

@@ -1,4 +1,5 @@
 import {sourceGraphCard} from './workflow-source-cards.js';
+import {displayProfileText} from './profile-copy.js';
 
 function element(tag, className, text) {
   const item = document.createElement(tag);
@@ -29,12 +30,12 @@ function wireType(type) {
 
 function sourceSection(label, raw, flow) {
   const section = element('section','workflow-graph-source-section');
-  const heading = element('h3','workflow-graph-section-name',label);
+  const heading = element('h3','workflow-graph-section-name',displayProfileText(label) || 'Workflow source');
   if (raw) {
     const download = element('a','workflow-source-download','JSON');
     download.href = raw.originalUrl;
     download.download = raw.file;
-    download.title = 'Download ' + raw.file;
+    download.title = 'Download original workflow JSON';
     heading.append(download);
   }
   section.append(heading);
@@ -74,7 +75,7 @@ export function mountSourceGraph({data,flow,lines,phaseNav,nodes,cables,center,o
   const allCards = [];
   function target(group, label, key, card) {
     if (!card) return;
-    group.append(new Option(label,key));
+    group.append(new Option(displayProfileText(label) || 'Workflow group',key));
     targets.set(key,card);
   }
 
@@ -98,7 +99,7 @@ export function mountSourceGraph({data,flow,lines,phaseNav,nodes,cables,center,o
       const label = section.subgraphId ? source.label + ' · ' + section.title : source.label;
       const columns = sourceSection(label, section.subgraphId || !source.available ? null : source, flow);
       const optionGroup = document.createElement('optgroup');
-      optionGroup.label = label;
+      optionGroup.label = displayProfileText(label) || 'Workflow source';
       const groupCards = new Map();
       for (const column of section.columns) {
         const lane = element('div','workflow-graph-lane');
@@ -110,7 +111,7 @@ export function mountSourceGraph({data,flow,lines,phaseNav,nodes,cables,center,o
           const original = stageId === null ? null : nodes.get(stageId);
           const owner = original && !mapped.has(stageId) ? original : null;
           const name = node.groupTitles?.[0];
-          if (name && name !== previousGroup) lane.append(element('h4','workflow-graph-group-name',name));
+          if (name && name !== previousGroup) lane.append(element('h4','workflow-graph-group-name',displayProfileText(name) || 'Workflow group'));
           previousGroup = name;
           const card = sourceGraphCard({...node,phaseType:phase(node,original)},bindStage(owner));
           if (owner) {

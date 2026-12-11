@@ -8,6 +8,7 @@ import {highDetailMultiviewProfile, gameAssetMultiviewProfile, turnaroundProfile
 import {recordedWorkflow} from './workflow-topology.js?v=studio-full-graph-1';
 import {textureMethodChoices,textureMethodHelp,textureMethodOf,textureMethodRestriction} from './texture-methods.js?v=figure-master-ultratex';
 import {isHi3dWorkflow, hi3dBudget, applyHi3dProfileMessages} from './hi3d-workflow.js?v=hi3d-previews-1';
+import {displayProfileText} from './profile-copy.js';
 
 // The server catalogue contains the recipes eligible for new generations.
 export function isSelectableCreateProfile(profile){
@@ -28,6 +29,31 @@ export function syncCreateProfileChoice(choice,profile){
     choice.append(option);
   }
   choice.value=id;
+}
+
+// The purpose paragraph describes a profile. Its status paragraph is reserved
+// for current availability and qualification, including saved profile copies.
+export function workflowProfileNotice(profile){
+  const workflow=profile?.workflow;
+  if(!workflow)return '';
+  const description=displayProfileText(profile.description);
+  const messages=[];
+  const key=value=>value.trim().replace(/\s+/g,' ').replace(/[.!?]+$/,'').toLowerCase();
+  const add=value=>{
+    const text=displayProfileText(value).trim();
+    if(text&&key(text)!==key(description)&&!messages.some(item=>key(item)===key(text)))messages.push(text);
+  };
+  if(workflow.available!==true){
+    const reason=displayProfileText(workflow.reason);
+    const fallback=workflow.available===false?'Required components are unavailable.':'Checking profile availability…';
+    add(reason&&key(reason)!==key(description)?reason:fallback);
+  }
+  if(workflow.experimental&&workflow.qualified===false){
+    const warning=displayProfileText(workflow.experimental_warning)||'Review geometry and materials before keeping the result.';
+    if(!messages.some(item=>/not qualified locally/i.test(item))&&!/not qualified locally/i.test(warning))add('Not qualified locally.');
+    add(warning);
+  }
+  return messages.join(' ');
 }
 
 const $=id=>document.getElementById(id);
@@ -95,7 +121,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     removeStandardGraph();
     workflowFields?.closeGraph();
     workflowFields=createWorkflowFields(workflowBox,profile.workflow.advanced,values,
-      {workspace:$('workspace'),profileName:profile.name,topology:profile.workflow.topology,sourceProfile:profile.settings.preset,
+      {workspace:$('workspace'),profileName:displayProfileText(profile.name),topology:profile.workflow.topology,sourceProfile:profile.settings.preset,
         inputNodes:(profile.workflow.visual_nodes || profile.workflow.direct3d_nodes)?.inputs});
   }
   const retexture=$('retextureAfterRefinement');
@@ -242,13 +268,13 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     const texture=method==='ultratex'?'UltraTex':'TRELLIS.2 PBR';
     const status=$('generationProfileStatus');
     const experimentalNotice=workflow.experimental&&(isHi3dWorkflow(selected.settings.preset)||workflow.qualified===false);
-    const extraNotice=workflow.experimental&&workflow.qualified===false
-      ? 'Not qualified locally. '+(workflow.experimental_warning||'Review geometry and materials before keeping the result.') : '';
-    const message=[workflow.available===true ? selected.description : workflow.reason,extraNotice].filter(Boolean).join(' ');
+    const message=workflowProfileNotice(selected);
     status.classList.toggle('generation-method-notice',workflow.available!==true);
     if(status.textContent!==message)status.textContent=message;
-    status.hidden=false;
+    status.hidden=!message;
     applyHi3dProfileMessages(selected,[$('profilePurpose'),$('profileHint')],status);
+    status.textContent=displayProfileText(status.textContent);
+    status.hidden=!status.textContent;
     $('denseMasterRepairField').hidden=true;
     $('advancedMasterField').hidden=true;
     $('finishingSourceHelp').hidden=true;
@@ -267,7 +293,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
       engine:'studio_workflow',workflow_options:values});
     const meshSummary=triangles>0?`${number.format(triangles)} target triangles`:'Dense mesh';
     $('profileSummary').textContent=`${resolution}³ · ${meshSummary} · ${texture_size ? `${texture} ${texture_size/1024}K` : 'Vertex colours'}`;
-    $('generationSummary').textContent=`${selected.name} · ${$('profileSummary').textContent}`;
+    $('generationSummary').textContent=`${displayProfileText(selected.name)} · ${$('profileSummary').textContent}`;
     syncProfileActions(dirty);
   }
   function sync(){
@@ -412,7 +438,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     $('finishingSourceHelp').hidden=requiresSource;
     const dirty=Boolean(override.value&&!selected.variant)||!equal(profileRecipe(recipe),selected.settings);
     const purpose=selected.variant?'':profilePurposes[recipe.preset]||selected.description||'';
-    $('profilePurpose').textContent=[purpose, $('keepFinishingSource').checked?'Keeps the source for later finishing.':''].filter(Boolean).join(' ');
+    $('profilePurpose').textContent=displayProfileText([purpose, $('keepFinishingSource').checked?'Keeps the source for later finishing.':''].filter(Boolean).join(' '));
     $('profilePurpose').hidden=!$('profilePurpose').textContent;
     const effective=resolved(profileRecipe(recipe));
     history.select(!selected.variant && !isMultiview() ? {...effective, ...actual, profile:selected,
@@ -429,7 +455,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     $('monoTrianglesHint').textContent=detail?'0 uses the profile ceiling, capped at 1,000,000.'
       : reconstruction?'Up to 3,000,000. 0 uses the profile ceiling.'
       : dense?'0 uses the profile ceiling.':'0 uses the profile target.';
-    const caption=selected.variant?'Model settings':profileNames[selected.id]||selected.name;
+    const caption=selected.variant?'Model settings':displayName(selected);
     $('generationSummary').textContent=[caption,describeMethod(),detail?`${actual.resolution}³ source`:'',finishingName(selectedFinish),textureMethod.selectedOptions[0]?.textContent].filter(Boolean).join(' · ');
     syncProfileActions(dirty);
     const profileBase=$('profileBase');
@@ -444,7 +470,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     profileBase.value=recipe.preset;
     changed();
     if(advanced.ready&&['figure_master','high_detail'].includes(activePreset)){
-      const title=selected.variant?'This model’s settings':selected.name;
+      const title=selected.variant?'This model’s settings':displayProfileText(selected.name);
       const key=`${activePreset}:${title}`;
       if(key!==standardGraphKey){
         removeStandardGraph();
@@ -463,11 +489,11 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     selected=profile;
     $('profileChoice').querySelector('[data-variant]')?.remove();
     const s=selected.settings;
-    $('profilePurpose').textContent=(s.pixal3d_recipe || selected.workflow?.direct3d_inputs || isComfyAssetWorkflow(s.preset))
+    $('profilePurpose').textContent=displayProfileText((s.pixal3d_recipe || selected.workflow?.direct3d_inputs || isComfyAssetWorkflow(s.preset))
       ? selected.description : requiresMultiview(selected) ? (s.preset==='game_asset_native'
       ? 'Experimental game copies from two to four matching views, with baked normals.'
       : 'For high-density geometry from two to four matching views.')
-      : profilePurposes[s.preset]||selected.description||'';
+      : profilePurposes[s.preset]||selected.description||'');
     $('profilePurpose').hidden=!$('profilePurpose').textContent;
     if(selected.workflow){
       const values={...s.workflow_options};
@@ -521,7 +547,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
     serverStartup=defaultCreateProfile(profiles,data.startup_profile,data.default_profile);
   }
   function displayName(profile){
-    return (profile.builtin && profileNames[profile.id]) || profile.name;
+    return displayProfileText((profile.builtin && profileNames[profile.id]) || profile.name);
   }
   function options(){
     $('profileChoice').replaceChildren();
@@ -533,7 +559,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
         const target=p.settings.master_finishing==='none'?'Full mesh':count>0
           ? new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(count)+' tris':'Dense mesh';
         const option=new Option(name+' · '+target,p.id);
-        option.title=(p.settings.pixal3d_recipe ? p.description : profilePurposes[p.settings.preset])||p.description||name;
+        option.title=displayProfileText((p.settings.pixal3d_recipe ? p.description : profilePurposes[p.settings.preset])||p.description||name);
         group.append(option);
       }
       if(group.children.length)$('profileChoice').append(group);
@@ -612,7 +638,7 @@ export async function createProfileControls(advanced,{changed=()=>{},usePixal=()
   $('deleteProfile').onclick=()=>{
     if(!selected?.id||selected.builtin)return;
     deletingProfile=selected;
-    $('deleteProfileName').textContent=selected.name;
+    $('deleteProfileName').textContent=displayProfileText(selected.name);
     $('deleteProfileError').textContent='';
     deleteDialog.showModal();
   };

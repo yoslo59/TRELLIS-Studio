@@ -4,6 +4,7 @@ import {createGraphTimers, readableStage} from './workflow-timings.js';
 import {sourcesForProfile} from './workflow-source-map.js';
 import {loadWorkflowSourceGraph} from './workflow-source-data.js';
 import {mountSourceGraph} from './workflow-source-layout.js';
+import {displayProfileText} from './profile-copy.js';
 
 const sections = [
   {title: 'Reference', type: 'reference', game: ['312','193','15','55','56','242'], detail: ['12']},
@@ -64,16 +65,17 @@ const phaseNames = {reference: 'Reference', geometry: 'Geometry', mesh: 'Mesh fi
 
 function graphNode(stage, type, renderFields, monitor, media) {
   const editable = stage.fields?.length > 0 || Boolean(media);
+  const title = displayProfileText(stage.title) || `Stage ${stage.id}`;
   const card = el(editable ? 'details' : 'section', 'workflow-graph-node');
   card.dataset.node = stage.id;
   card.dataset.type = type;
-  card.setAttribute('aria-label', stage.title);
+  card.setAttribute('aria-label', title);
   const head = el(editable ? 'summary' : 'div', 'workflow-graph-node-title');
   const inlet = el('span', 'workflow-graph-inlet');
   const outlet = el('span', 'workflow-graph-outlet');
   inlet.setAttribute('aria-hidden', 'true');
   outlet.setAttribute('aria-hidden', 'true');
-  const label = el('span', 'workflow-graph-node-label', stage.title);
+  const label = el('span', 'workflow-graph-node-label', title);
   const stamp = monitor ? el('small', 'workflow-time-stamp') : null;
   if (stamp) {
     stamp.hidden = true;
@@ -103,7 +105,7 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
   panel.setAttribute('aria-label', 'Workflow graph');
   const header = el('header', 'workflow-graph-header');
   const title = el('div');
-  title.append(el('h2', '', monitor ? 'Generation graph' : 'Workflow graph'), el('p', '', profileName));
+  title.append(el('h2', '', monitor ? 'Generation graph' : 'Workflow graph'), el('p', '', displayProfileText(profileName)));
   const viewport = el('div', 'workflow-graph-viewport');
   viewport.tabIndex = 0;
   viewport.setAttribute('aria-label', 'Workflow stages');
@@ -263,10 +265,10 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
   }
 
   function setRun(job, nodeId, snapshot) {
-    const state = {queued: 'Queued', running: 'Running', done: 'Complete', error: 'Failed', cancelled: 'Cancelled'}[job.state] || job.state;
+    const state = displayProfileText({queued: 'Queued', running: 'Running', done: 'Complete', error: 'Failed', cancelled: 'Cancelled'}[job.state] || job.state);
     stateLabel.textContent = state;
     run.dataset.state = job.state;
-    const label = job.state === 'error' ? job.error || job.stage : readableStage(job.stage);
+    const label = displayProfileText(job.state === 'error' ? job.error || job.stage : readableStage(job.stage));
     if (stageLabel.textContent !== (label || state)) stageLabel.textContent = label || state;
     percentLabel.textContent = ['running', 'done'].includes(job.state) && Number.isFinite(job.progress) ? job.progress + '%' : '';
     timers?.update(job, snapshot);
@@ -361,7 +363,7 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
       completeGraph = mountSourceGraph({data,flow,lines,phaseNav,nodes,cables,center,
         observe:card=>layout.observe(card)});
       const missing = data.sources.filter(source=>source.available === false);
-      loading.textContent = missing.length ? 'Unavailable workflow source: '+missing.map(source=>source.label).join(', ') : '';
+      loading.textContent = missing.length ? 'Unavailable workflow source: '+missing.map(source=>displayProfileText(source.label)).join(', ') : '';
       loading.hidden = !missing.length;
       flow.hidden = false;
       timers?.start();
@@ -372,7 +374,7 @@ export function createWorkflowGraph(workspace, groups, profileName, renderFields
       const retry = el('button','quiet','Retry');
       retry.type = 'button';
       retry.onclick = openCompleteGraph;
-      loading.replaceChildren(document.createTextNode('Could not load the complete workflow. ' + error.message + ' '),retry);
+      loading.replaceChildren(document.createTextNode('Could not load the complete workflow. ' + displayProfileText(error.message) + ' '),retry);
     }
   }
   if (media) panel.append(media.dialog);

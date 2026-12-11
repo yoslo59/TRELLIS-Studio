@@ -1,4 +1,5 @@
 import {icon} from './card-menu.js';
+import {displayProfileText} from './profile-copy.js';
 
 const phaseIcons = {reference: 'image', geometry: 'cube', mesh: 'wire', texture: 'layers', output: 'download'};
 const seedModes = new Set(['fixed', 'randomize', 'increment', 'decrement']);
@@ -79,7 +80,7 @@ function appendPorts(card, ports, direction, headerPin) {
       socket.classList.add('connected');
       headerPin.classList.add('connected');
     }
-    const name = port.localized_name || port.label || port.name || `Port ${slot + 1}`;
+    const name = displayProfileText(port.localized_name || port.label || port.name) || `Port ${slot + 1}`;
     const term = element('dt');
     term.append(socket, name);
     const type = Array.isArray(port.type) ? port.type.join(', ') : String(port.type ?? '*');
@@ -94,7 +95,7 @@ function appendPorts(card, ports, direction, headerPin) {
 export function sourceGraphCard(node, {mountFields, mountMedia} = {}) {
   const id = String(node.id);
   const sourceId = String(node.sourceNodeId ?? id);
-  const title = node.title || node.type || `Node ${sourceId}`;
+  const title = displayProfileText(node.title) || node.type || `Node ${sourceId}`;
   const phase = Object.hasOwn(phaseIcons, node.phaseType) ? node.phaseType : 'geometry';
   const card = element('details', 'workflow-graph-node');
   card.dataset.node = id;
@@ -120,9 +121,9 @@ export function sourceGraphCard(node, {mountFields, mountMedia} = {}) {
   const description = element('dl', 'workflow-saved-values');
   addValue(description, 'Operator', node.type ? `#${sourceId} · ${node.type}` : `#${sourceId}`);
   if (!node.inStudio && !node.selectionResolved && !['Note','MarkdownNote'].includes(node.type)) addValue(description,'Execution','Source workflow only');
-  const groups = [...new Set((node.groupTitles || []).filter(Boolean))];
+  const groups = [...new Set((node.groupTitles || []).map(displayProfileText).filter(Boolean))];
   if (groups.length) addValue(description, groups.length === 1 ? 'Group' : 'Groups', groups.join(' · '));
-  if (node.changes) addValue(description, 'Studio adaptation', node.changes);
+  if (node.changes) addValue(description, 'Studio adaptation', displayProfileText(node.changes));
   else if (node.selectionResolved) addValue(description, 'Studio adaptation', 'Selection resolved in Studio');
   card.append(description);
 
@@ -134,7 +135,7 @@ export function sourceGraphCard(node, {mountFields, mountMedia} = {}) {
     const rows = element('dl', 'workflow-saved-values');
     rows.setAttribute('aria-label', isNote ? 'Note' : 'Source widget values');
     for (const [name, value] of widgets) {
-      addValue(rows, isNote ? 'Note' : name, valueText(value));
+      addValue(rows, isNote ? 'Note' : name, isNote ? displayProfileText(valueText(value)) : valueText(value));
     }
     if (!isNote) card.append(element('h4', 'option-help-heading', 'Source widget values'));
     card.append(rows);

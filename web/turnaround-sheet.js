@@ -19,7 +19,7 @@ export function editSheet(file) {
     dialog.className = 'turnaround-dialog';
     dialog.setAttribute('aria-label', 'Crop four reference views');
     dialog.innerHTML = '<h2>Crop four reference views</h2><p>Keep one subject in each crop. Side views must show the subject at 90°.</p>' +
-      '<label>Starting crops <select><option value="equal">Equal quarters</option><option value="pixelartistry">PixelArtistry example</option></select></label>' +
+      '<label>Starting crops <select><option value="equal">Equal quarters</option><option value="pixelartistry">Reference template</option></select></label>' +
       '<div class="turnaround-crops"></div><p role="alert"></p><footer><button type="button" class="secondary">Cancel</button>' +
       '<button type="button" class="primary">Use four views</button></footer>';
     const source = new Image();
