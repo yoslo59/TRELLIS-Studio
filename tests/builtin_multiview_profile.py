@@ -10,6 +10,7 @@ import sys
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,6 +85,45 @@ def check_choice_numbers():
     rejected(locked, 40, 'fixed by this profile')
 
 
+def check_refiner_vae_contract(options=None):
+    """The pinned GGUF VAE supports ordinary upsampling, not tiled upsampling."""
+    from pixal3d_comfy_graph import HD, GAME, TURN, full_graph
+    from pixal3d_comfy_phases import phase_graph
+
+    graph = full_graph(HD, options=options)
+    refiner = graph['20']
+    assert refiner['class_type'] == 'Trellis2MeshRefiner_GGUF'
+    assert refiner['inputs']['use_tiled_upsample'] is False
+    assert refiner['inputs']['use_tiled_decoder'] is True
+    with TemporaryDirectory(prefix='trellis-refiner-contract-') as temporary:
+        work = Path(temporary)
+        phase = phase_graph(graph, HD, 'refiner', work)
+        assert phase['20']['inputs'] == refiner['inputs']
+        geometry = phase_graph(graph, HD, 'geometry', work)
+        assert not any(node['class_type'] == 'Trellis2MeshRefiner_GGUF' for node in geometry.values())
+    for profile in (GAME, TURN):
+        assert not any(node['class_type'] == 'Trellis2MeshRefiner_GGUF'
+                       for node in full_graph(profile).values())
+
+
+def check_native_refiner_upsampling():
+    """The ComfyUI refiner must retain the native path's upsampling contract."""
+    import native_high_detail
+    expected, calls = object(), []
+
+    def refine_mesh(**values):
+        calls.append(values)
+        return [expected]
+
+    pipeline = SimpleNamespace(refine_mesh=refine_mesh)
+    with patch.object(native_high_detail, '_reset_cuda'):
+        result = native_high_detail._refine(None, pipeline, object(), object(),
+                                            workflow_settings('high_detail_native')['20'])
+    assert result is expected and len(calls) == 1
+    assert calls[0].get('use_tiled_upsample', False) is False
+    assert calls[0]['use_tiled'] is True
+
+
 def browser_options():
     """Round-trip complete advertised recipes through actual JavaScript JSON."""
     import pixal3d_comfy
@@ -108,6 +148,8 @@ def browser_options():
         if key == TURN:
             assert type(wire[key]['233']['strength']) is int
             assert type(normalized['233']['strength']) is float
+        if key == HD:
+            check_refiner_vae_contract(normalized)
     return wire
 
 
@@ -210,6 +252,7 @@ async def check_catalogue(module, *, server):
             preset=PIXAL_MULTIVIEW_PROFILE, workflow_options={'7003': {'steps': 14}}, multiview_only=True))
         status, saved = await request(module, 'POST', '/api/profiles', copy, server=server)
         assert status == 201 and saved['settings']['multiview_only'], saved
+        check_refiner_vae_contract(saved['settings']['workflow_options'])
         assert saved['workflow']['multiview_only'] and not saved['workflow']['available']
         assert next(profile for profile in module.PROFILES.list() if profile['id'] == previous['id']) == previous
 
@@ -263,6 +306,7 @@ async def check_transfer(source, target, folder, copied):
     custom = next(profile for profile in target.PROFILES.list() if profile['name'] == copied['name'])
     assert custom['settings']['multiview_only']
     assert custom['settings']['workflow_options'] == copied['settings']['workflow_options']
+    check_refiner_vae_contract(custom['settings']['workflow_options'])
     assert custom['id'] != copied['id']
     turnaround = next(profile for profile in target.PROFILES.list() if profile['name'] == 'Editable turnaround')
     assert turnaround['settings']['pixal3d_recipe'] == 'turnaround_1536_v1'
@@ -296,6 +340,8 @@ async def main(folder, wire=None):
 
 if __name__ == '__main__':
     check_choice_numbers()
+    check_refiner_vae_contract()
+    check_native_refiner_upsampling()
     wire = browser_options()
     with TemporaryDirectory(prefix='trellis-builtin-multiview-') as directory:
         asyncio.run(main(Path(directory), wire))
