@@ -123,6 +123,9 @@ def supervise(folder):
     cancelled_at = None
     command = [sys.executable, '-I', '-B', str(Path(__file__).resolve()), '--engine', str(folder)]
     try:
+        # The isolated supervisor needs pinned psutil to configure/attach its
+        # Windows Job before the GPU child can bootstrap its own packages.
+        bootstrap()
         with owned_process(command, memory_limit_bytes=12 * 1024**3 if os.name == 'nt' else None,
                            cores=4 if os.name == 'nt' else None, below_normal=os.name == 'nt',
                            cwd=ROOT, env=environment) as owner:

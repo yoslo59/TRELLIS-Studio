@@ -61,8 +61,21 @@ def fail_supervisor(folder, *, cancelled=False):
     write(folder/'status.json', dict(state='running', stage='Starting native child', progress=1))
     if cancelled:
         write(folder/'cancel-requested.json', dict(cancelled=True))
-    with patch('native_process.owned_process', side_effect=OSError('Fixture native Job setup failure')) as boundary:
+    startup = []
+
+    def bootstrap():
+        startup.append('bootstrap')
+
+    def fail_boundary(*args, **kwargs):
+        assert startup == ['bootstrap'], 'Native packages must load before Job setup.'
+        startup.append('owned_process')
+        raise OSError('Fixture native Job setup failure')
+
+    with patch('image_views_job.bootstrap', side_effect=bootstrap) as native_packages, \
+            patch('native_process.owned_process', side_effect=fail_boundary) as boundary:
         assert supervise_worker(folder) == (0 if cancelled else 1)
+    native_packages.assert_called_once_with()
+    assert startup == ['bootstrap', 'owned_process']
     command = boundary.call_args.args[0]
     assert '-I' in command and '-B' in command and '--engine' in command
     assert boundary.call_args.kwargs['memory_limit_bytes'] == (12*1024**3 if os.name == 'nt' else None)
