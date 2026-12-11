@@ -69,6 +69,7 @@ class Selection(unittest.TestCase):
             stack.enter_context(patch.object(legacy_pixal, 'ROOT', root))
             runtime = root / 'models/pixal3d'
             stack.enter_context(patch.object(legacy_pixal, 'RUNTIME', runtime))
+            stack.enter_context(patch.object(legacy_pixal, 'os', SimpleNamespace(name='nt')))
             stack.enter_context(patch.object(sys, 'argv', ['pixal3d_setup.py', '--verify-only']))
             stack.enter_context(patch.object(legacy_pixal, 'runtime_status', return_value={'ready': True}))
             verified = stack.enter_context(patch.object(legacy_pixal, 'verified', return_value=True))
