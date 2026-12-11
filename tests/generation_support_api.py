@@ -26,6 +26,7 @@ def retention():
     with TemporaryDirectory(prefix='trellis-support-retention-') as temporary:
         root=Path(temporary).resolve()
         workspace=SimpleNamespace(outputs=root/'outputs',face_previews=root/'face-previews',
+                                  image_clay=root/'image-clay',image_views=root/'image-views',
                                   generated_animations=root/'generated-animations')
         workspace.outputs.mkdir()
         for state,identifier in [('error','e'*32),('cancelled','f'*32)]:
