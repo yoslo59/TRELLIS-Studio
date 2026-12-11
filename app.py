@@ -474,14 +474,14 @@ def launch_worker(folder, script, source_id=None):
     LOG_HANDLE=(folder/'generation.log').open('a' if script in ('animation_worker.py','generated_animation_worker.py') else 'w',encoding='utf-8')
     env=os.environ.copy();env['PYTHONUTF8']='1'
     executable = sys.executable
-    if script == 'image_clay_job.py':
+    if script in ('image_clay_job.py', 'image_views_job.py'):
         from image_clay import worker_python
         try:
             executable = str(worker_python(ROOT))
         except (ValueError, OSError) as error:
-            raise OSError('Repair the native texture runtime before generating clay.') from error
+            raise OSError('Repair the native texture runtime before generating reference images.') from error
     arguments = [executable, '-u', str(ROOT/script), str(folder)]
-    if script == 'image_clay_job.py':
+    if script in ('image_clay_job.py', 'image_views_job.py'):
         arguments = [executable, '-I', '-B', '-u', str(ROOT/script), str(folder)]
     PROCESS=subprocess.Popen(arguments,cwd=ROOT,env=env,
                              stdout=LOG_HANDLE,stderr=subprocess.STDOUT,
@@ -2082,6 +2082,8 @@ async def cancel(identifier: str):
     face = STUDIO.job_folder(identifier)
     if face.parent == STUDIO.workspace.root.resolve() / 'image-clay':
         return await cancel_image_clay(identifier)
+    if face.parent == STUDIO.workspace.root.resolve() / 'image-views':
+        return await cancel_image_views(identifier)
     if face.parent == STUDIO.workspace.root.resolve() / 'face-previews':
         return await discard_face_preview(read_workspace_json(face/'settings.json')['parent_id'], identifier)
     if WORKSPACE_CONFIG and ID.fullmatch(identifier) and (animation_operations_root()/identifier).is_dir():
@@ -2283,6 +2285,8 @@ from face_refine_api import install as install_face_refinement
 discard_face_preview = install_face_refinement(app, globals())
 from image_clay_api import install as install_image_clay
 install_image_clay(app, globals())
+from image_views_api import install as install_image_views
+install_image_views(app, globals())
 COLLECTION_CACHE = STUDIO.workspace.root.resolve() / 'collection-previews'
 COLLECTION_PREVIEWS = CollectionPreviews(
     lambda: [(None, OUTPUT, TRASH, COLLECTION_CACHE)],

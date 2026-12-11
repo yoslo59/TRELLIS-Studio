@@ -114,6 +114,8 @@ $taskRequired+=@('direct3d_budget.py','direct3d_candidates.py','direct3d_inputs.
 $taskRequired+=@('docs/DIRECT3D_V3.md','licenses/PIXELARTISTRY_DIRECT3D_LICENSE.txt')
 $taskRequired+=@('image_clay.py','image_clay_api.py','image_clay_storage.py','image_clay_job.py',
     'web/image-clay.js','web/image-clay.css','web/reference-integrity.js','docs/IMAGE_CLAY.md')
+$taskRequired+=@('image_views.py','image_views_api.py','image_views_storage.py','image_views_job.py',
+    'web/image-views.js','web/image-views.css','docs/IMAGE_VIEWS.md')
 $taskRequired+=@('installer/install_generation_profiles.py','installer/install_profile_high_detail.py',
     'installer/generation-profile-options.json')
 $taskRequired+=@('pixelartistry_comfy.py','installer/pixal_hd_comfy_sources.py','split_comfy.py','split_comfy_phases.py','split_comfy_nodes.py',

@@ -28,6 +28,7 @@ from rig_refinement_api import KIND as RIG_REFINEMENT, RECIPE as RIG_REFINEMENT_
 from server_store import StoreError
 from studio_workspace import ID, finishing_source, read, write, snapshot_bytes
 from image_clay_storage import DIRECTORY as CLAY_DIRECTORY, SCRIPT as CLAY_SCRIPT
+from image_views_storage import DIRECTORY as VIEWS_DIRECTORY, SCRIPT as VIEWS_SCRIPT
 from workflow_previews import FILES as WORKFLOW_PREVIEW_FILES
 from reference_retexture import ORIGINAL_REFERENCE_FILES
 
@@ -37,7 +38,7 @@ MIB = 1024**2
 COMFY_GENERATION_PROFILES = frozenset(HI3D_COMFY_PROFILES) | frozenset(DIRECT3D_PROFILES) | frozenset(PIXELARTISTRY_COMFY_PROFILES)
 LOG = logging.getLogger('trellis.server')
 
-SAFE_SCRIPTS = {'worker.py', 'pixal3d_worker.py', 'import_worker.py', 'rig_worker.py', 'print_worker.py', 'asset_work.py', 'animation_worker.py', 'generated_animation_worker.py', 'model_finishing_worker.py', 'face_refine_worker.py', RIG_REFINEMENT_WORKER, CLAY_SCRIPT}
+SAFE_SCRIPTS = {'worker.py', 'pixal3d_worker.py', 'import_worker.py', 'rig_worker.py', 'print_worker.py', 'asset_work.py', 'animation_worker.py', 'generated_animation_worker.py', 'model_finishing_worker.py', 'face_refine_worker.py', RIG_REFINEMENT_WORKER, CLAY_SCRIPT, VIEWS_SCRIPT}
 REFERENCE_FILES = {'settings.json', 'metadata.json', 'status.json', 'generation.log', 'server-work.json',
                    *ORIGINAL_REFERENCE_FILES,'finishing-request.json',
                    *COMFY_INPUT_FILES, *VIEW_FILES.values(), *WORKFLOW_PREVIEW_FILES,
@@ -85,6 +86,9 @@ def children(folder):
 
 
 def reserve_bytes(settings, script, folder):
+    if script == VIEWS_SCRIPT:
+        # Source is already charged. Three bounded images and their working copies.
+        return 96 * MIB + 3 * 768 * 768 * 12
     if script == CLAY_SCRIPT:
         # Source is already charged. Allow the full-resolution PNG and bounded working images.
         return 64 * MIB + 12 * settings['width'] * settings['height']
@@ -163,6 +167,7 @@ class PrivateStudio:
         self.animation_operations = self.state / 'animation-ops'
         self.face_previews = self.state / 'face-previews'
         self.image_clay = self.state / CLAY_DIRECTORY
+        self.image_views = self.state / VIEWS_DIRECTORY
         self.generated_animations = self.state / 'generated-animations'
         self.trash = directory / 'trash'
         self.active = None
@@ -206,6 +211,8 @@ class PrivateStudio:
         work = read(folder / 'server-work.json', {})
         if folder.parent == self.image_clay:
             return CLAY_SCRIPT, None, settings
+        if folder.parent == self.image_views:
+            return VIEWS_SCRIPT, None, settings
         if folder.parent == self.generated_animations:
             return 'generated_animation_worker.py', None, settings
         if folder.parent == self.animation_operations:
@@ -234,6 +241,9 @@ class PrivateStudio:
         return bool(ID.fullmatch(identifier) and folder.is_dir() and folder.resolve() == folder)
 
     def job_folder(self, identifier):
+        views = self.image_views / identifier
+        if ID.fullmatch(identifier) and views.is_dir() and views.resolve() == views:
+            return views
         clay = self.image_clay / identifier
         if ID.fullmatch(identifier) and clay.is_dir() and clay.resolve() == clay:
             return clay
@@ -252,7 +262,7 @@ class PrivateStudio:
 
     def snapshot(self, path):
         folders = [self.outputs, self.exports, self.state / 'uploads', self.state / 'imports',
-                   self.animation_operations, self.generated_animations, self.face_previews, self.image_clay]
+                   self.animation_operations, self.generated_animations, self.face_previews, self.image_clay, self.image_views]
         for identifier in set(path.split('/')):
             if ID.fullmatch(identifier):
                 model = self.outputs / identifier
@@ -445,7 +455,7 @@ class ServerRuntime:
                                        or settings.get('workflow_id') in PIXELARTISTRY_COMFY_PROFILES
                                        or settings.get('workflow_id') in DIRECT3D_PROFILES))
                     generation = generation or (script=='generated_animation_worker.py' and settings.get('generated_animation_action')=='generate')
-                    generation = generation or script == CLAY_SCRIPT
+                    generation = generation or script in (CLAY_SCRIPT, VIEWS_SCRIPT)
                     resume = job_id == resume_id and script == 'rig_worker.py' and settings.get('creature_phase') == 'final'
                     jobs.append(dict(job_id=job_id, generation=generation,
                                      reserve_bytes=reserve_bytes(settings, script, folder), resume=resume))
@@ -466,6 +476,10 @@ class ServerRuntime:
             return True
         if folder.parent == workspace.image_clay:
             from image_clay_storage import discard_outputs
+            await asyncio.to_thread(discard_outputs, folder)
+            return True
+        if folder.parent == workspace.image_views:
+            from image_views_storage import discard_outputs
             await asyncio.to_thread(discard_outputs, folder)
             return True
         if folder.parent == workspace.face_previews:
@@ -623,7 +637,7 @@ class ServerRuntime:
             trim = False
             if not export and folder.is_dir():
                 script, _, settings = workspace.job_spec(folder)
-                trim = script in ('worker.py', 'pixal3d_worker.py', 'generated_animation_worker.py', 'model_finishing_worker.py', 'face_refine_worker.py', RIG_REFINEMENT_WORKER, CLAY_SCRIPT) or settings.get('source_kind') == 'animation_copy'
+                trim = script in ('worker.py', 'pixal3d_worker.py', 'generated_animation_worker.py', 'model_finishing_worker.py', 'face_refine_worker.py', RIG_REFINEMENT_WORKER, CLAY_SCRIPT, VIEWS_SCRIPT) or settings.get('source_kind') == 'animation_copy'
             if over or terminal not in TERMINAL:
                 if folder.is_dir():
                     error = 'Disk quota reached. Free space before retrying.' if over else 'Server stopped during the operation.'

@@ -191,7 +191,7 @@ test('the real Studio button refresh computes readiness after a reentrant clay i
       sync() {}, get ready() { return clayPresent; }},
     availableTextures: [2048], availableResolutions: [1024], referencePreview: {sync() {}},
     updateRefinishTool() {}, shutDown: false, submittingGeneration: false, restoringReferences: false,
-    busy: false, activeId: null, features: true,
+    busy: false, activeId: null, features: true, imageViewsTool: null,
     clayTool: {busy: false, sync() { if (clayPresent) { clayPresent = false; scope.updateButtons(); } }}};
   runInNewContext(body + '\nupdateButtons();', scope);
   assert.equal(clayPresent, false);

@@ -4,6 +4,10 @@
 !/image_clay_api.py
 !/image_clay_job.py
 !/image_clay_storage.py
+!/image_views.py
+!/image_views_api.py
+!/image_views_job.py
+!/image_views_storage.py
 !/.gitignore
 !/.gitattributes
 !/.github/
@@ -814,3 +818,10 @@
 !/tests/image_clay_ui.mjs
 !/tests/image_clay_native_bootstrap.py
 !/docs/IMAGE_CLAY.md
+!/docs/IMAGE_VIEWS.md
+!/web/image-views.js
+!/web/image-views.css
+!/tests/image_views.py
+!/tests/image_views_api.py
+!/tests/image_views_native_bootstrap.py
+!/tests/image_views_ui.mjs

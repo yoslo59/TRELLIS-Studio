@@ -169,6 +169,9 @@ class StudioServices:
         self.register(app)
     def queued(self,identifier):return self.workspace.pending(identifier)
     def job_folder(self,identifier):
+        views=(self.workspace.root/'image-views').resolve()/identifier
+        if ID.fullmatch(identifier) and views.is_dir() and views.resolve()==views:
+            return views
         clay=(self.workspace.root/'image-clay').resolve()/identifier
         if ID.fullmatch(identifier) and clay.is_dir() and clay.resolve()==clay:
             return clay
@@ -220,11 +223,13 @@ class StudioServices:
     async def expire_face_previews(self):
         from face_refine_api import prune
         from image_clay_api import prune as prune_clay
+        from image_views_api import prune as prune_views
         while True:
             async with self.g['LOCK']:
                 try:
                     prune(self.g, time.time())
                     prune_clay(self.g, time.time())
+                    prune_views(self.g, time.time())
                 except (OSError, ValueError):
                     pass
             await asyncio.sleep(600)
@@ -256,6 +261,8 @@ class StudioServices:
                             self.g['launch_worker'](folder,'generated_animation_worker.py')
                         elif settings.get('source_kind') == 'image_clay':
                             self.g['launch_worker'](folder, 'image_clay_job.py')
+                        elif settings.get('source_kind') == 'image_views':
+                            self.g['launch_worker'](folder, 'image_views_job.py')
                         elif settings.get('source_kind') in ('face_refine_preview', 'face_refinement'):
                             self.g['launch_worker'](folder, 'face_refine_worker.py', source_id=settings.get('parent_id'))
                         elif settings.get('source_kind') == RIG_REFINEMENT:
@@ -895,6 +902,13 @@ class StudioServices:
         def queue():
             items=[]
             for entry in self.workspace.ordered():
+                views=self.workspace.root/'image-views'/entry['id']
+                if views.is_dir() and views.resolve()==views:
+                    state=read(views/'status.json', {})
+                    settings=read(views/'settings.json', {})
+                    if state.get('state') in ('queued','running'):
+                        items.append({**entry, **state, 'name':'Reference views', 'settings':settings})
+                    continue
                 clay=self.workspace.root/'image-clay'/entry['id']
                 if clay.is_dir() and clay.resolve()==clay:
                     state=read(clay/'status.json', {})
@@ -944,6 +958,8 @@ class StudioServices:
                 data=await request.json()
                 if data.get('retry') and read(self.job_folder(identifier) / 'settings.json', {}).get('source_kind') == 'image_clay':
                     raise HTTPException(409, 'Generate clay again from the current source image.')
+                if data.get('retry') and read(self.job_folder(identifier) / 'settings.json', {}).get('source_kind') == 'image_views':
+                    raise HTTPException(409, 'Generate views again from the current source image.')
                 if data.get('retry') and self.g.get('WORKSPACE_CONFIG'):
                     raise HTTPException(400, 'Use Retry with corrections to create a new queue item.')
                 if data.get('retry'):

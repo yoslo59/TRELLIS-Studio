@@ -115,6 +115,8 @@ jobs:
           python -B tests/component_manager.py
           python -B tests/image_clay.py
           python -B tests/image_clay_api.py
+          python -B tests/image_views.py
+          python -B tests/image_views_api.py
 
       - name: Set up Node.js
         uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
@@ -142,6 +144,8 @@ jobs:
           node --test tests/motion_operation.mjs
           node --test tests/create_guide.mjs
           node --check web/image-clay.js
+          node --check web/image-views.js
+          node --test tests/image_views_ui.mjs
           node --check web/reference-integrity.js
           node --test tests/image_clay_ui.mjs tests/reference_integrity.mjs
           node --test tests/collection_previews.mjs

@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/web/studio.css?v=option-help">
 <link rel="stylesheet" href="/web/reference-preview.css?v=3.4.0">
 <link rel="stylesheet" href="/web/image-clay.css?v=2">
+<link rel="stylesheet" href="/web/image-views.css?v=1">
 <link rel="stylesheet" href="/web/generation-wait.css?v=studio-visual-refinement">
 <link rel="stylesheet" href="/web/workspace.css?v=collection-images"><link rel="stylesheet" href="/web/polish.css?v=detail-refinement-native">
 <link rel="stylesheet" href="/web/release-notification.css?v=1">
@@ -135,6 +136,17 @@
   <p id="clayGenerationStatus" role="status" aria-live="polite" hidden></p>
 </fieldset>
 <p id="directInputHint" class="hint" aria-live="polite" hidden></p>
+<section id="imageViewsControls" class="image-views-controls" aria-label="Generate reference views" hidden>
+  <div class="views-generation-actions">
+    <button id="generateViews" type="button" class="secondary" disabled>Generate views</button>
+    <button id="cancelViews" type="button" class="secondary" hidden>Cancel</button>
+    <button id="previewGeneratedViews" type="button" class="secondary" hidden>Review generated views</button>
+    <button id="discardGeneratedViews" type="button" class="quiet" hidden>Discard previews</button>
+  </div>
+  <p id="viewsGenerationHelp" class="hint">Create left, back and right views from your original front image, then choose which ones to use.</p>
+  <progress id="viewsGenerationProgress" max="100" value="0" aria-label="View generation progress" hidden></progress>
+  <p id="viewsGenerationStatus" role="status" aria-live="polite" hidden></p>
+</section>
 <fieldset id="supplementalViews" class="mode-fields" hidden disabled>
     <legend class="sr-only">Additional references</legend>
     <button id="pickTurnaroundSheet" type="button" class="secondary">Import four-view sheet</button>
@@ -457,7 +469,25 @@
     <figure><img id="clayPreviewImage" alt="Generated or imported clay reference"><figcaption>Clay reference</figcaption></figure>
   </div>
 </dialog>
-<script type="module" src="/web/studio.js?v=profile-interface-1"></script><script type="module" src="/web/validation-en.js?v=3.4.0"></script>
+<dialog id="viewsPreviewDialog" class="studio-dialog" aria-labelledby="viewsPreviewTitle" aria-describedby="viewsPreviewHelp">
+  <header class="views-preview-heading">
+    <div><span class="eyebrow">REFERENCE VIEWS</span><h2 id="viewsPreviewTitle">Choose generated views</h2></div>
+    <button id="closeViewsPreview" type="button" class="secondary">Close</button>
+  </header>
+  <p id="viewsPreviewHelp" class="hint">These views are inferred from one image. Check angles, pose and asymmetric parts, then select the views you want to use.</p>
+  <div class="views-preview-images">
+    <figure class="views-preview-original"><button id="enlargeViewsFront" type="button" class="views-preview-enlarge" aria-label="Enlarge front reference"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#fit"/></svg><img id="viewsPreviewFront" alt="Original front reference"></button><figcaption><strong>Original front</strong><small>Kept as supplied</small></figcaption></figure>
+    <figure><button id="enlargeViewsLeft" type="button" class="views-preview-enlarge" aria-label="Enlarge left reference"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#fit"/></svg><img id="viewsPreviewLeft" alt="Generated left reference"></button><figcaption><label><input id="useGeneratedLeft" type="checkbox" data-role="left">Use left view</label><small id="viewsAngleLeft"></small></figcaption></figure>
+    <figure><button id="enlargeViewsBack" type="button" class="views-preview-enlarge" aria-label="Enlarge back reference"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#fit"/></svg><img id="viewsPreviewBack" alt="Generated back reference"></button><figcaption><label><input id="useGeneratedBack" type="checkbox" data-role="back">Use back view</label><small id="viewsAngleBack"></small></figcaption></figure>
+    <figure><button id="enlargeViewsRight" type="button" class="views-preview-enlarge" aria-label="Enlarge right reference"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#fit"/></svg><img id="viewsPreviewRight" alt="Generated right reference"></button><figcaption><label><input id="useGeneratedRight" type="checkbox" data-role="right">Use right view</label><small id="viewsAngleRight"></small></figcaption></figure>
+  </div>
+  <footer class="views-preview-footer"><p id="viewsReplacementNotice" class="hint" aria-live="polite"></p><button id="applyGeneratedViews" type="button" class="primary" disabled>Use selected views</button></footer>
+</dialog>
+<dialog id="viewsZoomDialog" class="studio-dialog" aria-labelledby="viewsZoomTitle">
+  <header><h2 id="viewsZoomTitle">Generated view</h2><button id="closeViewsZoom" type="button" class="secondary">Close</button></header>
+  <img id="viewsZoomImage" alt="Enlarged reference view">
+</dialog>
+<script type="module" src="/web/studio.js?v=multiview-reference-1"></script><script type="module" src="/web/validation-en.js?v=3.4.0"></script>
 <div id="refinishDialog" class="refinish-popover" popover="auto" role="dialog" aria-labelledby="refinishTitle">
 <form id="refinishForm">
   <header class="refinish-head">

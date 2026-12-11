@@ -530,19 +530,21 @@ export function createQueueStudio({api, refresh, canViewGraph, viewJobGraph, get
   }
 
   function jobRow(item) {
+    const imageReference = ['image_clay', 'image_views'].includes(item.settings.source_kind);
     const generatedMotion = item.settings.source_kind === 'generated_animation';
     const rigCopy = item.settings.source_kind === 'rig_refinement';
     const motionTransfer = item.settings.generated_animation_action === 'apply';
     const animation = generatedMotion || motionTransfer || item.settings.source_kind === 'animation_update';
     const row = el('article', 'queue-job');
     const img = el('img');
-    img.src = animation || rigCopy ? '/web/asset-placeholder.svg' : '/api/jobs/' + item.id + '/files/input.png';
+    img.src = animation || rigCopy || imageReference ? '/web/asset-placeholder.svg' : '/api/jobs/' + item.id + '/files/input.png';
     img.alt = item.name;
     const copy = el('div', 'queue-job-copy');
     const progress = item.progress || 0;
     const face = refinedFaceLabel(item.settings);
     const recipeSummary = face ? face + ' · ' + progress + '%' : [
       rigCopy ? 'Rig copy' : generatedMotion ? 'Motion generation' : motionTransfer ? 'Saved motion transfer' : animation ? 'Animation update' : null,
+      imageReference ? 'Reference image generation' : null,
       item.settings.workflow_id ? item.settings.profile?.name || 'Generation workflow' : null,
       generatedMotion && Number.isFinite(item.duration) ? item.duration + ' s' : null,
       generatedMotion && Number.isFinite(item.fps) ? item.fps + ' fps' : null,

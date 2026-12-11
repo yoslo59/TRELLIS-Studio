@@ -9,7 +9,7 @@ const rounded = value => Math.round(value * 10000) / 10000;
 const isFullCrop = crop => crop.every((value, index) => value === fullCrop[index]);
 const icon = name => `<svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#${name}"/></svg>`;
 
-export function createReferencePreview({api, multiview, removeBackground}) {
+export function createReferencePreview({api, multiview, removeBackground, changed = () => {}}) {
   const button = document.getElementById('openReferencePreview');
   const cropButton = document.getElementById('cropReference');
   const summary = document.getElementById('referenceEditSummary');
@@ -345,6 +345,7 @@ export function createReferencePreview({api, multiview, removeBackground}) {
     approvedContext = context();
     sync(false);
     dialog.close();
+    changed();
   };
   for (const close of dialog.querySelectorAll('[data-close]')) close.onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
