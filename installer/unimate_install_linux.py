@@ -102,8 +102,11 @@ def cuda_probe():
     import torchvision
     import transformers
 
-    if (sys.version_info[:2] != (3, 11) or torch.__version__ != '2.5.1+cu124'
-            or torchvision.__version__ != '0.20.1+cu124' or torch.version.cuda != '12.4'
+    if (sys.version_info[:2] != (3, 11)
+            or (torch.__version__, torchvision.__version__, torch.version.cuda) not in (
+                ('2.5.1+cu124', '0.20.1+cu124', '12.4'),
+                ('2.8.0+cu128', '0.23.0+cu128', '12.8'),
+            )
             or bpy.app.version[:2] != (4, 2) or transformers.__version__ != '4.51.3'):
         raise RuntimeError('The shared Studio CUDA Python stack does not match the UniMate profile.')
     tensor = torch.arange(8, device='cuda', dtype=torch.float32)
