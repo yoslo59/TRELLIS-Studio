@@ -997,6 +997,8 @@ def _run_stages(ref, destination, work, stages, runtime, progress, started, *, p
 
     if not torch.cuda.is_available():
         raise RuntimeError('The native High Detail profile requires CUDA.')
+    from gpu_runtime import configure_attention
+    configure_attention(torch)
     progress('Preparing the reference image', 42 if use_pixal else 8)
     if requires_birefnet_reference(stages):
         mask = Path(foreground_mask) if foreground_mask is not None else None

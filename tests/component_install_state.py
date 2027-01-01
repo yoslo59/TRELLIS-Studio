@@ -178,5 +178,64 @@ class ComponentStateTests(unittest.TestCase):
             self.assertFalse(result['animations']['ready'])
             self.assertEqual(list(root.iterdir()),[])
 
+    def test_native_multiview_capability_and_prerequisites_ready(self):
+        source = ast.parse((ROOT / 'app.py').read_text(encoding='utf-8'))
+        functions = [node for node in source.body if isinstance(node, ast.FunctionDef)
+                     and node.name in ('workflow_capability', 'installation_observations')]
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            fake_hd = SimpleNamespace(
+                TRELLIS_GEOMETRY='trellis2_gguf',
+                runtime_status=lambda geometry_backend=None, view_mode='single': dict(
+                    available=geometry_backend == 'pixal3d' and view_mode == 'multi', reason=''),
+                ultratex_status=lambda: dict(available=True, reason=''),
+            )
+            fake_game = SimpleNamespace(
+                runtime_status=lambda backend='pixal3d', view_mode='single': dict(
+                    available=False, prerequisites_ready=backend == 'pixal3d' and view_mode == 'multi',
+                    qualified=False, reason='Not qualified.'),
+            )
+            comfy_calls = []
+            def comfy_adapter(key):
+                comfy_calls.append(key)
+                return SimpleNamespace(runtime_status=lambda _: dict(available=True, reason=''))
+            fake_comfy = SimpleNamespace(
+                NAMES={'high_detail_pixal3d_multiview', 'high_detail_pixal3d_turnaround',
+                       'game_asset_pixal3d_multiview', 'game_asset_character_part'},
+                adapter=comfy_adapter,
+            )
+            scope = dict(
+                ROOT=root, json=json,
+                NATIVE_MULTIVIEW_PROFILES=NATIVE_MULTIVIEW_PROFILES,
+                pixel_comfy=fake_comfy,
+                direct3d=SimpleNamespace(PROFILES=()),
+                HI3D_COMFY_PROFILES=(),
+                low_poly_allowed=lambda: True,
+                pixal3d_capabilities=lambda: dict(ready=True, message=''),
+                pixal3d_runtime_status=lambda _: dict(ready=True),
+                hi3d_status=lambda _: dict(available=False, reason='missing'),
+                multiview_texture_capability=lambda: dict(available=False, reason='missing'),
+                ultratex_texture_capability=lambda: dict(available=False, reason='missing'),
+            )
+            exec(compile(ast.Module(body=functions, type_ignores=[]), 'app.py', 'exec'), scope)
+            topos = SimpleNamespace(capability=lambda: dict(available=True))
+            kimodo = SimpleNamespace(public_status=lambda _: dict(ready=True))
+            unimate = SimpleNamespace(public_status=lambda _: dict(ready=False))
+            with patch.dict(sys.modules, {'native_high_detail': fake_hd, 'native_game_profile': fake_game,
+                                          'face_refine_engine': topos, 'generated_animation_runtime': kimodo,
+                                          'unimate_runtime': unimate}):
+                hd_cap = scope['workflow_capability']('high_detail_pixal3d_multiview', texture_method='ultratex')
+                game_cap = scope['workflow_capability']('game_asset_pixal3d_multiview', texture_method='ultratex')
+                self.assertTrue(hd_cap['available'])
+                self.assertFalse(game_cap['available'])
+                self.assertTrue(game_cap['prerequisites_ready'])
+                self.assertEqual(scope['workflow_capability']('high_detail_pixal3d_turnaround', texture_method='ultratex')['available'], True)
+                self.assertEqual(comfy_calls, [])
+                result = scope['installation_observations']()
+            self.assertEqual(comfy_calls, ['game_asset_character_part'])
+            self.assertTrue(result['high_detail_pixal3d_multiview']['ready'])
+            self.assertTrue(result['high_detail_pixal3d_turnaround']['ready'])
+            self.assertTrue(result['game_asset_pixal3d_multiview']['ready'])
+
 
 if __name__ == '__main__':unittest.main()

@@ -75,8 +75,11 @@ class HighDetailSettingsTests(unittest.TestCase):
                   patch.object(native, '_unwrap_for_ultratex', events.uv_donor),
                   patch('native_pixal3d.pending_texture_mask', events.parallel_mask),
                   patch('native_pixal3d.prepare_texture_mask', side_effect=AssertionError('Unexpected serial mask')),
+                  patch('gpu_runtime.configure_attention') as configure_attention,
                   patch('native_game_profile.texture_mesh', events.ultratex)):
                 receipt = native.run_profile(reference, output, root, options)
+
+            configure_attention.assert_called_once_with(torch)
 
             self.assertEqual([name for name, _, _ in events.method_calls],
                              ['parallel_mask', 'geometry', 'decoded', 'preview', 'checkpoint', 'preview',

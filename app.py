@@ -465,9 +465,15 @@ def installation_observations():
         except (OSError, ValueError, RuntimeError, KeyError, TypeError, ImportError):
             observations[identifier] = dict(ready=False, reason='The installed component metadata could not be verified.')
 
+    def profile_status(key):
+        value = workflow_capability(key, texture_method='ultratex')
+        if type(value.get('prerequisites_ready')) is bool:
+            return {**value, 'available': value['prerequisites_ready']}
+        return value
+
     from component_install_state import PROFILE_OPTIONS
     for profile_id in PROFILE_OPTIONS:
-        observe(profile_id, lambda key=profile_id: workflow_capability(key, texture_method='ultratex'), 'available')
+        observe(profile_id, lambda key=profile_id: profile_status(key), 'available')
     try:
         import sys
         if sys.platform == 'darwin':
@@ -1363,6 +1369,9 @@ def low_poly_allowed():
 
 
 def workflow_capability(profile_id, backend=None, texture_method=None, *, view_mode='single'):
+    if profile_id in NATIVE_MULTIVIEW_PROFILES:
+        return workflow_capability(NATIVE_MULTIVIEW_PROFILES[profile_id], backend or 'pixal3d',
+                                   texture_method, view_mode='multi')
     if profile_id in pixel_comfy.NAMES:
         return pixel_comfy.adapter(profile_id).runtime_status(profile_id)
     if profile_id in direct3d.PROFILES:

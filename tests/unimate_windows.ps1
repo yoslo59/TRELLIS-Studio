@@ -28,6 +28,8 @@ $gpu.Driver='551.60'
 Assert-True ((Get-SetupUniMate $gpu $root).Status -like '*551.61*') 'Old driver not rejected.'
 $gpu.Driver='551.61'
 $gpu.Compute='12.0'
+Assert-True (Get-SetupUniMate $gpu $root).Supported 'Blackwell CUDA architecture rejected.'
+$gpu.Compute='7.5'
 Assert-True (-not (Get-SetupUniMate $gpu $root).Supported) 'Unqualified CUDA architecture accepted.'
 $gpu.Compute='8.9'
 $gpu.MemoryMiB=5999
