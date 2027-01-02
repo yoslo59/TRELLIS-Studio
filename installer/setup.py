@@ -507,6 +507,14 @@ def runtime_distribution(default):
     return default
 
 
+def save_runtime_distribution(distribution):
+    config=ROOT/'config/runtime.json';config.parent.mkdir(exist_ok=True)
+    settings=json.loads(config.read_text(encoding='utf-8-sig')) if config.is_file() else {}
+    if settings.get('wsl_distribution')!=distribution:
+        settings['wsl_distribution']=distribution
+        config.write_text(json.dumps(settings,indent=2))
+
+
 def install_rig(manifest, distribution):
     from studio_import import find_blender
     if not find_blender():
@@ -524,7 +532,7 @@ def install_rig(manifest, distribution):
     verify_rig(distribution)
 
 
-def verify(rig=True,workshop_only=False):
+def verify(rig=True,workshop_only=False,*,distribution=None):
     python=venv_python()
     run(python,'-c',"import cv2,fastapi,uvicorn,numpy,psutil,scipy,trimesh; from PIL import Image; from studio_rest import install; from retarget_catalogue import ANIMATIONS, BY_ID; assert callable(cv2.QRCodeEncoder_create); assert len(ANIMATIONS)==len(BY_ID)==84; print('Workshop libraries, QR encoder and animation catalogue ready')")
     run(python,'-c',GAME_COPY_CHECK,label='Checking CPU game-copy reduction...')
@@ -536,7 +544,7 @@ def verify(rig=True,workshop_only=False):
             "from pathlib import Path; from retexture_runtime import pipeline_config; pipeline_config(Path.cwd())",
             label='Checking local TRELLIS.2 material refinement assets...')
     run(python,'-B',ROOT/'gpu_runtime.py',label='Executing native CUDA operations...',timeout=180)
-    if rig:verify_rig(runtime_distribution('Ubuntu-22.04'))
+    if rig:verify_rig(distribution or runtime_distribution('Ubuntu-22.04'))
 
 
 def pinned_checkout(git, commit, dest):
@@ -639,7 +647,7 @@ def main():
     parser.add_argument('--animations-only',action='store_true',help='Prepare standard animation source files without CUDA or UniRig.')
     parser.add_argument('--workshop-only',action='store_true',help='Install the local studio without GPU libraries, engine sources or model downloads.')
     parser.add_argument('--plan',action='store_true');parser.add_argument('--verify-only',action='store_true')
-    parser.add_argument('--accept-dinov3-license',action='store_true');parser.add_argument('--wsl-distribution',default='Ubuntu-22.04')
+    parser.add_argument('--accept-dinov3-license',action='store_true');parser.add_argument('--wsl-distribution',default=None)
     args=parser.parse_args();manifest=json.loads(MANIFEST.read_text())
     if args.rig_only and (args.skip_rig or args.workshop_only):
         parser.error('--rig-only cannot be combined with --skip-rig or --workshop-only')
@@ -650,7 +658,7 @@ def main():
             download_assets(manifest,{'animations'})
         verify_animation_sources(manifest)
         return
-    distribution=runtime_distribution(args.wsl_distribution)
+    distribution=args.wsl_distribution or runtime_distribution('Ubuntu-22.04')
     try:select_gpu(ROOT)
     except (RuntimeError,ValueError,TypeError):pass  # Repair must still run; detect_windows_package_plan reports a bad saved card.
     forward_gpu_to_wsl()
@@ -663,13 +671,15 @@ def main():
     check_platform(args.workshop_only)
     if args.rig_only:
         if args.verify_only:verify_rig(distribution)
-        else:install_rig(manifest,distribution)
+        else:
+            install_rig(manifest,distribution)
+            if WINDOWS and args.wsl_distribution:save_runtime_distribution(distribution)
         return
     if args.verify_only:
         rig=not args.skip_rig and not args.workshop_only
         # A default install skips UniRig on GPUs without a rig plan; verify the same installation.
         if rig and not rig_supported(detect_windows_package_plan(ROOT)[0],ROOT):rig=False
-        verify(rig,args.workshop_only);return
+        verify(rig,args.workshop_only,**({'distribution':args.wsl_distribution} if args.wsl_distribution else {}));return
     if not args.uv or not args.uv.is_file():
         if sys.platform == 'darwin':
             raise RuntimeError('Pass the path to uv with --uv. See the Apple silicon section in INSTALLATION.md.')
@@ -685,14 +695,6 @@ def main():
     if not args.accept_dinov3_license:raise RuntimeError('Read licenses/DINOv3-LICENSE.md and explicitly accept it in Install TRELLIS Studio.cmd.')
     gpu_profile, plan_id, plan=detect_windows_package_plan(ROOT)
     print(f"{'Windows' if WINDOWS else 'Linux'} GPU packages: {gpu_profile} / {plan_id}",flush=True)
-    config=ROOT/'config/runtime.json';config.parent.mkdir(exist_ok=True)
-    if not config.exists():config.write_text(json.dumps(dict(wsl_distribution=distribution) if WINDOWS else {},indent=2))
-    if os.environ.get('TRELLIS_TORCH_PLAN'):
-        # TRELLIS_TORCH_PLAN=default returns to the GPU's standard plan and forgets the saved choice.
-        settings=json.loads(config.read_text(encoding='utf-8-sig'))
-        if os.environ['TRELLIS_TORCH_PLAN']=='default':settings.pop('torch_plan',None)
-        else:settings['torch_plan']=plan_id
-        config.write_text(json.dumps(settings,indent=2))
     skip_rig=args.skip_rig
     if not skip_rig and not rig_supported(gpu_profile,ROOT):
         skip_rig=True
@@ -703,6 +705,15 @@ def main():
         from studio_import import find_blender
         if not find_blender():raise RuntimeError('Install Blender 5.2 LTS before continuing. See INSTALLATION.md.')
     if WINDOWS and not skip_rig:run('wsl.exe','-d',distribution,'--exec','true',timeout=25)
+    config=ROOT/'config/runtime.json';config.parent.mkdir(exist_ok=True)
+    if not config.exists():config.write_text(json.dumps(dict(wsl_distribution=distribution) if WINDOWS else {},indent=2))
+    elif WINDOWS and args.wsl_distribution:save_runtime_distribution(distribution)
+    if os.environ.get('TRELLIS_TORCH_PLAN'):
+        # TRELLIS_TORCH_PLAN=default returns to the GPU's standard plan and forgets the saved choice.
+        settings=json.loads(config.read_text(encoding='utf-8-sig'))
+        if os.environ['TRELLIS_TORCH_PLAN']=='default':settings.pop('torch_plan',None)
+        else:settings['torch_plan']=plan_id
+        config.write_text(json.dumps(settings,indent=2))
     source('engine',manifest['sources']['engine'])
     profiles=load_profiles(ROOT)
     standard_plan=next((gpu.get('windows' if WINDOWS else 'linux') for gpu in profiles['gpus'].values() if gpu.get('id')==gpu_profile),None)
