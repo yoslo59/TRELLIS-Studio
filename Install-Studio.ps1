@@ -1,4 +1,4 @@
-param([switch]$SkipRig,[switch]$NoLaunch,[switch]$Plan,[switch]$VerifyOnly,[switch]$AcceptDinoV3License,[string]$WslDistribution='Ubuntu-22.04',[switch]$WorkshopOnly,[switch]$RigOnly,[switch]$SkipStandardAnimations,
+param([switch]$SkipRig,[switch]$NoLaunch,[switch]$Plan,[switch]$VerifyOnly,[switch]$AcceptDinoV3License,[string]$WslDistribution='',[switch]$WorkshopOnly,[switch]$RigOnly,[switch]$SkipStandardAnimations,
       [switch]$WithKimodo,[switch]$AcceptKimodoModelLicenses,[string]$KimodoDistribution='')
 $ErrorActionPreference='Stop'
 $taskRoot=$PSScriptRoot
@@ -41,7 +41,8 @@ if ($AcceptDinoV3License -and -not $VerifyOnly) {
     & $taskPython -I -B (Join-Path $taskRoot 'component_install_state.py') --root $taskRoot --accept-license dinov3
     if ($LASTEXITCODE -ne 0) { throw 'The DINOv3 acceptance could not be recorded against the packaged agreement.' }
 }
-$taskArguments=@((Join-Path $taskRoot 'installer\setup.py'),'--uv',$taskUv,'--wsl-distribution',$WslDistribution)
+$taskArguments=@((Join-Path $taskRoot 'installer\setup.py'),'--uv',$taskUv)
+if ($WslDistribution) { $taskArguments+=@('--wsl-distribution',$WslDistribution) }
 if ($AcceptDinoV3License) { $taskArguments+='--accept-dinov3-license' }
 if ($SkipRig) { $taskArguments+='--skip-rig' }
 if ($VerifyOnly) { $taskArguments+='--verify-only' }

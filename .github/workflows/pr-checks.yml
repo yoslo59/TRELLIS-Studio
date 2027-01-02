@@ -42,6 +42,7 @@ jobs:
           python -S -B tests/topos_download.py
           python -S -B tests/setup_rig_profile.py
           python -S -B tests/setup_torch_plan.py
+          python -S -B tests/setup_wsl_distribution.py
           python -S -B tests/studio_release.py
           python -S -B tests/hi3d_weights.py
           python -S -B tests/comfy_hi3d_linux_setup.py
@@ -177,4 +178,6 @@ jobs:
         with:
           python-version: '3.11'
       - name: Test private Hi3D cache paths without models
-        run: python -S -B tests/hi3d_comfy.py CachePaths
+        run: |
+          python -S -B tests/hi3d_comfy.py CachePaths
+          python -S -B tests/setup_wsl_distribution.py
